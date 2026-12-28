@@ -2,13 +2,14 @@
 # test_map_vector_layers.py
 """
 Functional test for data layers: uploaded map files drawn on maps.
-Version: 1.0.465
+Version: 1.0.484
 Implemented in: 1.0.465
 
 This test ensures that a layer's colors come from what the file holds, that a map keeps a record of the file and
 never its features, that only someone who can read a file can add it, that a new color is a new version with the
 earlier one kept, and that features are served whole, or near a box, or not at all, only to the person a token
-was made for and only while the file is there and not held.
+was made for and only while the file is there and not held. From 1.0.484 a layer can also be a file an action
+saved in a conversation: only someone in that conversation can draw it, and whoever opens the map sees it.
 """
 
 import ast
@@ -283,6 +284,131 @@ def test_features_are_only_for_the_person_and_while_the_file_may_be_read(world):
     STATE["map_files"]["doc-1"] = held
     DOCUMENTS["group"].records.clear()
     assert refused(world, token) == (404, "layer_unavailable")
+
+
+# --- A file saved in a conversation -------------------------------------------------------------
+
+FILE_ID = "conv-personal_generated_file_1"
+
+
+def save_file(file_id=FILE_ID, conversation="conv-personal", features=None, **message):
+    """What create_geojson_file leaves behind: a file message, and the file in storage."""
+    cells = features or [
+        feature(square(-122 + index * 0.05, 47), cell=f"C{index}", risk=index * 10) for index in range(4)
+    ]
+    for cell in cells:
+        cell.pop("layer", None)
+    path = f"owner/{conversation}/generated/{file_id}/Risk by cell.geojson"
+    metadata = {
+        "is_generated_chat_artifact": True, "generated_artifact_capability": "action_file",
+        "generated_artifact_output_format": "geojson", "generated_artifact_content_sha256": file_id,
+        **message.pop("metadata", {}),
+    }
+    STATE["blobs"][path] = json.dumps({"type": "FeatureCollection", "features": cells}).encode("utf-8")
+    STATE["saved_files"][file_id] = {
+        "id": file_id, "conversation_id": conversation, "role": "file", "filename": "Risk by cell.geojson",
+        "file_content_source": "blob", "blob_container": "chat", "blob_path": path, "metadata": metadata, **message,
+    }
+    STATE["file_readers"][conversation] = {STATE["identity"][0], "user-1"}
+    return path
+
+
+def test_computed_cells_become_a_colored_layer(world):
+    save_file()
+    map_id = world.action.open_map(title="Risk")["map_id"]
+    added = world.action.add_document_features_to_map(
+        file_id=FILE_ID, style_json='{"color_by": {"property": "risk", "ramp": "yellow_red"}}', label_property="cell",
+    )
+    assert added["success"] is True, added
+    assert (added["layer"]["title"], added["layer"]["feature_count"], added["layer"]["colored_by"]) == ("Risk by cell", 4, "risk")
+    client, actor = world.action._shared_map_client(), world.action._shared_map_actor()
+    stored = client.snapshot(actor, map_id)["layers"][0]
+    assert stored["source"] == {
+        "type": "generated_vector", "conversation_id": "conv-personal", "file_id": FILE_ID, "layer_key": "l0",
+    }
+    assert "coordinates" not in json.dumps(stored)
+
+    recolored = world.action.update_map_layer("L-0001", '{"style": {"color_by": "cell"}}')
+    assert recolored["success"] is True and recolored["layer"]["colored_by"] == "cell", recolored
+    again = world.action.add_document_features_to_map(file_id=FILE_ID)
+    assert "No change" in again["summary"]
+
+    # Someone else who opened the map gets the cells, though they are not in the conversation that made them.
+    token = world.tokens.create_layer_tile_token(stored, "reader")
+    drawn = ask(world, token)
+    assert [item["properties"] for item in drawn["features"]] == [{"risk": index * 10, "cell": f"C{index}"} for index in range(4)]
+    assert len(STATE["blob_reads"]) == 1, "The file is read once and then kept for a while."
+    assert refused(world, token, user="someone") == (403, "token_invalid")
+
+
+def test_only_a_file_the_person_can_open_is_drawn(world):
+    save_file()
+    save_file("elsewhere", conversation="conv-other")
+    save_file("report", metadata={"generated_artifact_capability": "analysis"})
+    save_file("kml", metadata={"generated_artifact_output_format": "kml"})
+    save_file("waiting", metadata={"generated_artifact_approval_state": "pending"})
+    save_file("deleted", metadata={"is_deleted": True})
+    save_file("linked", workspace_document_id="doc-1")
+    path = save_file("broken")
+    STATE["blobs"][path] = b"{"
+    path = save_file("lost")
+    del STATE["blobs"][path]
+    world.action.open_map(title="Risk")
+    for file_id in ("elsewhere", "report", "kml", "waiting", "deleted", "linked", "lost", "unknown"):
+        answer = world.action.add_document_features_to_map(file_id=file_id)
+        assert (answer["success"], answer["error_type"]) == (False, "not_found"), file_id
+    broken = world.action.add_document_features_to_map(file_id="broken")
+    assert "isn't valid GeoJSON" in broken["error"]
+    for arguments in ({}, {"document_id": "doc-1", "file_id": FILE_ID}):
+        both = world.action.add_document_features_to_map(**arguments)
+        assert both["success"] is False and "either the document_id" in both["error"]
+    STATE["file_readers"]["conv-personal"] = set()
+    outside = world.action.add_document_features_to_map(file_id=FILE_ID)
+    assert outside["error_type"] == "not_found"
+
+
+def test_a_saved_file_too_large_to_draw_says_so(world, monkeypatch):
+    save_file()
+    world.action.open_map(title="Risk")
+    monkeypatch.setattr(world.modules.functions_saved_map_files, "MAX_SAVED_FILE_BYTES", 10)
+    large = world.action.add_document_features_to_map(file_id=FILE_ID)
+    assert large["error_type"] == "too_large"
+
+
+def test_a_saved_file_stops_drawing_when_it_is_deleted_or_not_released(world):
+    save_file()
+    layer = world.layers.build_document_layer("user-1", "", STATE["settings"], file_id=FILE_ID, conversation_id="conv-personal")
+    token = world.tokens.create_layer_tile_token(layer, "reader")
+    drawn = ask(world, token)
+    assert drawn["complete"] is True
+    metadata = STATE["saved_files"][FILE_ID]["metadata"]
+    for name, value in (("generated_artifact_approval_state", "pending"), ("is_deleted", True)):
+        metadata[name] = value
+        assert refused(world, token) == (404, "layer_unavailable")
+        del metadata[name]
+    drawn = ask(world, token)
+    assert drawn["complete"] is True
+    STATE["saved_files"].clear()
+    assert refused(world, token) == (404, "layer_unavailable")
+
+
+def test_a_map_server_that_cannot_keep_a_saved_file_is_not_sent_one(world, monkeypatch):
+    save_file()
+    world.action.open_map(title="Risk")
+    monkeypatch.setattr(world.modules.functions_shared_maps.MapServerClient, "server_version", lambda _self: (0, 13, 0))
+    saved = world.action.add_document_features_to_map(file_id=FILE_ID)
+    assert saved["error_type"] == "map_server_outdated"
+    uploaded = world.action.add_document_features_to_map("doc-1", layer="roads")
+    assert uploaded["success"] is True
+
+
+def test_the_kept_files_are_bounded(world):
+    stores = world.modules.functions_saved_map_files._SavedStores()
+    for number in range(20):
+        stores.put(number, f"store-{number}", 1)
+    assert (stores.get(11), stores.get(12)) == (None, "store-12")
+    stores.put("large", "store", 64 * 1024 * 1024)
+    assert stores.get(19) is None and stores.get("large") == "store"
 
 
 def test_the_route_is_signed_in():

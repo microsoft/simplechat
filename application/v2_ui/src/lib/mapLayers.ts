@@ -130,15 +130,15 @@ export interface VectorStyle {
     colorBy: ColorBy | null;
 }
 
-/** A data layer: the features of an uploaded map file, drawn as they are in the file. */
+/** The file a data layer draws: a workspace document, or a file an action saved in a conversation. */
+export type VectorSource =
+    | { type: 'uploaded_vector'; documentId: string; documentScope: 'personal' | 'group' | 'public'; layerKey: string }
+    | { type: 'generated_vector'; conversationId: string; fileId: string; layerKey: string };
+
+/** A data layer: the features of a map file, uploaded or saved in a conversation, drawn as they are in the file. */
 export interface VectorLayer extends LayerBasics {
     kind: 'vector';
-    source: {
-        type: 'uploaded_vector';
-        documentId: string;
-        documentScope: 'personal' | 'group' | 'public';
-        layerKey: string;
-    };
+    source: VectorSource;
     featureCount: number;
     vertexCount: number;
     style: VectorStyle;
@@ -353,19 +353,32 @@ function readColorBy(raw: unknown): ColorBy | null {
     return refuse();
 }
 
+function readVectorSource(raw: unknown): VectorSource {
+    if ((raw as { type?: unknown } | null)?.type === 'generated_vector') {
+        const saved = object(raw, ['type', 'conversation_id', 'file_id', 'layer_key']);
+        return {
+            type: 'generated_vector',
+            conversationId: matching(saved.conversation_id, SOURCE_ID_PATTERN),
+            fileId: matching(saved.file_id, SOURCE_ID_PATTERN),
+            layerKey: matching(saved.layer_key, LAYER_KEY_PATTERN),
+        };
+    }
+    const source = object(raw, ['type', 'document_id', 'document_scope', 'layer_key']);
+    return {
+        type: choice(source.type, ['uploaded_vector']),
+        documentId: matching(source.document_id, SOURCE_ID_PATTERN),
+        documentScope: choice(source.document_scope, ['personal', 'group', 'public']),
+        layerKey: matching(source.layer_key, LAYER_KEY_PATTERN),
+    };
+}
+
 function readVector(raw: unknown): VectorLayer {
     const layer = object(raw, ['kind', 'title', 'source', 'bounds', 'feature_count', 'vertex_count', 'style'], VECTOR_FIELDS);
-    const source = object(layer.source, ['type', 'document_id', 'document_scope', 'layer_key']);
     const style = object(layer.style, ['color'], ['fill_opacity', 'line_width', 'color_by']);
     return {
         kind: 'vector',
         title: text(layer.title, 160),
-        source: {
-            type: choice(source.type, ['uploaded_vector']),
-            documentId: matching(source.document_id, SOURCE_ID_PATTERN),
-            documentScope: choice(source.document_scope, ['personal', 'group', 'public']),
-            layerKey: matching(source.layer_key, LAYER_KEY_PATTERN),
-        },
+        source: readVectorSource(layer.source),
         bounds: readBounds(layer.bounds),
         featureCount: integer(layer.feature_count, 1, 100_000),
         vertexCount: integer(layer.vertex_count, 1, 5_000_000),

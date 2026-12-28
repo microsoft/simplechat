@@ -387,7 +387,8 @@ class GeospatialPlugin(BasePlugin):
             "sites with their measurements. features_json is a GeoJSON FeatureCollection or a list of up to 2,000 "
             "Features in WGS 84 with [longitude, latitude] positions; put what is known about each in its properties. "
             "file_name is a short name. Call it once for each file wanted, with every feature in that call. The file "
-            "is listed with the answer. Do not repeat its contents."
+            "is listed with the answer. Do not repeat its contents. To draw the file on a map, colored by one of its "
+            "properties, give the file_id this returns to an Azure Maps action."
         )
     )
     def create_geojson_file(self, features_json: str, file_name: str = "") -> dict:
@@ -404,6 +405,9 @@ class GeospatialPlugin(BasePlugin):
                 file_format=GEOJSON_FORMAT, user_id=user_id, conversation_id=conversation_id,
                 summary=f"{count:,} {'feature' if count == 1 else 'features'}, WGS 84",
             )
-            return {"file_name": card["file_name"], "feature_count": count, GENERATED_FILE_KEY: card}
+            return {
+                "file_name": card["file_name"], "file_id": card["artifact_message_id"], "feature_count": count,
+                GENERATED_FILE_KEY: card,
+            }
 
         return self._answer("create_geojson_file", save)

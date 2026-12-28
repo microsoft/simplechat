@@ -498,6 +498,58 @@
    }
   },
   {
+   "name": "data layer from a file saved in a conversation",
+   "layer": {
+    "kind": "vector",
+    "title": "Risk by cell",
+    "source": {
+     "type": "generated_vector",
+     "conversation_id": "0b7c1d5e-2f7a-4a55-9f0e-6f2b1a3c4d5e",
+     "file_id": "0b7c1d5e-2f7a-4a55-9f0e-6f2b1a3c4d5e_generated_file_9d2f6c0a4b8e4f3c9a1d7e5b2c6f8a10",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#ffffcc"
+       },
+       {
+        "value": 50,
+        "color": "#fd8d3c"
+       },
+       {
+        "value": 100,
+        "color": "#800026"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
    "name": "an uploaded raster drawn with a ramp",
    "layer": {
     "kind": "raster",
@@ -3656,6 +3708,214 @@
      "color_by": null
     },
     "label_property": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "saved file with no conversation",
+   "layer": {
+    "kind": "vector",
+    "title": "Risk by cell",
+    "source": {
+     "type": "generated_vector",
+     "file_id": "0b7c1d5e-2f7a-4a55-9f0e-6f2b1a3c4d5e_generated_file_9d2f6c0a4b8e4f3c9a1d7e5b2c6f8a10",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#ffffcc"
+       },
+       {
+        "value": 50,
+        "color": "#fd8d3c"
+       },
+       {
+        "value": 100,
+        "color": "#800026"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "saved file with an address for an id",
+   "layer": {
+    "kind": "vector",
+    "title": "Risk by cell",
+    "source": {
+     "type": "generated_vector",
+     "conversation_id": "0b7c1d5e-2f7a-4a55-9f0e-6f2b1a3c4d5e",
+     "file_id": "https://example.org/a.geojson",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#ffffcc"
+       },
+       {
+        "value": 50,
+        "color": "#fd8d3c"
+       },
+       {
+        "value": 100,
+        "color": "#800026"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "saved file that also names a document",
+   "layer": {
+    "kind": "vector",
+    "title": "Risk by cell",
+    "source": {
+     "type": "generated_vector",
+     "conversation_id": "0b7c1d5e-2f7a-4a55-9f0e-6f2b1a3c4d5e",
+     "file_id": "0b7c1d5e-2f7a-4a55-9f0e-6f2b1a3c4d5e_generated_file_9d2f6c0a4b8e4f3c9a1d7e5b2c6f8a10",
+     "layer_key": "l0",
+     "document_id": "doc-1"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#ffffcc"
+       },
+       {
+        "value": 50,
+        "color": "#fd8d3c"
+       },
+       {
+        "value": 100,
+        "color": "#800026"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "saved file with a path for a conversation",
+   "layer": {
+    "kind": "vector",
+    "title": "Risk by cell",
+    "source": {
+     "type": "generated_vector",
+     "conversation_id": "../other",
+     "file_id": "0b7c1d5e-2f7a-4a55-9f0e-6f2b1a3c4d5e_generated_file_9d2f6c0a4b8e4f3c9a1d7e5b2c6f8a10",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#ffffcc"
+       },
+       {
+        "value": 50,
+        "color": "#fd8d3c"
+       },
+       {
+        "value": 100,
+        "color": "#800026"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
     "opacity": 1,
     "visible": true,
     "order": 3

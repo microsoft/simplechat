@@ -11,6 +11,7 @@ actions that turn them on. From `0.4.0` a map can also hold imagery layers and a
 draw uploaded map files; see [MAP_DATA_LAYERS.md](../../../docs/explanation/features/MAP_DATA_LAYERS.md). From `0.12.0`
 an imagery layer can be an uploaded GeoTIFF; see [GEOTIFF_SUPPORT.md](../../../docs/explanation/features/GEOTIFF_SUPPORT.md).
 From `0.13.0` live events and exported files name no layer, because not everyone who can open a map may see each one.
+From `0.14.0` a data layer can be a GeoJSON file an agent saved in a conversation.
 SimpleChat is its only caller.
 
 The full design, API and configuration are in

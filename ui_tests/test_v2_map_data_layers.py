@@ -39,6 +39,9 @@ BY_SCORE = {
     "stops": [{"value": 0, "color": "#ffffcc"}, {"value": 50, "color": "#fd8d3c"}, {"value": 100, "color": "#800026"}],
 }
 
+# A layer an agent made from shapes it computed.
+SAVED_FILE = {"type": "generated_vector", "conversation_id": "conv-1", "file_id": "conv-1_generated_file_1", "layer_key": "l0"}
+
 
 class DataFixture(LayersFixture):
     def __init__(self, page):
@@ -48,7 +51,7 @@ class DataFixture(LayersFixture):
         self.layers = lambda token: [
             layer(1, "Natural color, 24 Aug", token=token),
             data_layer(2, "Survey parcels", token=token, color_by=BY_PRIORITY, label_property="parcel"),
-            data_layer(3, "Risk cells", token=token, color_by=BY_SCORE, visible=False),
+            data_layer(3, "Risk cells", token=token, color_by=BY_SCORE, visible=False, source=SAVED_FILE),
             data_layer(4, "Trails", token=token, feature_count=3, vertex_count=123),
         ]
 

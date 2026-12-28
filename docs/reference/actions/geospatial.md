@@ -59,7 +59,7 @@ Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 | `nearest_features` | The features of a file closest to a point, with the distance to each. |
 | `raster_values` | From 1.0.468. Each band's value in an uploaded GeoTIFF at up to 50 places, such as the elevation at a point. |
 | `raster_statistics` | From 1.0.468. The lowest, highest, mean and median value of one band of a GeoTIFF over an area, or the share of each class. A large area is sampled, and the answer says so. |
-| `create_geojson_file` | A GeoJSON file in the conversation, holding the features it is given with their properties. |
+| `create_geojson_file` | A GeoJSON file in the conversation, holding the features it is given with their properties. From 1.0.484 an Azure Maps action can draw the file as a layer colored by one of them. |
 
 Shapes are GeoJSON geometries in WGS 84, with longitude before latitude. Coordinate systems are named by code, such as
 `EPSG:32610`.

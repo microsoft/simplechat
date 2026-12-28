@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.484)**
+
+#### New Features
+
+*   **An Agent Can Draw Its Own Results as a Colored Map Layer**
+    *   Ask an agent to score or group places, such as cells of a grid by risk, and it can put the result on a map as one layer with a legend. It saves the shapes as a GeoJSON file in the conversation and draws that file, so up to 2,000 shapes appear exactly as computed.
+    *   This works on shared maps and on maps in an answer, in the V2 interface. The agent needs a **Geospatial** action and an **Azure Maps** action.
+    *   An agent can only draw a file from the conversation it is working in. Anyone who can open the map sees the layer, until the file or its conversation is deleted.
+    *   Shared maps need map server 0.14.0 for this. With an older one, the agent is told that an admin must update it.
+    *   (Ref: `functions_saved_map_files.py`, `functions_map_data_layers.py`, `map_layer_contract.py`, `geospatial_plugin.py`, `functions_shared_map_action.py`, `mapLayers.ts`, `test_map_vector_layers.py`, `MAP_DATA_LAYERS.md`, [#2273](https://github.com/microsoft/simplechat/issues/2273))
+
 ### **(v1.0.480)**
 
 #### User Interface Enhancements

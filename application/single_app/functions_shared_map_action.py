@@ -803,7 +803,9 @@ class SharedMapActionFunctions:
         description=(
             "Draw every feature of an uploaded map file (GeoJSON, KML, KMZ, GPX, a shapefile or a GeoPackage in a "
             "workspace) on the shared map as a data layer, straight from the file. Use this instead of copying the "
-            "file's features into add_to_map. layer names one of the file's layers and is needed only when it has "
+            "file's features into add_to_map. A GeoJSON file saved in this conversation by create_geojson_file, such as "
+            "computed cells with a score, is drawn the same way from its file_id (a saved file's artifact_message_id), in "
+            "place of document_id. layer names one of the file's layers and is needed only when it has "
             "several. style_json is a JSON object with any of color (#rrggbb), fill_opacity (0 to 1), line_width (1 to 8) "
             "and color_by. color_by is a property's name, or an object with property, type (categories or range), "
             "categories (a list of values, or of {value, color}, up to 12), ramp (yellow_red, blue, viridis or "
@@ -813,13 +815,14 @@ class SharedMapActionFunctions:
         )
     )
     def add_document_features_to_map(
-        self, document_id: str, layer: str = "", title: str = "", style_json: str = "", label_property: str = "", map_id: str = "",
+        self, document_id: str = "", layer: str = "", title: str = "", style_json: str = "", label_property: str = "",
+        map_id: str = "", file_id: str = "",
     ) -> dict:
         def change(client: MapServerClient, actor: MapActor, target: str, settings: Dict[str, Any]):
-            client.require_data_layer_support()
+            client.require_data_layer_support(saved_file=bool(str(file_id or "").strip()))
             try:
                 record = build_document_layer(
-                    actor.user_id, document_id, settings, layer=layer, title=title, style=style_json,
+                    actor.user_id, document_id, settings, file_id=file_id, layer=layer, title=title, style=style_json,
                     label_property=label_property, conversation_id=actor.conversation_id,
                 )
             except ValueError as exc:

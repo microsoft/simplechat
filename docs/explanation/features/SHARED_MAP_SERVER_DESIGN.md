@@ -307,7 +307,7 @@ the acting user can open, and the action checks that before every call.
 | `show_map(as_of, phases)` | Point the conversation at the live map, at a version or for chosen phases. |
 | `set_basemap(basemap)` | Set the map's background to one the map server offers. |
 | `add_map_layer(layer)`, `update_map_layer(layer_id, changes)`, `remove_map_layer(layer_id, reason)` | Change the map's [imagery layers](MAP_RASTER_LAYERS.md). The last two also change data layers. |
-| `add_document_features_to_map(document_id, layer, title, style_json, label_property)` | Draw an uploaded map file as a [data layer](MAP_DATA_LAYERS.md). |
+| `add_document_features_to_map(document_id or file_id, layer, title, style_json, label_property)` | Draw an uploaded map file, or a GeoJSON file an agent saved, as a [data layer](MAP_DATA_LAYERS.md). |
 | `compare_map_layers(left_layer_id, right_layer_id)` | Open two of the map's layers [side by side](MAP_RASTER_LAYERS.md#comparing-two-layers). It writes nothing. |
 
 The function descriptions teach the working pattern:

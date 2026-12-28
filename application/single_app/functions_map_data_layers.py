@@ -1,9 +1,10 @@
 # functions_map_data_layers.py
-"""Data layers: the features of an uploaded map file, drawn on a map as they are in the file.
+"""Data layers: the features of a map file, drawn on a map as they are in the file.
 
 A map keeps a record of the file and of how to draw it (``map_layer_contract``), never the features. They stay
 in the file's own store (``functions_geospatial_store``) and go from there to the browser, so they never pass
-through a model.
+through a model. The file is one uploaded to a workspace, or one an action saved in a conversation from what it
+computed (``functions_saved_map_files``).
 
 The person who adds a layer must be able to read the file at that moment. After that, whoever can open the map
 sees the layer, as they see its other features. The browser asks with the token ``functions_map_layer_tokens``
@@ -25,8 +26,16 @@ from content_screening.contracts import ScreeningError
 from functions_geospatial_features import open_document_store, open_feature_context
 from functions_geospatial_operations import GeospatialInputError
 from functions_map_layer_tokens import LayerTileError, read_layer_tile_token
+from functions_saved_map_files import open_saved_file, open_saved_file_on_map
 from geospatial_settings import DATA_LAYERS_OFF_MESSAGE, is_map_data_layers_enabled
-from map_layer_contract import LAYER_TITLE_MAX, VECTOR_KIND, normalize_layer, normalize_layer_changes
+from map_layer_contract import (
+    LAYER_TITLE_MAX,
+    SOURCE_GENERATED_VECTOR,
+    SOURCE_UPLOADED_VECTOR,
+    VECTOR_KIND,
+    normalize_layer,
+    normalize_layer_changes,
+)
 from map_layer_styles import find_property, resolve_style
 
 
@@ -47,9 +56,17 @@ _READS = threading.BoundedSemaphore(MAX_CONCURRENT_READS)
 # --- Making a layer -------------------------------------------------------------------------------
 
 
-def _open_file(document_id: Any, user_id: str, conversation_id: str) -> Tuple[Any, str, str]:
+def _open_file(document_id: Any, file_id: Any, user_id: str, conversation_id: str) -> Tuple[Any, str, Dict[str, Any]]:
+    """The file's store, what to call it, and the layer source that names it, for a person who can open it."""
+    document, saved = str(document_id or "").strip(), str(file_id or "").strip()
+    if bool(document) == bool(saved):
+        raise ValueError("Give either the document_id of an uploaded map file or the file_id of a saved GeoJSON file.")
     try:
-        return open_feature_context(document_id, user_id, conversation_id=conversation_id or None)
+        if saved:
+            store, name = open_saved_file(saved, user_id, conversation_id)
+            return store, name, {"type": SOURCE_GENERATED_VECTOR, "conversation_id": conversation_id, "file_id": saved}
+        store, name, scope = open_feature_context(document, user_id, conversation_id=conversation_id or None)
+        return store, name, {"type": SOURCE_UPLOADED_VECTOR, "document_id": document, "document_scope": scope}
     except ScreeningError as exc:
         raise GeospatialInputError(exc.public_message, error_type=exc.code) from exc
 
@@ -90,12 +107,16 @@ def _label(value: Any, store: Any) -> Optional[str]:
 
 def build_document_layer(
     user_id: str, document_id: Any, settings: Dict[str, Any], *,
-    layer: Any = "", title: Any = "", style: Any = None, label_property: Any = "", conversation_id: str = "",
+    file_id: Any = "", layer: Any = "", title: Any = "", style: Any = None, label_property: Any = "",
+    conversation_id: str = "",
 ) -> Dict[str, Any]:
-    """A contract layer for one layer of a map file this person can read. Raises ValueError, safe to show."""
+    """A contract layer for one layer of a map file this person can read. Raises ValueError, safe to show.
+
+    ``document_id`` is an uploaded file. ``file_id`` is one an action saved in ``conversation_id``.
+    """
     if not is_map_data_layers_enabled(settings):
         raise ValueError(DATA_LAYERS_OFF_MESSAGE)
-    store, file_name, scope = _open_file(document_id, user_id, conversation_id)
+    store, file_name, source = _open_file(document_id, file_id, user_id, conversation_id)
     number = _layer_number(store, layer)
     held = store.layers[number]
     if held["bounds"] is None:
@@ -104,9 +125,7 @@ def build_document_layer(
     return normalize_layer({
         "kind": VECTOR_KIND,
         "title": str(title or "").strip() or (held["name"] or file_name or "Data layer")[:LAYER_TITLE_MAX],
-        "source": {
-            "type": "uploaded_vector", "document_id": str(document_id).strip(), "document_scope": scope, "layer_key": held["key"],
-        },
+        "source": {**source, "layer_key": held["key"]},
         "bounds": _drawable_bounds(held["bounds"]),
         "feature_count": len(members),
         "vertex_count": int(store.vertices[members].sum()),
@@ -121,7 +140,11 @@ def resolve_layer_changes(
     """Changes to a data layer in their stored form. New colors or labels are checked against the file."""
     if not {"style", "label_property"} & set(changes):
         return normalize_layer_changes(changes, VECTOR_KIND)
-    store, _file_name, _scope = _open_file(layer["source"]["document_id"], user_id, conversation_id)
+    source = layer["source"]
+    # A saved file is in the conversation it was made in, wherever the map is open now.
+    store, _file_name, _source = _open_file(
+        source.get("document_id"), source.get("file_id"), user_id, source.get("conversation_id") or conversation_id,
+    )
     resolved = dict(changes)
     if "style" in changes:
         resolved["style"] = resolve_style(changes["style"], store.properties)
@@ -143,10 +166,13 @@ _CONTAINERS = {
 def _open_layer(source: Dict[str, Any], user_id: str) -> Tuple[Any, int]:
     """The store behind a layer, with the file's state checked now. The map vouches for the person, not the file."""
     gone = LayerTileError(404, "layer_unavailable", "The file behind this layer is no longer available.")
-    document_id = source["document_id"]
     try:
-        document = _CONTAINERS[source["document_scope"]]().read_item(item=document_id, partition_key=document_id)
-        store, _file_name = open_document_store(document, user_id, resolver=lambda *_arguments: document)
+        if source["type"] == SOURCE_GENERATED_VECTOR:
+            store, _file_name = open_saved_file_on_map(source["file_id"], source["conversation_id"])
+        else:
+            document_id = source["document_id"]
+            document = _CONTAINERS[source["document_scope"]]().read_item(item=document_id, partition_key=document_id)
+            store, _file_name = open_document_store(document, user_id, resolver=lambda *_arguments: document)
     except (CosmosResourceNotFoundError, ScreeningError, GeospatialInputError, LookupError, PermissionError) as exc:
         raise gone from exc
     number = store.layer_number(source["layer_key"])
