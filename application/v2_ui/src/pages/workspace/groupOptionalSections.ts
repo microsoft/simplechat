@@ -26,6 +26,6 @@ export const GROUP_OPTIONAL_SECTIONS: GroupOptionalSection[] = [
         label: MONITORING_LABEL,
         group: 'automation',
         icon: Radar,
-        blurb: 'Checks new documents against the follow-ups and earlier material.',
+        blurb: 'Checks new documents against your follow-ups and earlier material.',
     },
 ];

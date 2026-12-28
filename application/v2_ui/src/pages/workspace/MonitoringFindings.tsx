@@ -6,26 +6,26 @@
 // in the list opens, so a person can work through them.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Check, FileText, History, ListTodo, Loader2, Radar, RotateCcw, X } from 'lucide-react';
+import { Check, ExternalLink, FileText, Globe, History, ListTodo, Loader2, Radar, RotateCcw, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ReviewBulkBar, type BulkRunReport } from '../../components/review/ReviewBulkBar';
 import { ReviewList } from '../../components/review/ReviewList';
-import { ReviewFact, ToneBadge } from '../../components/review/ReviewParts';
+import { ReviewFact, ReviewNotice, ToneBadge } from '../../components/review/ReviewParts';
 import { ReviewDetailEmpty, ReviewWorkbenchLayout } from '../../components/review/ReviewWorkbenchLayout';
 import { Modal } from '../../components/ui/Modal';
 import { EmptyState, GlassButton } from '../../components/ui/primitives';
 import { SectionError, SectionSkeleton } from '../../components/workspace/primitives';
 import { errorMessage } from '../../components/workspace/useSectionResource';
 import {
-    DISMISS_REASON_LABELS, RELATION_LABELS, REVIEW_NOTE_MAX, SOURCE_LABELS, counted, isMonitoringConflict,
-    monitoringApi, monitoringTime, nextFinding, reviewSentence, type DismissReason, type Finding, type FindingDecision,
-    type FindingFilters, type FindingPage, type FindingState, type MonitoringRun,
+    DISMISS_REASON_LABELS, RELATION_LABELS, REVIEW_NOTE_MAX, SOURCE_LABELS, counted, findingSource, isMonitoringConflict,
+    monitoringApi, monitoringTime, nextFinding, reviewSentence, safeWebPageUrl, webPageSite, type DismissReason, type Finding, type FindingDecision,
+    type FindingFilters, type FindingPage, type FindingQuote, type FindingState, type MonitoringRun,
 } from '../../lib/workspaceMonitoring';
 
 const EMPTY: Record<FindingState, { title: string; description: string }> = {
-    new: { title: 'Nothing to review', description: 'What the next run finds is listed here.' },
-    accepted: { title: 'No accepted findings', description: 'Findings someone accepts are listed here.' },
-    dismissed: { title: 'No dismissed findings', description: 'Findings someone dismisses are listed here with the reason.' },
+    new: { title: 'Nothing to review', description: 'Findings from the next run will be listed here.' },
+    accepted: { title: 'No accepted findings', description: 'Findings that someone accepts are listed here.' },
+    dismissed: { title: 'No dismissed findings', description: 'Findings that someone dismisses are listed here with the reason.' },
 };
 const COUNTED: Record<FindingState, [string, string]> = {
     new: ['finding to review', 'findings to review'], accepted: ['accepted finding', 'accepted findings'],
@@ -49,8 +49,8 @@ export function MonitoringFindings({ groupId, attempt, runs, canReview, interact
     onDirtyChange: (dirty: boolean) => void;
     onBusyChange: (busy: boolean) => void;
 }) {
-    const { state, about, followUpId, runId } = filters;
-    const listKey = JSON.stringify([state, about, followUpId, runId]);
+    const { state, source, followUpId, runId } = filters;
+    const listKey = JSON.stringify([state, source, followUpId, runId]);
     const [paging, setPaging] = useState({ key: listKey, page: 1 });
     const page = paging.key === listKey ? paging.page : 1;
     const [list, setList] = useState<{ key: string; page: FindingPage } | null>(null);
@@ -69,7 +69,7 @@ export function MonitoringFindings({ groupId, attempt, runs, canReview, interact
         const controller = new AbortController();
         setLoading(true);
         setError('');
-        void monitoringApi.findings(groupId, { state, about, followUpId, runId, page }, controller.signal)
+        void monitoringApi.findings(groupId, { state, source, followUpId, runId, page }, controller.signal)
             .then((result) => {
                 if (controller.signal.aborted) return;
                 setList({ key: listKey, page: result });
@@ -80,11 +80,11 @@ export function MonitoringFindings({ groupId, attempt, runs, canReview, interact
             .catch((cause: unknown) => {
                 if (controller.signal.aborted) return;
                 setList(null);
-                setError(errorMessage(cause, 'Findings could not be loaded.'));
+                setError(errorMessage(cause, 'Findings couldn\'t be loaded.'));
             })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-    }, [groupId, state, about, followUpId, runId, page, listKey, attempt, retry, onCounts]);
+    }, [groupId, state, source, followUpId, runId, page, listKey, attempt, retry, onCounts]);
 
     const shown = list?.key === listKey ? list.page : null;
     const rows = useMemo(() => shown?.findings ?? [], [shown]);
@@ -103,7 +103,7 @@ export function MonitoringFindings({ groupId, attempt, runs, canReview, interact
             .catch((cause: unknown) => {
                 if (controller.signal.aborted) return;
                 setLinked(null);
-                setLinkedError(errorMessage(cause, 'This finding could not be loaded.'));
+                setLinkedError(errorMessage(cause, 'This finding couldn\'t be loaded.'));
             });
         return () => controller.abort();
     }, [groupId, missing, selectedId, attempt]);
@@ -135,7 +135,7 @@ export function MonitoringFindings({ groupId, attempt, runs, canReview, interact
                 setDismissing(null);
                 onReviewed();
             }
-            setReviewError({ id: ids.length === 1 ? ids[0] : null, message: errorMessage(cause, 'The review could not be saved. Try again.') });
+            setReviewError({ id: ids.length === 1 ? ids[0] : null, message: errorMessage(cause, 'Your review couldn\'t be saved. Try again.') });
         } finally {
             setBusy(false);
             onBusyChange(false);
@@ -166,7 +166,7 @@ export function MonitoringFindings({ groupId, attempt, runs, canReview, interact
     });
 
     const pages = shown ? Math.max(1, Math.ceil(shown.total / shown.page_size)) : 1;
-    const filtered = Boolean(about || followUpId || runId);
+    const filtered = Boolean(source || followUpId || runId);
     const labels = COUNTED[state];
 
     return (
@@ -196,7 +196,7 @@ export function MonitoringFindings({ groupId, attempt, runs, canReview, interact
                         <ReviewList label="Findings" columnLabel="Finding" statusLabel="From" loading={loading && !rows.length} selectable={selectable} testIdPrefix="monitoring"
                             rows={rows.map((row) => ({
                                 id: row.id, title: row.statement,
-                                meta: row.subject.kind === 'follow_up' ? row.subject.title : `Not about a follow-up. With ${row.subject.title}`,
+                                meta: row.subject.kind === 'follow_up' ? row.subject.title : `Compared with ${row.subject.title}`,
                                 status: <SourceBadge finding={row} />,
                             }))}
                             selectedId={selectedId} onSelect={(id) => onSelect(id)} checkedIds={checkedIds}
@@ -246,9 +246,47 @@ function toggled(ids: readonly string[], checked: readonly string[], id: string,
 }
 
 function SourceBadge({ finding }: { finding: Finding }) {
-    const earlier = finding.subject.kind === 'document';
-    const Icon = earlier ? History : FileText;
-    return <ToneBadge tone={earlier ? 'neutral' : 'accent'}><Icon size={11} aria-hidden="true" className="mr-1" />{SOURCE_LABELS[finding.subject.kind]}</ToneBadge>;
+    const source = findingSource(finding);
+    const Icon = { follow_up: FileText, document: History, web: Globe }[source];
+    const tone = ({ follow_up: 'accent', document: 'neutral', web: 'info' } as const)[source];
+    return <ToneBadge tone={tone}><Icon size={11} aria-hidden="true" className="mr-1" />{SOURCE_LABELS[source]}</ToneBadge>;
+}
+
+/** The page a finding came from, with what the search said about it. */
+function WebPageCard({ quotes }: { quotes: Extract<FindingQuote, { address: string }>[] }) {
+    const [page] = quotes;
+    return (
+        <section aria-label="The web page" className="space-y-2">
+            <h4 className="text-xs font-semibold text-text-3">The web page</h4>
+            <div className="overflow-hidden rounded-xl border border-edge-strong">
+                <div className="flex flex-wrap items-center gap-3 p-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-2"><Globe size={17} aria-hidden="true" className="text-text-2" /></span>
+                    <div className="min-w-0 flex-1 basis-40">
+                        <p className="text-sm font-medium break-words text-text-1">{page.title}</p>
+                        <p className="text-xs break-words text-text-3">{webPageSite(page.address)}{page.source_date ? ` · dated ${pageDate(page.source_date)}` : ''}</p>
+                    </div>
+                    {safeWebPageUrl(page.address) ? (
+                        <a href={safeWebPageUrl(page.address) ?? undefined} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-edge-strong bg-surface-1 px-3 text-xs font-medium text-text-1 hover:border-accent">
+                            <ExternalLink size={13} aria-hidden="true" />Open the page</a>
+                    ) : null}
+                </div>
+                <div className="space-y-2 border-t border-edge-strong bg-surface-2 px-3 py-2">
+                    <p className="text-xs text-text-3">What the search said about it</p>
+                    {quotes.map((quote, index) => (
+                        <blockquote key={index} className="text-sm break-words whitespace-pre-wrap text-text-1">“{quote.text}”</blockquote>
+                    ))}
+                </div>
+            </div>
+            <ReviewNotice tone="info">This is what the web search returned. To see the full page, open it.</ReviewNotice>
+        </section>
+    );
+}
+
+/** A page's own date, which is a day and not a moment. */
+function pageDate(at: string): string {
+    const date = new Date(at);
+    return Number.isNaN(date.getTime()) ? at : date.toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 }
 
 function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss, onReopen }: {
@@ -264,17 +302,21 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
     const can = (operation: Finding['operations'][number]) => finding.operations.includes(operation);
     const group = encodeURIComponent(groupId);
     const aboutFollowUp = finding.subject.kind === 'follow_up';
+    const { trigger } = finding;
+    const webQuotes = finding.quotes.filter((quote) => 'address' in quote);
+    const documentQuotes = finding.quotes.filter((quote) => 'document_id' in quote);
     const link = 'text-accent underline decoration-dotted underline-offset-2';
     return (
         <article key={finding.id} aria-label="Finding" className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
                 <SourceBadge finding={finding} />
-                <p className="text-xs text-text-3">{finding.state === 'new' ? 'Automated. Not reviewed by a person.' : 'Automated. Reviewed by a person.'}</p>
+                <p className="text-xs text-text-3">{finding.state === 'new' ? 'Found by monitoring. Nobody has reviewed it yet.' : 'Found by monitoring and reviewed by a person.'}</p>
             </div>
             <p className="text-base leading-relaxed break-words text-text-1">{finding.statement}</p>
-            <section aria-label="What it is based on" className="space-y-2">
+            {webQuotes.length ? <WebPageCard quotes={webQuotes} /> : null}
+            {documentQuotes.length ? <section aria-label="What it is based on" className="space-y-2">
                 <h4 className="text-xs font-semibold text-text-3">What it is based on</h4>
-                {finding.quotes.map((quote, index) => (
+                {documentQuotes.map((quote, index) => (
                     <figure key={`${quote.document_id}-${index}`} className="rounded-lg border-l-2 border-accent bg-surface-2 px-3 py-2">
                         <blockquote className="text-sm break-words whitespace-pre-wrap text-text-1">“{quote.text}”</blockquote>
                         <figcaption className="mt-1 text-xs">
@@ -284,7 +326,7 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
                         </figcaption>
                     </figure>
                 ))}
-            </section>
+            </section> : null}
             <dl className="grid grid-cols-1 gap-x-6 border-t border-edge @md:grid-cols-2">
                 {aboutFollowUp ? (
                     <ReviewFact label="About the follow-up">
@@ -295,14 +337,15 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
                         <Link to={`/groups/${group}/documents?document_id=${encodeURIComponent(finding.subject.id)}`} className={link}>{finding.subject.title}</Link>
                     </ReviewFact>
                 )}
-                <ReviewFact label="What it does">{RELATION_LABELS[finding.relation]}</ReviewFact>
-                <ReviewFact label="Came from">{finding.trigger.file_name}, added {monitoringTime(finding.trigger.added_at)}</ReviewFact>
+                <ReviewFact label="How it relates">{RELATION_LABELS[finding.relation]}</ReviewFact>
+                <ReviewFact label="Came from">{trigger.kind === 'web' ? `A web search, found ${monitoringTime(finding.found_at)}`
+                    : `${trigger.file_name}, added ${monitoringTime(trigger.added_at)}`}</ReviewFact>
                 <ReviewFact label="Found by">Run of {monitoringTime(run?.started_at ?? finding.found_at)}</ReviewFact>
                 <ReviewFact label="Seen before">
                     {finding.follows ? (
-                        <>Yes, from an earlier version of this document. <Link className={link}
-                            to={`/groups/${group}/monitoring?view=dismissed&finding=${encodeURIComponent(finding.follows)}`}>See the finding that was dismissed</Link></>
-                    ) : 'No. This is the first run to report it.'}
+                        <>{trigger.kind === 'web' ? 'Yes, from this web page.' : 'Yes, from an earlier version of this document.'} <Link className={link}
+                            to={`/groups/${group}/monitoring?view=dismissed&finding=${encodeURIComponent(finding.follows)}`}>See the dismissed finding</Link></>
+                    ) : 'No, this is the first time it was reported.'}
                 </ReviewFact>
             </dl>
             {finding.reviews.length ? (
@@ -325,7 +368,7 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
                         {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Check size={15} aria-hidden="true" />}Accept</GlassButton>
                 ) : null}
                 {can('dismiss') ? <GlassButton variant="subtle" disabled={busy} onClick={onDismiss}><X size={15} aria-hidden="true" />Dismiss</GlassButton> : null}
-                {can('reopen') ? <GlassButton variant="subtle" disabled={busy} onClick={onReopen}><RotateCcw size={14} aria-hidden="true" />Put back to review</GlassButton> : null}
+                {can('reopen') ? <GlassButton variant="subtle" disabled={busy} onClick={onReopen}><RotateCcw size={14} aria-hidden="true" />Move back to review</GlassButton> : null}
                 {aboutFollowUp ? (
                     <Link to={`/groups/${group}/follow-ups?follow_up=${encodeURIComponent(finding.subject.id)}`}
                         className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-text-2 hover:bg-surface-2 hover:text-text-1">
@@ -334,7 +377,7 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
             </div>
             {can('accept') ? (
                 <p className="text-xs text-text-3">
-                    {aboutFollowUp ? "Accepting adds this to the follow-up's history. It does not close the follow-up." : 'Accepting keeps this in the Accepted list. It changes no document.'}
+                    {aboutFollowUp ? "Accepting adds this to the follow-up's history. It does not close the follow-up." : 'Accepting moves this to the Accepted list. The documents stay as they are.'}
                 </p>
             ) : null}
         </article>
@@ -355,7 +398,7 @@ function DismissDialog({ count, busy, error, onDraft, onConfirm, onClose }: {
     useEffect(() => () => onDraft(false), [onDraft]);
     return (
         <Modal title={count === 1 ? 'Dismiss this finding' : `Dismiss ${count.toLocaleString()} findings`}
-            description="It moves to Dismissed and does not come back for the same document. You can put it back to review."
+            description="It moves to Dismissed, and monitoring won't report the same thing from the same source again. You can move it back to review later."
             onClose={busy ? () => undefined : onClose}
             footer={(
                 <>

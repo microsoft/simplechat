@@ -157,7 +157,7 @@ ACTIVITY_SUMMARIES = {
     "workspace_monitoring_resumed": "Resumed monitoring",
     "workspace_monitoring_turned_off": "Turned off monitoring",
     "workspace_monitoring_run_requested": "Ran monitoring",
-    "workspace_monitoring_run": "Monitoring looked at new documents",
+    "workspace_monitoring_run": "Monitoring looked for something new",
     "workspace_monitoring_finding_accepted": "Accepted a monitoring finding",
     "workspace_monitoring_finding_dismissed": "Dismissed a monitoring finding",
     "workspace_monitoring_finding_reopened": "Reopened a monitoring finding",

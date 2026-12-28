@@ -6,7 +6,7 @@ Under ``/api/groups/<group_id>/monitoring``:
 - ``GET`` and ``PUT`` read the setup and save it; ``/turn-on``, ``/pause``, ``/resume``, ``/turn-off``
   and ``/run`` change what it is doing. Only the Owner may change anything here;
 - ``GET /look-back`` counts the documents looking back would read, for the Owner;
-- ``GET /runs`` and ``/runs/<run_id>`` show what each run did;
+- ``GET /runs`` and ``/runs/<run_id>`` show what each run did, one run with every web search it sent;
 - ``GET /findings`` and ``/findings/<finding_id>`` show findings to every member, and
   ``/findings/summary`` how many there are for each follow-up;
 - ``POST /findings/<finding_id>/review``, ``/findings/review`` for several, and
@@ -34,12 +34,13 @@ from functions_workspace_monitoring import (
 from functions_workspace_monitoring_findings import (
     count_findings, list_findings, read_finding, reopen_finding, review_finding, review_findings,
 )
+from functions_workspace_monitoring_outside import searches_of_run
 from functions_workspace_monitoring_policy import FINDING_ACCEPTED, monitoring_enabled
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 from swagger_wrapper import swagger_route, get_auth_security
 
 
-_FILTERS = ('state', 'about', 'follow_up_id', 'run_id', 'relation', 'page', 'page_size')
+_FILTERS = ('state', 'about', 'source', 'follow_up_id', 'run_id', 'relation', 'page', 'page_size')
 _ERROR_STATUS = (
     (PublicValueError, 400), (PublicPermissionError, 403), (PublicLookupError, 404), (MonitoringConflictError, 409),
 )
@@ -194,8 +195,9 @@ def register_route_backend_workspace_monitoring(bp):
     @user_required
     @_monitoring_boundary
     def api_group_monitoring_run(group_id, run_id):
-        """What one run read, saved and used."""
-        return read_monitoring_run(get_current_user_id(), group_id, run_id), 200
+        """What one run read, saved and used, and each text it sent to a web search."""
+        payload = read_monitoring_run(get_current_user_id(), group_id, run_id)
+        return {**payload, 'searches': searches_of_run(group_id, run_id)}, 200
 
     @bp.route('/api/groups/<group_id>/monitoring/findings', methods=['GET'])
     @swagger_route(security=get_auth_security())

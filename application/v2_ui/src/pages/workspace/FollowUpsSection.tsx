@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { clsx } from 'clsx';
 import {
-    CircleCheck, ListTodo, Loader2, Pencil, Plus, Radar, RotateCcw, StickyNote, type LucideIcon,
+    CircleCheck, Globe, ListTodo, Loader2, Pencil, Plus, Radar, RotateCcw, StickyNote, type LucideIcon,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ReviewFact } from '../../components/review/ReviewParts';
@@ -19,11 +19,11 @@ import { Pill, SectionError, SectionIntro, SectionSearch, SectionSkeleton } from
 import { isPastDue, workspaceDateLabel } from '../../lib/followUpDates';
 import {
     CLOSED_REASON_LABELS, FOLLOW_UPS_LABEL, FOLLOW_UP_NOTE_MAX, describeHistoryEntry, earlierDetail, followUpsApi,
-    isFollowUpConflict, type FollowUp, type FollowUpDetail, type FollowUpDraft, type FollowUpHistoryEntry,
+    isFollowUpConflict, searchesWeb, type FollowUp, type FollowUpDetail, type FollowUpFields, type FollowUpHistoryEntry,
     type FollowUpPage, type FollowUpView,
 } from '../../lib/followUps';
 import { codePointLength } from '../../lib/groupDirectory';
-import { counted, monitoringApi } from '../../lib/workspaceMonitoring';
+import { counted, monitoringApi, type WebSearchSetup } from '../../lib/workspaceMonitoring';
 import { CloseFollowUpDialog, FollowUpFormDialog } from './FollowUpForm';
 
 const VIEWS: readonly { id: FollowUpView; label: string }[] = [
@@ -32,7 +32,7 @@ const VIEWS: readonly { id: FollowUpView; label: string }[] = [
 const EMPTY: Record<FollowUpView, { title: string; description: string }> = {
     open: { title: 'No open follow-ups', description: 'Add one for anything this team is still waiting on or looking for.' },
     mine: { title: 'Nothing is assigned to you', description: 'Open follow-ups assigned to you appear here.' },
-    closed: { title: 'No closed follow-ups', description: 'A follow-up moves here with its history when it is closed.' },
+    closed: { title: 'No closed follow-ups', description: 'Closed follow-ups are kept here with their history.' },
 };
 const HISTORY_ICON: Record<FollowUpHistoryEntry['kind'], LucideIcon> = {
     created: Plus, edited: Pencil, note: StickyNote, closed: CircleCheck, reopened: RotateCcw,
@@ -52,7 +52,14 @@ function Initials({ name }: { name: string }) {
     );
 }
 
-function FollowUpRow({ item, toReview, selected, onSelect }: { item: FollowUp; toReview: number; selected: boolean; onSelect: () => void }) {
+function FollowUpRow({ item, toReview, web, selected, onSelect }: {
+    item: FollowUp;
+    toReview: number;
+    /** Whether monitoring searches the web for it. */
+    web: boolean;
+    selected: boolean;
+    onSelect: () => void;
+}) {
     const late = item.status === 'open' && isPastDue(item.due_on);
     return (
         <li className="border-b border-edge last:border-b-0">
@@ -65,6 +72,7 @@ function FollowUpRow({ item, toReview, selected, onSelect }: { item: FollowUp; t
                     {item.due_on && item.status === 'open' ? (
                         <Pill tone={late ? 'warn' : 'neutral'}>{late ? 'Was due' : 'Due'} {workspaceDateLabel(item.due_on)}</Pill>
                     ) : null}
+                    {web ? <Pill><Globe size={10} aria-hidden="true" className="mr-1 inline" />Web search</Pill> : null}
                     {item.closed_reason ? <Pill>{CLOSED_REASON_LABELS[item.closed_reason]}</Pill> : null}
                     {item.assigned_to ? <span className="ml-auto"><Initials name={item.assigned_to.display_name} /></span> : null}
                 </span>
@@ -87,7 +95,7 @@ function HistoryEntry({ groupId, entry, linkFindings }: { groupId: string; entry
                 ) : null}
                 {before ? (
                     <details className="mt-0.5 text-xs text-text-2">
-                        <summary className="cursor-pointer text-text-3">Show the earlier detail</summary>
+                        <summary className="cursor-pointer text-text-3">Show the earlier details</summary>
                         <p className="mt-1 rounded-lg bg-surface-2 p-2 break-words whitespace-pre-wrap">{before}</p>
                     </details>
                 ) : null}
@@ -141,6 +149,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
     const [loading, setLoading] = useState(true);
     const [listError, setListError] = useState('');
     const [toReview, setToReview] = useState<ReadonlyMap<string, number>>(new Map());
+    const [web, setWeb] = useState<WebSearchSetup | null>(null);
     const [detail, setDetail] = useState<FollowUpDetail | null>(null);
     const [detailError, setDetailError] = useState('');
     const [detailRead, setDetailRead] = useState({ whole: false, attempt: 0 });
@@ -175,7 +184,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
             .catch((cause: unknown) => {
                 if (controller.signal.aborted) return;
                 setList(null);
-                setListError(message(cause, 'Follow-ups could not be loaded.'));
+                setListError(message(cause, 'Follow-ups couldn\'t be loaded.'));
             })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
@@ -183,11 +192,16 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
 
     useEffect(() => {
         setToReview(new Map());
+        setWeb(null);
         if (!monitoring) return undefined;
         const controller = new AbortController();
         // An extra on the list. The Monitoring page reports it when findings can't be read.
         void monitoringApi.summary(groupId, 'new', controller.signal)
             .then((summary) => { if (!controller.signal.aborted) setToReview(new Map(summary.follow_ups.map((entry) => [entry.id, entry.count]))); })
+            .catch(() => undefined);
+        // Whether a follow-up is searched for depends on the setup too. Without it the form leaves the web search out.
+        void monitoringApi.read(groupId, controller.signal)
+            .then((setup) => { if (!controller.signal.aborted) setWeb(setup.web_search.allowed ? setup.web_search : null); })
             .catch(() => undefined);
         return () => controller.abort();
     }, [groupId, monitoring]);
@@ -207,7 +221,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
             .catch((cause: unknown) => {
                 if (controller.signal.aborted) return;
                 setDetail(null);
-                setDetailError(message(cause, 'This follow-up could not be loaded.'));
+                setDetailError(message(cause, 'This follow-up couldn\'t be loaded.'));
             });
         return () => controller.abort();
     }, [groupId, selectedId, detailRead]);
@@ -230,7 +244,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
                 setDetailRead((current) => ({ ...current, attempt: current.attempt + 1 }));
                 reloadList();
             }
-            setSaveError((conflict && conflictMessage) || message(cause, 'The change could not be saved. Try again.'));
+            setSaveError((conflict && conflictMessage) || message(cause, 'Your change couldn\'t be saved. Try again.'));
             return null;
         } finally {
             setSaving(false);
@@ -239,7 +253,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
     };
     const openDialog = (next: typeof dialog) => { setSaveError(''); setDialog(next); };
     const closeDialog = () => { setSaveError(''); setDialog(null); };
-    const add = async (fields: Partial<FollowUpDraft>) => {
+    const add = async (fields: FollowUpFields) => {
         const result = await save(() => followUpsApi.create(groupId, fields));
         if (!result) return;
         setSearch('');
@@ -247,6 +261,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
     };
 
     const item = detail?.follow_up ?? null;
+    const searched = (row: FollowUp) => Boolean(web?.on) && row.status === 'open' && searchesWeb(row.look_outside, web?.follow_ups ?? 'chosen');
     const can = (operation: FollowUp['operations'][number]) => Boolean(item?.operations.includes(operation));
     const blocked = saving || interactionDisabled;
     const pages = shown ? Math.max(1, Math.ceil(shown.total / shown.page_size)) : 1;
@@ -255,7 +270,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
         <>
             <ReviewWorkbenchLayout testId="follow-ups-section" label={FOLLOW_UPS_LABEL}
                 header={(
-                    <SectionIntro title={FOLLOW_UPS_LABEL} description="What this team is still waiting on or looking for. Anyone here can add one."
+                    <SectionIntro title={FOLLOW_UPS_LABEL} description="What this team is still waiting on or looking for. Anyone in the group can add one."
                         actions={shown?.can_add ? (
                             <GlassButton variant="primary" size="sm" disabled={blocked} onClick={() => openDialog('add')}>
                                 <Plus size={14} aria-hidden="true" />Add a follow-up
@@ -288,11 +303,11 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
                             : shown.follow_ups.length ? (
                                 <ul aria-busy={loading}>
                                     {shown.follow_ups.map((row) => (
-                                        <FollowUpRow key={row.id} item={row} toReview={toReview.get(row.id) ?? 0} selected={row.id === selectedId} onSelect={() => show({ id: row.id })} />
+                                        <FollowUpRow key={row.id} item={row} toReview={toReview.get(row.id) ?? 0} web={searched(row)} selected={row.id === selectedId} onSelect={() => show({ id: row.id })} />
                                     ))}
                                 </ul>
                             ) : query.search ? (
-                                <EmptyState icon={<ListTodo size={26} />} title="No matching follow-ups" description="Try other words, or look in another list." />
+                                <EmptyState icon={<ListTodo size={26} />} title="No matching follow-ups" description="Try different words or look in another list." />
                             ) : <EmptyState icon={<ListTodo size={26} />} {...EMPTY[view]} />}
                     </>
                 )}
@@ -341,6 +356,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
                                 <ReviewFact label="Due">{item.due_on ? workspaceDateLabel(item.due_on) : 'No date'}</ReviewFact>
                                 <ReviewFact label="Tags">{item.tags.join(', ') || 'None'}</ReviewFact>
                                 <ReviewFact label="Added by">{item.created_by.display_name}</ReviewFact>
+                                {searched(item) ? <ReviewFact label="Web search">{item.search_text.join(', ') || 'Uses the title'}</ReviewFact> : null}
                             </dl>
                             {can('add_note') ? (
                                 <NoteBox busy={saving} disabled={interactionDisabled} onDraft={onDirtyChange}
@@ -355,9 +371,9 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
                             </section>
                         </article>
                     )} />
-            {dialog === 'add' ? <FollowUpFormDialog groupId={groupId} followUp={null} saving={saving} error={saveError}
+            {dialog === 'add' ? <FollowUpFormDialog groupId={groupId} followUp={null} web={web} saving={saving} error={saveError}
                 onSave={(fields) => void add(fields)} onClose={closeDialog} /> : null}
-            {dialog === 'edit' && item ? <FollowUpFormDialog groupId={groupId} followUp={item} saving={saving} error={saveError}
+            {dialog === 'edit' && item ? <FollowUpFormDialog groupId={groupId} followUp={item} web={web} saving={saving} error={saveError}
                 onSave={(fields) => void save(() => followUpsApi.update(groupId, item.id, item.revision, fields),
                     'Someone else changed this follow-up while you were editing. Save again to put your changes on the latest version, or cancel to look at it first.')}
                 onClose={closeDialog} /> : null}

@@ -119,6 +119,7 @@ from functions_message_image_revisions import (
 )
 from functions_orchestration_deliverables import generated_image_block
 from functions_chart_operations import append_proactive_chart_guidance
+from functions_chat_web_search import perform_web_search
 from functions_collaboration import (
     create_collaboration_message_notifications,
     get_collaboration_conversation,
@@ -390,6 +391,8 @@ from functions_case_records import keep_collected_turn
 from functions_workspace_conversation_usage import (
     set_workspace_usage_conversation, without_workspace_usage, workspace_usage_scope,
 )
+from functions_provider_conditions import TurnProviderWait
+from functions_workspace_monitoring_outside import passages_of_search
 from functions_workspace_monitoring_policy import is_monitor_workflow
 from functions_workspace_monitoring_run import MonitorServices, run_workspace_monitor
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
@@ -14273,6 +14276,32 @@ def _workspace_monitor_services(workflow, run_id, actor_user_id, settings):
                 active_group_ids=[group_id],
             )
 
+    def cancelled():
+        return _is_workflow_run_cancellation_requested(workflow, run_id)
+
+    # The run's searches wait for a busy provider within one shared time, as a chat turn's do.
+    search_wait = TurnProviderWait(cancel_requested=cancelled)
+
+    def web_search(text):
+        """Send one text to the web search the administrator set up. Nothing else about the group goes with it."""
+        messages, citations, runs = [], [], []
+        succeeded = perform_web_search(
+            settings=settings, conversation_id=None, user_id=actor_user_id, user_message=text, user_message_id=None,
+            chat_type='group', document_scope='group', active_group_id=group_id, active_public_workspace_id=None,
+            web_search_query_text=text, system_messages_for_augmentation=messages, agent_citations_list=[],
+            web_search_citations_list=citations, web_search_runs_list=runs, result_types=['web'],
+            cancel_requested=cancelled, provider_wait=search_wait, v2_only_feature=True,
+        )
+        outcome = runs[-1] if runs else {}
+        if not succeeded or outcome.get('status') != 'completed':
+            failed = outcome.get('failure_code') or outcome.get('status') or 'unknown'
+            return {'failed': failed, 'results': [], 'without_text': 0, 'tokens': 0}
+        results, without_text = passages_of_search(messages, citations)
+        return {
+            'failed': None, 'results': results, 'without_text': without_text,
+            'tokens': outcome.get('total_tokens') or 0,
+        }
+
     def complete(messages, schema):
         if not client_binding:
             client_binding.extend(_resolve_model_workflow_client(workflow, settings))
@@ -14301,7 +14330,7 @@ def _workspace_monitor_services(workflow, run_id, actor_user_id, settings):
 
     return MonitorServices(
         unit=lambda key, operation, inputs: workflow_unit(key, operation, inputs=inputs, replay_safe=True),
-        check=check, select=select, search=search, complete=complete,
+        check=check, select=select, search=search, web_search=web_search, complete=complete,
         read_document=lambda document_id: get_document_record(actor_user_id, document_id, group_id=group_id),
         read_passages=lambda document_id: get_ordered_document_chunks(document_id, actor_user_id, group_id=group_id),
     )
