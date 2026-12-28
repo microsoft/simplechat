@@ -85,10 +85,10 @@ class EmbeddingCompatibilityTests(unittest.TestCase):
             self.inspect()
         self.assertEqual(raised.exception.code, "embedding_rebuild_required")
 
-    def test_all_three_scopes_are_inspected_before_activation(self):
+    def test_every_index_is_inspected_before_activation(self):
         self.inspect()
-        self.assertEqual(self.index_client.get_index.call_count, 3)
-        self.assertEqual(self.documents.get_document_count.call_count, 3)
+        self.assertEqual(self.index_client.get_index.call_count, 4)
+        self.assertEqual(self.documents.get_document_count.call_count, 4)
         self.facts.query_items.assert_called_once()
 
     def test_failed_service_inspection_is_not_treated_as_empty(self):

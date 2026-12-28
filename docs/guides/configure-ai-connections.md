@@ -371,6 +371,9 @@ not an effect of saving a default.
    retrieval downtime while vector stores are empty.
 3. Explicitly empty/recreate personal, group, and public search indexes with the
    intended dimensions. Preserve fact text while removing incompatible fact vectors.
+   If `simplechat-case-conversations-index` exists, turn off searching case
+   conversations and delete it. SimpleChat creates and fills it again when you turn that
+   back on.
 4. With workers stopped and writer/fence leases expired, reset only
    `embedding_vectors_written` to `false` on the
    `data_management_search_write_gate_global` document in the Cosmos

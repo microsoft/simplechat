@@ -275,6 +275,8 @@ DNS overrides accept `monitor`, `monitorOms`, `monitorOds`, `monitorAgent`, `mon
 STEP 1) Configure Azure Search indexes:
 Deploy index as json files to Azure Search: ai_search-index-group.json, ai_search-index-user.json via the portal.
 
+`ai_search-index-case-conversations.json` is optional. SimpleChat creates that index when an admin turns on searching case conversations.
+
 STEP 2) Navigate to Web UI url in a browser.
 
 In the web ui, click on "Admin" > "app settings" to configure your app settings.

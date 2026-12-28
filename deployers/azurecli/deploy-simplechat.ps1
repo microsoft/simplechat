@@ -148,6 +148,7 @@ STEP 4) Configure Azure Search indexes
     file: ai_search-index-group.json
     file: ai_search-index-user.json
     file: ai_search-index-public.json
+    file: ai_search-index-case-conversations.json (optional: SimpleChat creates it when searching case conversations is turned on)
 
 STEP 5) Entra Security Groups
     - If you opted to have Security Groups created by this deployer, 

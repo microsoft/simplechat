@@ -2496,6 +2496,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_legal_case_records': False,
         # Its Owner and Admins can read that copy, from after each member accepted that they can.
         'enable_legal_case_conversation_reading': False,
+        # They can also search what they can read. Turning it on creates the search index.
+        'enable_case_conversation_search': False,
 
         # Review center AI assist: suggested reviews for feedback and safety records, which a
         # reviewer applies or dismisses. The guidance is admin-authored and never sent to browsers.

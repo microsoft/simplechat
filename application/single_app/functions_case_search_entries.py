@@ -15,7 +15,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
 from functions_case_reading import open_case_conversation
@@ -25,9 +25,13 @@ from functions_case_records import list_index_progress, read_index_state, save_i
 from functions_conversation_access_view import MASKED_MARKER
 
 SEARCHED_ROLES = ("user", "assistant")
-# Characters, not tokens. Well inside what an embedding model takes, whatever the language.
+# UTF-8 bytes, which is how the embedding code bounds tokens. Fixed, because a search has to split a turn as
+# the index did.
 ENTRY_LENGTH = 4000
 _BREAKS = ("\n\n", "\n", ". ", " ")
+# Masking a message or withdrawing an answer doesn't count as using the conversation. A search already leaves
+# such text out. This is how long it can stay in the index.
+RECHECK_AFTER = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,9 @@ class CaseSearchEntry:
 class CaseSearchIndex(Protocol):
     """Where entries are searched. It only suggests: what it returns is checked before anyone sees it."""
 
+    def generation(self):
+        """An id made when this index was first filled, or ``None`` while it is new or was emptied."""
+
     def find(self, group_ids, query, *, limit, filters):
         """The best matching entries of these groups, best first, as mappings with ``id``, ``group_id``,
         ``conversation_id`` and ``content_version``."""
@@ -61,17 +68,23 @@ class CaseSearchIndex(Protocol):
         """Take these entries out. One that isn't there is no error."""
 
 
+def shorten_text(text, length):
+    """The start of a text, in at most ``length`` UTF-8 bytes."""
+    return text[:length].encode("utf-8", "ignore")[:length].decode("utf-8", "ignore")
+
+
 def _pieces(text):
     """Split a long text where a paragraph, line, sentence or word ends."""
+    # A lone half of a surrogate pair can't be saved, and would never let the text end.
+    text = text.encode("utf-8", "ignore").decode("utf-8")
     pieces = []
-    while len(text) > ENTRY_LENGTH:
-        window = text[:ENTRY_LENGTH]
+    while len(window := shorten_text(text, ENTRY_LENGTH)) < len(text):
         cut = next((
-            place + len(mark) for mark in _BREAKS if (place := window.rfind(mark)) >= ENTRY_LENGTH // 2
-        ), ENTRY_LENGTH)
+            place + len(mark) for mark in _BREAKS if (place := window.rfind(mark)) >= len(window) // 2
+        ), len(window))
         # Never inside the marker that stands for masked text.
         marker = window.rfind(MASKED_MARKER[0])
-        if cut == ENTRY_LENGTH and marker > 0 and MASKED_MARKER[-1] not in window[marker:]:
+        if cut == len(window) and marker > 0 and MASKED_MARKER[-1] not in window[marker:]:
             cut = marker
         pieces.append(text[:cut])
         text = text[cut:]
@@ -123,7 +136,7 @@ def case_search_entries(group_id, conversation_id, view):
 # Keeping the index in step
 # ---------------------------------------------------------------------------
 
-def index_case_conversation(group, usage, header, index):
+def index_case_conversation(group, usage, header, index, generation):
     """Give the index what of this conversation is open now, and take out the rest.
 
     Before the index is changed, the note names both what it holds and what it is about to be given. A run
@@ -136,10 +149,10 @@ def index_case_conversation(group, usage, header, index):
         group_id, conversation_id, open_case_conversation(group, usage),
     )}
     state = read_index_state(group_id, conversation_id)
-    held, finished = state["entries"], state.get("finished") is True
+    held, finished = state["entries"], _is_finished(state, generation)
     versions = {entry_id: entry.content_version for entry_id, entry in entries.items()}
     gone = sorted(set(held) - set(versions))
-    # After a run that stopped, the note can name a version that never arrived.
+    # After a run that stopped, or for another index, the note can name a version that isn't there.
     changed = [entry for entry_id, entry in entries.items() if not finished or held.get(entry_id) != versions[entry_id]]
     if gone or changed:
         state = save_index_state({**state, "entries": {**held, **versions}, "finished": False})
@@ -149,36 +162,43 @@ def index_case_conversation(group, usage, header, index):
             index.save(changed)
     save_index_state({
         **state, "entries": versions, "finished": True, "indexed_stores": (header or {}).get("stores") or {},
-        "indexed_at": started_at.isoformat(),
+        "indexed_at": started_at.isoformat(), "generation": generation,
     })
     return len(changed), len(gone)
 
 
-def is_waiting_for_index(usage, state):
+def _is_finished(state, generation):
+    """Whether everything a note names is in this index. A note can be about one that was deleted since."""
+    return bool(state and generation and state.get("finished") is True and state.get("generation") == generation)
+
+
+def is_waiting_for_index(usage, state, generation):
     """Whether a conversation was used since the index last had all of it.
 
     This never looks at what a search found, or at whether a mask was added. A search that said more would
     tell someone that the words they tried are in text they can't read.
     """
-    if state is None or state.get("finished") is not True:
+    if not _is_finished(state, generation):
         return True
     used_at, indexed_at = parse_time(usage.get("last_used_at")), parse_time(state.get("indexed_at"))
     return used_at is None or indexed_at is None or used_at > indexed_at
 
 
-def conversations_to_index(group, settings):
-    """The conversations of a case whose copy has changed since the index had it."""
+def conversations_to_index(group, settings, generation):
+    """The conversations of a case that changed since the index had them, or weren't checked for a day."""
     if not case_team_may_search(group, settings):
         return []
+    recheck_before = datetime.now(timezone.utc) - RECHECK_AFTER
     return [
         (usage["conversation_id"], header) for usage, header, state in list_index_progress(group["id"])
         if header is not None and (
-            is_waiting_for_index(usage, state) or state.get("indexed_stores") != header.get("stores")
+            is_waiting_for_index(usage, state, generation) or state.get("indexed_stores") != header.get("stores")
+            or parse_time(state["indexed_at"]) < recheck_before
         )
     ]
 
 
-def count_waiting(group_id):
+def count_waiting(group_id, generation):
     """``(conversations in the case, how many of them the index doesn't have in full)``."""
     progress = list_index_progress(group_id)
-    return len(progress), sum(is_waiting_for_index(usage, state) for usage, _header, state in progress)
+    return len(progress), sum(is_waiting_for_index(usage, state, generation) for usage, _header, state in progress)

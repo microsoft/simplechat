@@ -184,11 +184,14 @@ def _search(user_id, group_ids, query, index, origin, user_email, limit, filters
     if not groups:
         return {"results": [], "refused": refused, "coverage": [], "incomplete": False}
 
-    coverage = []
+    coverage, generation = [], index.generation()
     for group_id in groups:
-        total, waiting = count_waiting(group_id)
+        total, waiting = count_waiting(group_id, generation)
         coverage.append({"group_id": group_id, "conversations": total, "not_searchable_yet": waiting})
-    suggestions = index.find(sorted(groups), query, limit=limit * SUGGESTIONS_PER_RESULT, filters=filters)
+    # Without a marker the index is new or gone and holds nothing. The coverage says so.
+    suggestions = index.find(
+        sorted(groups), query, limit=limit * SUGGESTIONS_PER_RESULT, filters=filters,
+    ) if generation else []
     results, complete = _checked(suggestions, groups, filters, limit)
     for group_id in groups:
         _record(user_id, user_email, group_id, query, origin, filters, [

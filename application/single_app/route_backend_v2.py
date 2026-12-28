@@ -189,7 +189,10 @@ from functions_keyvault import (
     validate_secret_name_dynamic,
 )
 from functions_keyvault_errors import KeyVaultSecretStorageError
-from functions_case_reading_policy import case_reading_setting_errors, case_team_may_read
+from functions_case_reading_policy import (
+    case_reading_setting_errors, case_search_setting_errors, case_team_may_read,
+)
+from functions_case_search_index import case_search_index_errors
 from functions_case_record_policy import case_record_setting_errors, keeps_case_record
 from functions_legal_hold import legal_hold_setting_errors
 from functions_legal_workspace_policy import legal_workspace_setting_errors
@@ -2716,6 +2719,7 @@ def register_route_backend_v2_admin(bp):
             errors.update({
                 **case_record_setting_errors(normalized, current_settings),
                 **case_reading_setting_errors(normalized, current_settings),
+                **case_search_setting_errors(normalized, current_settings),
                 **legal_workspace_setting_errors(normalized, current_settings),
                 **workspace_archive_setting_errors(normalized, current_settings),
                 **legal_hold_setting_errors(normalized, current_settings),
@@ -2775,6 +2779,10 @@ def register_route_backend_v2_admin(bp):
             _seed_connections_on_first_enable(normalized, current_settings)
 
             validate_content_screening_settings(normalized, current_settings)
+            # Last, so a save that is refused for another reason doesn't leave an index behind.
+            index_errors = case_search_index_errors(normalized, current_settings)
+            if index_errors:
+                return jsonify({"error": "Some settings could not be saved.", "field_errors": index_errors}), 400
             if not _persist_v2_admin_settings(
                 normalized, current_settings, expected_etag=expected_etag
             ):

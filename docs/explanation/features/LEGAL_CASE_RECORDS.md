@@ -122,7 +122,7 @@ The Owner and Admins read the text of the turn. Documents from the other sources
 
 ### Searching
 
-This part is not available in the application yet. The checks and the record of each search are in place, but there is no search index, setting or screen for it.
+`enable_case_conversation_search`, off by default, builds the search index and allows searching it. There is no screen, agent function or workflow input that searches yet.
 
 `search_case_conversations` takes the id of a person and needs no signed-in session, so a scheduled run can search as the person it runs for. The Owner and Admins who can read a case can search it. Every other workspace in the request is refused with a reason:
 
@@ -136,7 +136,20 @@ This part is not available in the application yet. The checks and the record of 
 
 The index only suggests. For each suggestion the conversation's copy is brought up to date and its open turns are worked out again by the function the reader uses. An entry is returned only when it still reads exactly as it was indexed, and its text is the one just built. Losing a role, turning a setting off, a new mask or a withdrawn answer therefore counts in the next search, even while the index is behind.
 
-An index entry is a piece of one open turn, without its masked passages. Closed turns and the conversation's title are never in it. `coverage` says how many conversations the index doesn't have in full yet. `incomplete` says that a conversation couldn't be checked and was left out. A result that was left out because it is no longer open is not mentioned, since that could tell the person what the hidden text says.
+An index entry is a piece of one open turn, without its masked passages. Closed turns and the conversation's title are never in it. The index lets nobody read its text back: a query returns only ids and versions. `coverage` says how many conversations the index doesn't have in full yet. `incomplete` says that a conversation couldn't be checked and was left out. A result that was left out because it is no longer open is not mentioned, since that could tell the person what the hidden text says.
+
+#### The index
+
+`simplechat-case-conversations-index` is an Azure AI Search index of its own, so a search of documents can't reach a conversation. It is searched by words and by meaning. It doesn't use semantic ranking, because that needs text that can be read back.
+
+- **Creation.** It is created when an admin turns the setting on. If that fails, the setting isn't saved. The Bicep deployment creates it too, for the default embedding model. An empty index of another size is replaced when the setting is turned on.
+- **Filling.** A background pass runs every five minutes and indexes conversations that were used. It checks the others once a day, for text that was masked or withdrawn since. Existing conversations are added the same way. A new turn can be searched after the next pass or two.
+- **Deleted or emptied.** The first pass that fills an index puts a marker in it. Notes about an index with another marker don't count, so a new index is filled again by itself.
+- **Backups.** The index isn't in a Data Management backup or migration. The case records are, and the target fills its own index from them.
+- **Another embedding model.** This index has to be empty too before the model can be changed. Turn the setting off first, or the next pass fills it again. Then delete the index, change the model and turn the setting on.
+- **Turning it off.** Nobody can search from that moment. The index keeps what it has until someone deletes it in Azure.
+
+A piece of a turn is up to 4,000 bytes. If the embedding model accepts less, only the start of the piece is compared by meaning, and all of it is still found by its words.
 
 Each search writes a `case_conversations_searched` activity record for each workspace, with the words searched, the conversations found and, for a scheduled run, its id. If one can't be saved, nothing is returned.
 
@@ -159,7 +172,9 @@ Each search writes a `case_conversations_searched` activity record for each work
 
 `enable_legal_case_conversation_reading`, off by default. Turning it on needs `enable_legal_case_records`. Nothing opens until members accept the agreement again, because its text now says that the Owner and Admins can read.
 
-Turning it off stops copying and keeps the records. Conversations that used a legal workspace then can't be removed, as before.
+`enable_case_conversation_search`, off by default. Turning it on needs `enable_legal_case_conversation_reading`, Azure AI Search and an embedding model. With managed identity, SimpleChat needs Search Service Contributor to create the index and Search Index Data Contributor to fill it.
+
+Turning off `enable_legal_case_records` stops copying and keeps the records. Conversations that used a legal workspace then can't be removed, as before.
 
 ### Files
 
@@ -170,6 +185,7 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functions_case_sources.py`, `route_backend_case_sources.py`: what a member answers before combining a case with other sources
 - `functions_case_search_entries.py`: what of a conversation can be found, and which of it the index was given
 - `functions_case_conversation_search.py`: the only way to search
+- `functions_case_search_index.py`, `static/json/ai_search-index-case-conversations.json`: the index and the background pass that fills it
 - `functions_conversation_access.py`: who gets in, by grant or by running the legal workspace
 - `functions_legal_hold.py`: `assert_conversation_removable`
 - `functions_workspace_archive.py`: the case record in an archive package
@@ -191,6 +207,7 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functional_tests/test_case_reading.py`: each condition, shared conversations, a live message that differs from the copy, unknown sources, and the record of each read
 - `functional_tests/test_case_sources.py`: which answers open a turn, what no answer covers, and who can store one
 - `functional_tests/test_case_conversation_search.py`: who can search, an index that is behind or wrong, what the index is given, and the record of each search
+- `functional_tests/test_case_search_index.py`: creating the index, its filters and write lock, filling it, and the copies of its definition
 - `ui_tests/test_v2_case_conversations.py`: the list and reader, light and dark, desktop and phone
 - `functional_tests/test_case_record_removal.py`: when a conversation can be removed
 - `functional_tests/test_workspace_archive_job.py`: the case record in a package, and what is a gap
@@ -210,4 +227,5 @@ With the setting on, a chat turn that belongs to no case costs one point read. A
 - A conversation that began before someone in it accepted the agreement stays closed as a whole, also for what is written later.
 - The list shows how many turns a conversation has, not how many open. Working that out would mean reading every record.
 - One message that is too large to copy keeps its whole conversation closed.
+- Masked or withdrawn text can stay in the index for about a day. A search never returns it.
 - The server-rendered pages don't show the line in chat.

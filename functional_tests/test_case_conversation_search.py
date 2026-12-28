@@ -37,6 +37,10 @@ class Index:
 
     def __init__(self):
         self.entries, self.asked, self.removed, self.error = {}, [], [], None
+        self.marker = "g1"
+
+    def generation(self):
+        return self.marker
 
     def find(self, group_ids, query, *, limit, filters):
         self.asked.append((group_ids, query, limit, filters))
@@ -80,9 +84,9 @@ def searching(case, monkeypatch):  # noqa: F811
 
 def index_all(world, group_id="case"):  # noqa: F811
     group = importlib.import_module("functions_group").find_group_by_id(group_id)
-    for conversation_id, header in world.entries.conversations_to_index(group, world.settings):
+    for conversation_id, header in world.entries.conversations_to_index(group, world.settings, world.index.marker):
         usage = world.workspace_conversation_usage.items[(f"group:{group_id}", f"group:{group_id}|{conversation_id}")]
-        world.entries.index_case_conversation(group, usage, header, world.index)
+        world.entries.index_case_conversation(group, usage, header, world.index, world.index.marker)
 
 
 @pytest.fixture
@@ -364,7 +368,7 @@ def test_nothing_is_given_to_the_index_while_search_is_off(searching):
 
 
 def test_only_what_changed_is_sent_again(indexed):
-    assert indexed.entries.conversations_to_index(GROUP, indexed.settings) == []
+    assert indexed.entries.conversations_to_index(GROUP, indexed.settings, "g1") == []
     before = dict(indexed.index.entries)
     indexed.tick()
     indexed.say("a2", "assistant", "2026-12-21T11:01:00", hybrid_citations=CITED, content="changed words")
@@ -382,11 +386,11 @@ def test_a_failed_write_stays_visible_and_is_made_good(searching):
     searching.index.error = RuntimeError("down")
     with pytest.raises(RuntimeError):
         index_all(searching)
-    assert searching.entries.count_waiting("case") == (1, 1)
+    assert searching.entries.count_waiting("case", "g1") == (1, 1)
     searching.index.error = None
     assert find(searching)["coverage"] == [{"group_id": "case", "conversations": 1, "not_searchable_yet": 1}]
     index_all(searching)
-    assert searching.entries.count_waiting("case") == (1, 0)
+    assert searching.entries.count_waiting("case", "g1") == (1, 0)
     assert turns_found(searching) == ["q1", "q2"]
 
 
@@ -413,9 +417,21 @@ def test_an_entry_that_arrived_before_a_failure_can_still_be_taken_out(searching
     assert [entry.turn_message_id for entry in searching.index.entries.values()] == ["q1"]
 
 
+def test_a_note_about_another_index_does_not_count(indexed):
+    """An index that was deleted, or a case record restored beside a new one."""
+    for marker in ("g2", None):
+        indexed.index.marker = marker
+        assert find(indexed)["coverage"][0]["not_searchable_yet"] == 1
+    indexed.index.marker = "g2"
+    indexed.index.entries.clear()
+    index_all(indexed)
+    assert turns_found(indexed) == ["q1", "q2"]
+    assert find(indexed)["coverage"][0]["not_searchable_yet"] == 0
+
+
 def test_what_is_said_while_the_index_is_written_is_still_waiting(indexed):
     indexed.use(user_id="dana", at="2099-01-01T00:00:00+00:00")
-    assert indexed.entries.count_waiting("case") == (1, 1)
+    assert indexed.entries.count_waiting("case", "g1") == (1, 1)
 
 
 # --- the text of an entry ---------------------------------------------------

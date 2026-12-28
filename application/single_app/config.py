@@ -1485,6 +1485,11 @@ def initialize_clients(settings):
                     index_name="simplechat-public-index",
                     credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
                 )
+                search_client_case_conversations = SearchClient(
+                    endpoint=azure_apim_ai_search_endpoint,
+                    index_name="simplechat-case-conversations-index",
+                    credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
+                )
             else:
                 if settings.get("azure_ai_search_authentication_type") == "managed_identity":
                     if AZURE_ENVIRONMENT in ("usgovernment", "custom"):
@@ -1506,6 +1511,12 @@ def initialize_clients(settings):
                             credential=DefaultAzureCredential(),
                             audience=search_resource_manager
                         )
+                        search_client_case_conversations = SearchClient(
+                            endpoint=azure_ai_search_endpoint,
+                            index_name="simplechat-case-conversations-index",
+                            credential=DefaultAzureCredential(),
+                            audience=search_resource_manager
+                        )
                     else:
                         search_client_user = SearchClient(
                             endpoint=azure_ai_search_endpoint,
@@ -1520,6 +1531,11 @@ def initialize_clients(settings):
                         search_client_public = SearchClient(
                             endpoint=azure_ai_search_endpoint,
                             index_name="simplechat-public-index",
+                            credential=DefaultAzureCredential()
+                        )
+                        search_client_case_conversations = SearchClient(
+                            endpoint=azure_ai_search_endpoint,
+                            index_name="simplechat-case-conversations-index",
                             credential=DefaultAzureCredential()
                         )
                 else:
@@ -1538,9 +1554,15 @@ def initialize_clients(settings):
                         index_name="simplechat-public-index",
                         credential=AzureKeyCredential(azure_ai_search_key)
                     )
+                    search_client_case_conversations = SearchClient(
+                        endpoint=azure_ai_search_endpoint,
+                        index_name="simplechat-case-conversations-index",
+                        credential=AzureKeyCredential(azure_ai_search_key)
+                    )
             CLIENTS["search_client_user"] = search_client_user
             CLIENTS["search_client_group"] = search_client_group
             CLIENTS["search_client_public"] = search_client_public
+            CLIENTS["search_client_case_conversations"] = search_client_case_conversations
         except Exception as e:
             print(f"Failed to initialize Search clients: {e}")
 

@@ -136,6 +136,7 @@
     "functions_case_record_policy": "base",
     "functions_case_records": "services",
     "functions_case_search_entries": "services",
+    "functions_case_search_index": "services",
     "functions_case_sources": "services",
     "functions_chart_export": "base",
     "functions_chart_operations": "base",

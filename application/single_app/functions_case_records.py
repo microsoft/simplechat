@@ -895,7 +895,7 @@ def list_index_progress(group_id):
     for item_type, found in held.items():
         for row in _query(
             _container(),
-            'SELECT c.conversation_id, c.stores, c.finished, c.indexed_at, c.indexed_stores FROM c '
+            'SELECT c.conversation_id, c.stores, c.finished, c.generation, c.indexed_at, c.indexed_stores FROM c '
             'WHERE c.scope_key = @scope_key AND c.type = @type',
             {'@scope_key': scope_key, '@type': item_type}, None,
         ):
@@ -919,7 +919,8 @@ def _read_pass_state():
     return _read(_container('cosmos_settings_container'), PASS_STATE_ID, PASS_STATE_ID, None) or {}
 
 
-def _legal_groups():
+def list_legal_groups():
+    """Every legal workspace, as stored."""
     # Imported by name, not through _container, so the check on writes to groups can see it.
     from config import cosmos_groups_container
     return _query(cosmos_groups_container, "SELECT * FROM c WHERE c.workspace_type = 'legal'", {}, None)
@@ -968,7 +969,7 @@ def run_case_record_pass_once(budget_seconds=240):
         or started - last_full > FULL_PASS_INTERVAL
     since = '' if full else (last_pass - PASS_OVERLAP).isoformat()
     deadline, copied, failed = time.monotonic() + budget_seconds, 0, 0
-    for group in _legal_groups():
+    for group in list_legal_groups():
         if not keeps_case_record(group, get_settings()):
             continue
         for row in _due_conversations(group, since):

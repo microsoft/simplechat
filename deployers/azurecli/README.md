@@ -71,6 +71,7 @@ If you provide only external endpoint information without Azure resource metadat
 - [appRegistrationRoles.json](appRegistrationRoles.json) - App role definition source
 - [ai_search-index-group.json](ai_search-index-group.json) - Group search index definition
 - [ai_search-index-user.json](ai_search-index-user.json) - User search index definition
+- [ai_search-index-case-conversations.json](ai_search-index-case-conversations.json) - Index for searching a legal workspace's conversations. SimpleChat creates it when that setting is turned on
 
 ## Prerequisites
 

@@ -37,7 +37,7 @@ ALLOWED_IMPORTERS = {
         # Reads a legal workspace's own copy. It uses no grant and only builds the answer.
         "functions_case_reading.py",
         # Searches that copy. It asks the same questions about the person, for every search.
-        "functions_case_conversation_search.py",
+        "functions_case_conversation_search.py", "functions_case_search_index.py",
     },
     "functions_conversation_access_view": {
         "route_backend_conversation_access.py", "functions_case_reading.py",

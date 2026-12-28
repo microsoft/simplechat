@@ -95,9 +95,13 @@ def case_team_may_read(group, settings):
     return case_reading_enabled(settings) and keeps_case_record(group, settings)
 
 
+def case_search_enabled(settings):
+    return case_reading_enabled(settings) and (settings or {}).get(CASE_SEARCH_ENABLED_SETTING) is True
+
+
 def case_team_may_search(group, settings):
     """Whether this group's Owner and Admins may search its case record. Needs reading, and never opens more."""
-    return case_team_may_read(group, settings) and (settings or {}).get(CASE_SEARCH_ENABLED_SETTING) is True
+    return case_search_enabled(settings) and case_team_may_read(group, settings)
 
 
 def case_reading_setting_errors(updates, current_settings):
@@ -107,6 +111,15 @@ def case_reading_setting_errors(updates, current_settings):
     if case_records_enabled({**(current_settings or {}), **updates}):
         return {}
     return {CASE_READING_ENABLED_SETTING: "Turn on \"Keep case conversations with the legal workspace\" first."}
+
+
+def case_search_setting_errors(updates, current_settings):
+    """A field error for turning searching on without reading."""
+    if updates.get(CASE_SEARCH_ENABLED_SETTING) is not True:
+        return {}
+    if case_reading_enabled({**(current_settings or {}), **updates}):
+        return {}
+    return {CASE_SEARCH_ENABLED_SETTING: "Turn on \"Owner and Admins can read case conversations\" first."}
 
 
 # ---------------------------------------------------------------------------
