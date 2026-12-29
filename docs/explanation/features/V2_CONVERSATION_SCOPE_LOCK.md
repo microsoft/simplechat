@@ -49,6 +49,11 @@ message names sources (`admit_document_source_selection`). While the lock is on,
 workspaces in `locked_contexts` — or, when that is empty, the conversation's recorded
 `context` — are offered or accepted.
 
+Since version **1.0.494**, a message sent with Orchestrate that searches all documents names the
+locked workspaces as its sources. It finds the same documents. After the conversation is opened
+again, the composer shows those workspaces instead of a search of all documents, and a message
+that continues from it stays within them, also after the conversation is unlocked.
+
 That is also why locking does not rewrite what you already chose. A source you picked from a
 workspace outside the new lock stays in the composer, and sending is refused with "A selected
 workspace is no longer available. Review your sources." until you remove it. The lock dialog says
