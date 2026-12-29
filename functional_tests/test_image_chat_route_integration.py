@@ -188,7 +188,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "get_current_user_info": lambda: {
                 "userId": "user-1", "displayName": "Image user", "email": "user@example.test",
             },
-            "g": g, "request": request, "session": session, "jsonify": jsonify,
+            "g": g, "request": request, "session": session, "jsonify": jsonify, "wraps": wraps,
             "time": time, "random": random, "datetime": datetime, "math": math,
             "json": json, "logging": logging, "traceback": traceback, "re": re,
             "Any": Any, "Dict": Dict, "List": List,
@@ -317,6 +317,8 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         namespace["withhold_unavailable_document_request"] = __import__(
             "functions_document_readiness",
         ).withhold_unavailable_document_request
+        # These turns ask for no search of case conversations, so the real check lets them through.
+        namespace["CASE_SEARCH_USE"] = __import__("functions_case_answer_policy").CASE_SEARCH_USE
         # The real empty read (1.0.135): image turns read no reply length.
         namespace["RequestedLengthRead"] = __import__(
             "functions_requested_length",
@@ -335,7 +337,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "_normalize_default_reasoning_effort", "_apply_admin_new_conversation_model_defaults",
             "_save_chat_user_metadata",
             "_normalize_suppressed_side_effects", "start_chat_turn_request_intent",
-            "build_web_search_query_text", "chat_api",
+            "build_web_search_query_text", "_without_case_search", "chat_api",
         ), namespace, strip_decorators=False)
         return namespace
 

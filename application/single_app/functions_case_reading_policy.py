@@ -40,8 +40,8 @@ _PUBLIC = ("public", "")
 
 # --- what a message may carry without having used anything private ----------
 _PLAIN_FIELDS = frozenset((
-    "id", "conversation_id", "role", "content", "timestamp", "created_at", "updated_at", "metadata", "message_kind",
-    "reply_to_message_id", "augmented", "hybridsearch_query", "model_deployment_name", "model_icon",
+    "id", "conversation_id", "user_id", "role", "content", "timestamp", "created_at", "updated_at", "metadata",
+    "message_kind", "reply_to_message_id", "augmented", "hybridsearch_query", "model_deployment_name", "model_icon",
     "reasoning_effort", "requested_reasoning_effort", "reasoning_mode", "reasoning_adjustments",
     "citation_tracking_version", "web_search_citations", "cited_web_search_citations", "generated_artifacts",
     "filename", "file_content", "is_table", "extracted_text", "vision_analysis",
@@ -58,6 +58,7 @@ _PLAIN_METADATA = frozenset((
     "incomplete", "complete", "canceled", "cancel_reason", "stream_status", "stop_reason", "error", "error_message",
     "stopped_user_message_id", "content_moderation", "chat_content_checks",
     "masked", "masked_ranges", "masked_by_user_id", "masked_by_display_name", "masked_timestamp",
+    "turn_end",  # A reply that says the turn failed: its state and a code.
     "explicit_ai_invocation", "last_message_preview", "mentioned_participants", "mentioned_user_ids",
     "source_message_id", "source_conversation_id", "source_thought_user_id", "source_role", "legacy_filename",
     "is_user_upload", "orchestration_turn_id", "orchestration_clarification_answers", "_orchestration_planning",

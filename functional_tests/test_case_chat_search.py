@@ -290,6 +290,20 @@ def test_an_answer_that_also_used_another_case_stays_closed(chat):
     assert shown(chat, "mine") == [1]
 
 
+def test_a_search_that_fails_leaves_a_saved_reply_and_closes_nothing(chat):
+    """The turn ends with a saved message. Its note about that must not close the chat to the case team."""
+    turn_end = importlib.import_module("functions_chat_turn_end")
+    reply = chat.chat.note_case_conversations(turn_end.failure_reply(
+        message_id="a9", conversation_id="mine", user_id="adam", content="The search didn't work. Try again.",
+        code="case_search_failed", metadata={"thread_info": {"thread_id": "t1"}},
+    ), [{"metadata": searched("case")}])
+    assert reply["metadata"]["turn_end"] == {"state": "failed", "code": "case_search_failed"}
+    assert reply["metadata"]["thread_info"] == {"thread_id": "t1"}
+    assert sources(reply) == {("group", "case")}
+    frame = turn_end.turn_end_frame(reply, status=turn_end.TURN_FAILED, code="case_search_failed")
+    assert frame["message_saved"] and frame["message_id"] == "a9" and "error" not in frame
+
+
 def test_nothing_said_from_the_search_on_can_be_found_again(chat):
     chat.tick()
     chat.say("mq0", "user", "2026-12-22T08:00:00", conversation_id="mine", metadata=dict(CASE_ONLY))

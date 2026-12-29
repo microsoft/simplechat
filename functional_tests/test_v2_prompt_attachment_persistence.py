@@ -264,6 +264,8 @@ def _chat_namespace(info, content, storage, events):
         # route keeps no attempt record (attempt_store and attempt_record stay None).
         "conversation_reference_resolution": None, "stream_conversation_reference_resolution": None,
         "attempt_store": None, "attempt_record": None,
+        # The message names no workspace whose conversations are searched.
+        "case_group_ids": [], "case_search_use": __import__("functions_case_answer_policy").case_search_use,
         "gpt_response_length": 1000, "reasoning_effort": None, "search_results": [],
         "prepared_chat_image_references": deepcopy(ROUTE_IMAGE_REFERENCES_INITIAL),
         "input_check": check_chat_content_with_checks_off(
@@ -373,6 +375,7 @@ def _orchestration_boundary(info, content):
         "ConversationContextError": context.ConversationContextError,
         "CosmosResourceNotFoundError": cosmos_exceptions.CosmosResourceNotFoundError,
         "build_prompt_selection_metadata": build_prompt_selection_metadata,
+        "case_search_use": __import__("functions_case_answer_policy").case_search_use,
         # The route has the container by name; the attempt module reads it from ``config``.
         "config": SimpleNamespace(cosmos_messages_container=storage),
         "cosmos_messages_container": storage, "datetime": datetime,

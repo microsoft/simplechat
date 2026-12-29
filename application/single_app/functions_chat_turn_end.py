@@ -40,6 +40,22 @@ def turn_end_frame(saved, *, status, code=None, conversation_id=None):
     }
 
 
+def failure_reply(
+    *, message_id, conversation_id, user_id, content, code, agent_name=None, agent_display_name=None, metadata=None,
+):
+    """The reply of a turn that failed, not saved yet."""
+    now = datetime.now(timezone.utc)
+    return {
+        "id": message_id, "conversation_id": conversation_id, "user_id": user_id,
+        "role": "assistant", "content": content,
+        "created_at": now.isoformat(),
+        "timestamp": now.replace(tzinfo=None).isoformat(),
+        "metadata": {**(metadata or {}), TURN_END_METADATA: {"state": TURN_FAILED, "code": code}},
+        "agent_name": agent_name,
+        "agent_display_name": agent_display_name or agent_name,
+    }
+
+
 def end_turn_with_failure_reply(
     *, message_id, conversation_id, user_id, content, code, persist,
     saved=None, publish=None, frame_conversation_id=None, agent_name=None, agent_display_name=None,
@@ -54,16 +70,10 @@ def end_turn_with_failure_reply(
     """
     if saved is not None:
         return turn_end_frame(saved, status=TURN_FAILED, code=code, conversation_id=frame_conversation_id)
-    saved_at = datetime.now(timezone.utc)
-    message = {
-        "id": message_id, "conversation_id": conversation_id, "user_id": user_id,
-        "role": "assistant", "content": content,
-        "created_at": saved_at.isoformat(),
-        "timestamp": saved_at.replace(tzinfo=None).isoformat(),
-        "metadata": {TURN_END_METADATA: {"state": TURN_FAILED, "code": code}},
-        "agent_name": agent_name,
-        "agent_display_name": agent_display_name or agent_name,
-    }
+    message = failure_reply(
+        message_id=message_id, conversation_id=conversation_id, user_id=user_id, content=content, code=code,
+        agent_name=agent_name, agent_display_name=agent_display_name,
+    )
     try:
         saved = persist(message, user_id)
     except Exception as error:

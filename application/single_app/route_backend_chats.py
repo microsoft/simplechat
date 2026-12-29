@@ -293,6 +293,7 @@ from functions_case_chat_search import (
     assert_may_search, assert_plain_question, gather_case_conversations, note_case_conversations,
 )
 from functions_case_search_index import AzureCaseSearchIndex
+from functions_chat_turn_end import TURN_FAILED, failure_reply, turn_end_frame
 from public_error_types import PublicError
 from functions_conversation_references import ConversationReferenceError
 from functions_conversation_reference_runtime import (
@@ -15844,10 +15845,21 @@ def register_route_backend_chats(bp):
                             index=AzureCaseSearchIndex(), user_email=current_user_email,
                         )
                     except PublicError as error:
-                        yield build_stream_error_event(
-                            error.public_message, code=getattr(error, 'code', 'case_search_refused'),
-                            conversation_id=conversation_id, user_message_id=user_message_id,
+                        # The question is saved, so the turn ends with a saved reply that says why. If
+                        # that can't be saved either, the stream's own error handling ends the turn.
+                        code = getattr(error, 'code', None) or 'case_search_refused'
+                        saved_failure = _persist_screened_assistant(
+                            failure_reply(
+                                message_id=assistant_message_id, conversation_id=conversation_id, user_id=user_id,
+                                content=error.public_message, code=code,
+                                metadata={'thread_info': {
+                                    'thread_id': user_thread_id, 'previous_thread_id': user_previous_thread_id,
+                                    'active_thread': True, 'thread_attempt': assistant_thread_attempt,
+                                }},
+                            ),
+                            user_id, settings=settings, attempt_store=attempt_store,
                         )
+                        yield f"data: {json.dumps(turn_end_frame(saved_failure, status=TURN_FAILED, code=code))}\n\n"
                         return
                     g.case_conversation_evidence = case_evidence
                     yield emit_thought('case_conversation_search', case_evidence.describe())

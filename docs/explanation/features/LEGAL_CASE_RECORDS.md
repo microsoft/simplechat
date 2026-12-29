@@ -172,7 +172,7 @@ A chat request names the workspaces in `case_conversation_search.group_ids`, up 
 3. The passages go to the model as quoted source data with a citation id each. The model is told to say so when nothing was found.
 4. The answer is saved with `case_conversation_citations`: the workspace, the conversation, the message, who asked and when. It never holds the passage or the conversation's title.
 
-A search that fails, or that can't search any of the workspaces, ends the turn with an error. Chat doesn't answer without it.
+A search that fails, or that can't search any of the workspaces, ends the turn with a saved reply that says why. Chat doesn't answer without it.
 
 A source is opened by reading its conversation through the case reader, with every check of that moment. Someone who has lost the role keeps the answer in their own chat and can't open its sources.
 
