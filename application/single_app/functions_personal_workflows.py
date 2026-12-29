@@ -569,17 +569,24 @@ def _build_selectable_agents(user_id, settings, requested_agent=None):
     requested_agent = requested_agent if isinstance(requested_agent, dict) else {}
     candidates = []
 
-    for agent in get_personal_agents(user_id):
-        candidate = dict(agent)
-        candidate['is_global'] = False
-        candidate['is_group'] = False
-        candidates.append(candidate)
+    if settings.get('allow_user_agents', True):
+        for agent in get_personal_agents(user_id):
+            candidate = dict(agent)
+            candidate['is_global'] = False
+            candidate['is_group'] = False
+            candidates.append(candidate)
 
-    merge_global = (
-        settings.get('per_user_semantic_kernel', False)
-        and settings.get('merge_global_semantic_kernel_with_workspace', False)
+    # Match chat's rule (`functions_chat_agent_selection._build_user_accessible_chat_agents`):
+    # global agents are included when Workspace Mode is off, or when global merge is enabled.
+    include_global = (
+        bool(requested_agent.get('is_global'))
+        or not settings.get('per_user_semantic_kernel', False)
+        or (
+            settings.get('per_user_semantic_kernel', False)
+            and settings.get('merge_global_semantic_kernel_with_workspace', False)
+        )
     )
-    if merge_global or requested_agent.get('is_global'):
+    if include_global:
         for agent in get_global_agents():
             candidate = dict(agent)
             candidate['is_global'] = True
