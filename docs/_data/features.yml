@@ -213,7 +213,7 @@ chat-memory:
   name: "Chat memory"
   area: "Chat and retrieval"
   audience: "End users"
-  summary: "Lets standard chat recall a user's saved instruction and fact memories, and lets the assistant save, change, or remove them on request."
+  summary: "Lets standard chat recall a user's saved instruction and fact memories, and offers changes to them under an answer, made when the user chooses Save or Forget."
   why: "Use this when users repeatedly restate the same context, or when response preferences such as tone, format, or naming should persist without building a custom agent. It is a chat capability rather than an agent action, so it does not require agents or actions to be enabled. Leave it off where per-user retained context is not acceptable; memories persist across conversations, so they are not a place for secrets or regulated data."
   visual_sections:
     - heading: "Separate retained memories from interface preferences"
