@@ -104,6 +104,22 @@ your organization uses legal workspaces and lets you create them. Choose
   conversation. The agreement and the **Case record** line in chat tell you when they can. See
   [Read a case's conversations](#read-a-cases-conversations).
 
+#### Use a case together with other sources
+
+From version **1.0.484**, chat asks you a question when you press **Send** and your message uses a legal
+workspace together with your own documents, another group or another case. It asks only when the
+workspace's Owner and Admins can read its conversations.
+
+- **Agree and send** lets the Owner and Admins of the case read the conversation from here on,
+  including what it takes from the other sources you see in the question. If you use two cases, the
+  Owner and Admins of each can read it.
+- **Send without agreeing** sends your message too. The case still keeps a copy, and someone has to get
+  approval before reading the conversation from that point on.
+- **Go back** returns to your message, so you can change its sources.
+
+You're asked once for each combination in a conversation, and again if you add another source. To answer
+differently for the same sources, start a new conversation.
+
 #### Keep the case details
 
 From version **1.0.439**, a legal workspace has a **Case** page under **Manage**. Every member can read it, and
@@ -496,8 +512,8 @@ its conversations without a request.
    request.
 
 A conversation opens only if it began after everyone in it accepted the workspace agreement. From the
-point where it uses another private source, such as a member's own documents, nothing more opens. A conversation that a
-member removed from their own list stays here.
+point where it uses another private source, such as a member's own documents, nothing more opens unless the member
+agreed to it in chat. A conversation that a member removed from their own list stays here.
 
 ## Use the classic workspace
 

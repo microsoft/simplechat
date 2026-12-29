@@ -6,7 +6,7 @@ A legal workspace can keep its own copy of the conversations that use its docume
 
 The copy alone changes who can delete, not who can read. A second setting lets the workspace's Owner and Admins read the copy (see [Reading](#reading)). An archive package of the workspace includes it.
 
-**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading)
+**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources)
 
 **Dependencies:** legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)), legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -118,7 +118,23 @@ The message is never refused for lack of an answer. The turn is kept in the reco
 
 A shared conversation is never opened by an answer, because the other people in it were not asked.
 
+A later refusal takes back the workspaces it names, for the turns after it. What was already open stays open.
+
 The Owner and Admins read the text of the turn. Documents from the other sources are not named and can't be opened.
+
+**In chat.** `caseSources.ts` works out what the next message combines from its chosen sources and from what the conversation has used. When that is a case and something else, **Send** opens a dialog that names both. The message waits until the member chooses:
+
+| Choice | What happens |
+| --- | --- |
+| **Agree and send** | The answer is stored, then the message is sent. If it can't be stored, the dialog says so and nothing is sent |
+| **Send without agreeing** | The refusal is stored, so the same combination isn't asked again, and the message is sent. If it can't be stored, the message is sent all the same, because nothing opens without an answer |
+| **Go back**, Escape or closing it | Nothing is sent or stored, and the message stays in the box |
+
+An answer belongs to a conversation, so a new chat's conversation is created before its first message, as an upload does. If the member opens another chat while the answer is being stored, nothing is sent.
+
+The question is asked again when a source is added, and for a search of everything when the member can use a workspace they couldn't use before. It isn't asked in a shared conversation, with an agent, with a saved result or when the message refers to another conversation, because agreeing opens nothing there.
+
+After a refusal, the line above the message box says that reading the conversation from that point on needs approval.
 
 ### API
 
@@ -129,8 +145,8 @@ The Owner and Admins read the text of the turn. Documents from the other sources
 | `GET /api/v2/workspaces/group/<group_id>` | `workspace.keeps_case_record`, `workspace.case_team_reads`, and `sections.conversations` while the record can be read |
 | `GET /api/workspaces/group/<group_id>/conversation-access/conversations/<conversation_id>` | Without a grant, the open turns of the case record. `access.basis` is `case_record`, and `{"closed_turns": n}` stands where turns are closed |
 | `GET /api/workspaces/group/<group_id>/conversation-usage` | Open to the Owner and Admins while the record can be read. With the group conversation list off, it has no titles or counts of other workspaces, and `titles_shown` is `false` |
-| `GET /api/conversations/<conversation_id>/case-sources` | The caller's own answers in their own conversation |
-| `POST /api/conversations/<conversation_id>/case-sources` | Stores `agreed`, `case_ids`, `sources` and `search_all`. Refused for a conversation that isn't the caller's alone, a workspace they can't use, or a case whose record can't be read |
+| `GET /api/conversations/<conversation_id>/case-sources` | The caller's own answers in their own conversation, oldest first. `search_all` is true while the answer still covers everything the caller can use |
+| `POST /api/conversations/<conversation_id>/case-sources` | Stores `agreed`, `case_ids`, `sources` and `search_all`. Refused for a conversation that isn't the caller's alone, a workspace they can't use, or a case whose record can't be read. With `search_all`, a case only has to be one they belong to, because its agreement may still be waiting for them |
 | The conversation deletes | Allowed in the case above |
 
 ### Configuration
@@ -153,6 +169,7 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functions_workspace_archive.py`: the case record in an archive package
 - `functions_workspace_conversation_usage.py`, `functions_orchestration_execution.py`, `functions_workflow_runner.py`, `app.py`, `background_tasks.py`: where it runs
 - `application/v2_ui/src/lib/caseRecord.ts`, `components/chat/CaseRecordNotice.tsx`: the line in chat
+- `application/v2_ui/src/lib/caseSources.ts`, `components/chat/useCaseSources.tsx`, `components/chat/CaseSourcesDialog.tsx`: the question before a case is combined with other sources
 - `application/v2_ui/src/components/workspace/CaseConversations.tsx`, `ConversationTranscript.tsx`, `ClosedTurns.tsx`: the list and reader
 
 ## Usage
@@ -161,13 +178,16 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 2. While a message would use a workspace that keeps records, and in a conversation that already has, a line above the message box says so. It can't be dismissed.
 3. A member deletes a conversation as usual.
 4. To let the Owner and Admins read, also turn on **Owner and Admins can read case conversations**. Members accept the agreement again, and the line in chat says who can read.
-5. The Owner or an Admin opens **Conversations** in the workspace and chooses one. On a wide screen it opens beside the list. Nothing opens by itself, because each one opened is recorded.
+5. A member who sends a message that uses the case and another source chooses whether the Owner and Admins can read it.
+6. The Owner or an Admin opens **Conversations** in the workspace and chooses one. On a wide screen it opens beside the list. Nothing opens by itself, because each one opened is recorded.
 
 ## Testing and validation
 
 - `functional_tests/test_case_records.py`: who keeps a record, where it starts, changes, simultaneous and failed copies, and every module that opens the container
 - `functional_tests/test_case_reading.py`: each condition, shared conversations, a live message that differs from the copy, unknown sources, and the record of each read
 - `functional_tests/test_case_sources.py`: which answers open a turn, what no answer covers, and who can store one
+- `functional_tests/test_v2_case_sources_logic.mjs`: when the question is asked, which answers settle it, and what it names
+- `ui_tests/test_v2_case_sources_question.py`: the dialog, what is stored before what is sent, and leaving the chat, light and dark, desktop and phone
 - `ui_tests/test_v2_case_conversations.py`: the list and reader, light and dark, desktop and phone
 - `functional_tests/test_case_record_removal.py`: when a conversation can be removed
 - `functional_tests/test_workspace_archive_job.py`: the case record in a package, and what is a gap
@@ -187,4 +207,7 @@ With the setting on, a chat turn that belongs to no case costs one point read. A
 - A conversation that began before someone in it accepted the agreement stays closed as a whole, also for what is written later.
 - The list shows how many turns a conversation has, not how many open. Working that out would mean reading every record.
 - One message that is too large to copy keeps its whole conversation closed.
-- The server-rendered pages don't show the line in chat.
+- A member can't change an answer for the same sources in the same conversation. A new conversation asks again.
+- A member who agrees may still have closed turns after an agent, a workflow, Microsoft 365 or another conversation was used, because no answer covers those.
+- In a conversation that is locked to the case alone, a message that searches everything stays closed. The stored message doesn't say that the search was limited.
+- The server-rendered pages don't show the line in chat or ask the question. Mixed turns sent there stay closed.

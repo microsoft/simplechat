@@ -2,8 +2,8 @@
 # test_case_sources.py
 """
 Functional test for combining a legal workspace with other sources in a conversation.
-Version: 1.0.479
-Implemented in: 1.0.479
+Version: 1.0.484
+Implemented in: 1.0.484
 
 This test ensures that a turn which used something other than the case opens to the case team only when
 the person whose conversation it is had agreed before that turn, for that case and for every workspace
@@ -106,6 +106,23 @@ def test_a_document_no_answer_cites_still_needs_an_answer(case):  # noqa: F811
     assert shown(case) == ["q1", "a1", 1]
     answered(case, TEAM)
     assert shown(case) == ["q1", "a1", "q2", "a2"]
+
+
+def test_a_later_refusal_takes_back_what_it_names(case):  # noqa: F811
+    turn(case, 2, question=selected(CASE, PERSONAL))
+    answered(case, PERSONAL, TEAM)
+    assert shown(case) == ["q1", "a1", "q2", "a2"]
+    # Refused between the second and the third turn: what was open stays open.
+    turn(case, 3, question=selected(CASE, PERSONAL))
+    answered(case, PERSONAL, at="2026-12-21T11:30:00+00:00", agreed=False)
+    assert shown(case) == ["q1", "a1", "q2", "a2", 1]
+
+
+def test_of_two_answers_with_the_same_time_the_refusal_counts(case):  # noqa: F811
+    turn(case, 2, question=selected(CASE, PERSONAL))
+    answered(case, PERSONAL, agreed=False)
+    answered(case, PERSONAL)
+    assert shown(case) == ["q1", "a1", 1]
 
 
 def test_searching_everything_needs_an_answer_about_everything(case):  # noqa: F811
@@ -243,6 +260,28 @@ def test_searching_everything_names_what_the_member_can_use_now(asking):
     assert {(scope["scope_type"], scope["scope_id"]) for scope in item["scopes"]} == {
         PERSONAL, TEAM, CASE, SECOND, EVERYTHING,
     }
+
+
+def test_an_answer_about_everything_is_asked_again_once_there_is_more(asking):
+    assert answer(asking, search_all=True, sources=[]).get_json()["answers"][0]["search_all"] is True
+    # Fewer workspaces, as in a conversation that is locked to some, need no new answer.
+    asking.catalog, all_of_them = asking.catalog[:2], asking.catalog
+    listed = asking.asking.get("/api/conversations/c1/case-sources").get_json()["answers"]
+    assert listed[0]["search_all"] is True
+    asking.catalog = [*all_of_them, {"kind": "group", "id": "joined-later"}]
+    listed = asking.asking.get("/api/conversations/c1/case-sources").get_json()["answers"]
+    assert listed[0]["search_all"] is False
+
+
+def test_a_search_of_everything_can_name_a_case_whose_agreement_is_still_open(asking):
+    asking.groups.put({**LEGAL_GROUP, "id": "case2", "name": "Case 13", "roles": {"dana": "User"}})
+    asking.catalog = [scope for scope in asking.catalog if scope["id"] != "case2"]
+    named = {"case_ids": ["case", "case2"]}
+    assert answer(asking, **named).status_code == 400 and not stored(asking)
+    assert answer(asking, search_all=True, sources=[], **named).status_code == 200
+    # Someone who doesn't belong to it can't name it at all.
+    asking.groups.put({**LEGAL_GROUP, "id": "case3", "name": "Case 14"})
+    assert answer(asking, search_all=True, sources=[], case_ids=["case", "case3"]).status_code == 400
 
 
 @pytest.mark.parametrize("values", [

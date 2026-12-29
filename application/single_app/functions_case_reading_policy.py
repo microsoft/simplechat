@@ -421,13 +421,20 @@ class SourcesAnswer:
 
 
 def covered_scopes(answers, group_id, user_id, at):
-    """The workspaces this person had agreed to by ``at`` for this case."""
-    return {
-        scope for answer in answers or []
-        if answer.agreed is True and user_id and answer.user_id == user_id and group_id in answer.group_ids
+    """The workspaces this person had agreed to by ``at`` for this case. A later refusal takes back what it names."""
+    given = [
+        answer for answer in answers or []
+        if user_id and answer.user_id == user_id and group_id in answer.group_ids
         and answer.answered_at is not None and answer.answered_at <= at
-        for scope in answer.scopes
-    }
+    ]
+    covered = set()
+    # Of two answers with the same time, the refusal counts.
+    for answer in sorted(given, key=lambda answer: (answer.answered_at, answer.agreed is not True)):
+        if answer.agreed is True:
+            covered |= answer.scopes
+        else:
+            covered -= answer.scopes
+    return covered
 
 
 @dataclass
