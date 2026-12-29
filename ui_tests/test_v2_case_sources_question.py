@@ -237,7 +237,8 @@ def test_the_line_never_says_a_search_can_be_read_when_nothing_would_prove_it(pa
     page.set_viewport_size({"width": width, "height": height})
     expect(line(page)).to_contain_text(BEFORE_SEARCHING)
     assert "can read" not in line(page).inner_text()
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    # The header changes to its phone layout a moment after the window does.
+    page.wait_for_function("document.documentElement.scrollWidth <= window.innerWidth", timeout=5000)
     picture(page, f"searched-line-{theme}-{width}")
 
 
