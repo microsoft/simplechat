@@ -137,7 +137,9 @@ against the user's saved memories. With **Suggest Memories** on, it can offer
 to save, change or remove a memory, in a line under the answer. It does this when the
 user asks it to remember or forget something, and for details mentioned in passing,
 such as a role or a project. An offer is saved only if the user chooses **Save**, and
-**Edit** lets them change the wording first. Afterward the line offers **Undo**. Shared
+**Edit** lets them change the wording first. Afterward the line offers **Undo**. When the
+answer worked in a group's scope, the memory is saved for the whole group, and the card
+in the modern UI says so. Shared
 conversations never read or change memories.
 
 An agent that has the [Fact Memory action]({{ '/reference/actions/fact-memory/' | relative_url }}) works

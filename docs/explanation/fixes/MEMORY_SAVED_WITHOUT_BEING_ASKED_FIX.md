@@ -43,7 +43,7 @@ on its card creates it. Memory changes from the after-answer step now follow the
 - In V2 the offer is a card, like the cards for a proposed workflow. Its heading asks the question,
   the memory stands on its own line, and **Save** or **Forget** is the filled button. The card's
   frame, heading and row of actions are one shared component (`ChatCard.tsx`) that other cards can
-  use later.
+  use later. The card of a group's memory says that the memory is saved, or removed, for the whole group.
 - In V2 the line of a saved change keeps its tick beside the text on a narrow screen. The tick used
   to stand on a row of its own.
 - A change saved before this version still shows its line and can still be undone.
@@ -159,8 +159,8 @@ suggest next time.
   the last check of the sources and the save.
 - `functional_tests/test_v2_memory_offer.py`: the rendered card for each kind of offer, and the
   notice and its ten seconds.
-- `ui_tests/test_v2_memory_offer_card.py`: the card in a browser, with each press, Edit, a refusal and
-  the saved line on a narrow screen.
+- `ui_tests/test_v2_memory_offer_card.py`: the card in a browser, with each press, Edit, a group's memory, a
+  refusal and the saved line on a narrow screen.
 - `functional_tests/test_orchestration_request_memory_resolution.py`: after an orchestrated answer,
   three changes marked as requested are offers, and the step attempts no write.
 

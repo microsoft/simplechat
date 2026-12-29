@@ -140,6 +140,7 @@ such as your role or a project. The offer is a card under the answer with **Save
 **Not now**. You get the same card when you ask the assistant to remember or change something,
 and one with **Forget** when you ask it to forget something. The memory changes only when you
 choose **Save** or **Forget**, and the line that replaces the card offers **Undo**.
+When a memory is for a whole group, the card says so before you choose.
 With this switch off, add and change memories in **Fact memory** instead. You can also turn either one off from the chat, with
 **Turn off suggestions** beside the questions or **Don't suggest memories** on an offer;
 these switches turn it back on. In the classic interface the same switches are on

@@ -21,6 +21,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Memory Offers Are Cards**
     *   An offer to save, update or forget a memory is now a card under the answer, like the card for a proposed workflow. It shows the memory on its own line, and for an update the saved text next to the new one.
+    *   When a memory is for a whole group, the card says that every member who chats with the group's documents can use it.
     *   After you save a memory on a phone, the tick stays beside the text.
     *   (Ref: `MemoryChangeLines.tsx`, `ChatCard.tsx`, `test_v2_memory_offer.py`, `test_v2_memory_offer_card.py`)
 

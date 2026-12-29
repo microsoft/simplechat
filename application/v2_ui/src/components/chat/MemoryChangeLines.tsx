@@ -76,6 +76,12 @@ function MemoryOfferCard(props: MemoryChangeProps) {
     const [editValue, setEditValue] = useState(change.value);
     const formId = useId();
     const removal = change.action === 'remove';
+    // A group's memory is used in its members' chats with the group, not in this person's others.
+    const help = change.scope_type === 'group'
+        ? removal
+            ? 'This removes it for the whole group.'
+            : "This is saved for the whole group, so every member who chats with the group's documents can use it."
+        : removal ? null : 'Saved memories can be used in your other chats.';
 
     const stopEditing = () => {
         setEditing(false);
@@ -129,10 +135,7 @@ function MemoryOfferCard(props: MemoryChangeProps) {
                     </div>
                 </dl>
             ) : <div className="break-words text-text-1">{memory}</div>}
-            {/* A group's memory is used in its members' chats with the group, not in this person's others. */}
-            {!removal && change.scope_type === 'user' ? (
-                <p className="text-text-3">Saved memories can be used in your other chats.</p>
-            ) : null}
+            {help ? <p className="text-text-3">{help}</p> : null}
             {error ? <p role="alert" className="break-words rounded-lg bg-danger-soft p-2 text-danger">{error}</p> : null}
             {editing ? (
                 <ChatCardActions>

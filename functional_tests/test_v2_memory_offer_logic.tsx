@@ -57,8 +57,18 @@ assert.deepEqual(removal.labels, ['Forget', 'Not now', 'Don’t suggest memories
 assert.equal(removal.text, `Forget this memory?${TEXT}${removal.labels.join('')}`);
 assert.match(removal.html, /<button[^>]* bg-accent [^>]*>Forget<\/button>/);
 
-// A group's memory is not one for this person's other chats, so its card does not say that.
-assert.equal(buttons({ scope_type: 'group', scope_id: 'g1' }).text, `Save this to memory?${TEXT}${OFFER.join('')}`);
+// A group's memory is every member's, so its card says that and not the line about your other chats.
+const GROUP = { scope_type: 'group', scope_id: 'g1' };
+const GROUP_HELP = 'This is saved for the whole group, so every member who chats with the group&#x27;s documents can use it.';
+assert.equal(buttons(GROUP).text, `Save this to memory?${TEXT}${GROUP_HELP}${OFFER.join('')}`);
+assert.equal(
+    buttons({ ...GROUP, action: 'update', memory_id: 'm', previous_value: 'Meets on Thursdays', value: 'Meets on Fridays' }).text,
+    `Update this memory?NowMeets on ThursdaysNewMeets on Fridays${GROUP_HELP}${OFFER.join('')}`,
+);
+assert.equal(
+    buttons({ ...GROUP, action: 'remove', memory_id: 'm', previous_value: 'Meets on Thursdays', value: '' }).text,
+    'Forget this memory?Meets on ThursdaysThis removes it for the whole group.ForgetNot nowDon’t suggest memories',
+);
 
 // Two offers under one answer are two cards. A decided change is a line above them.
 const several = renderToStaticMarkup(createElement(MemoryChangeLines, {

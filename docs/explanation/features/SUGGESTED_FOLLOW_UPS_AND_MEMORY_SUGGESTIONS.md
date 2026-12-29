@@ -142,8 +142,9 @@ several cards, below the lines of changes already made.
 
 For a personal memory the card adds "Saved memories can be used in your other chats." This holds
 for facts and for instructions: both are recalled by owner, and not by the conversation they were
-saved in. A change in an answer that used a group's memories is saved for the group, and its card
-leaves that sentence out.
+saved in. A change in an answer that used a group's memories is saved for the group. Its card says
+"This is saved for the whole group, so every member who chats with the group's documents can use it."
+The card that forgets one says "This removes it for the whole group."
 
 `ChatCard.tsx` holds the frame, the heading and the row of actions of a card in an answer, so a card
 built on it changes its look there. The memory card is the first to use it.
@@ -214,7 +215,7 @@ action saves memories with that tool, which this feature does not change.
 - `functional_tests/test_v2_memory_offer.py`: the V2 card for each kind of offer, and its turn-off
   notice.
 - `ui_tests/test_v2_memory_offer_card.py`: the card in a browser. Save, Forget, Not now, Undo, Edit,
-  a refusal, and the saved line on a narrow screen.
+  a group's memory, a refusal, and the saved line on a narrow screen.
 - `functional_tests/test_orchestration_follow_through_once.py`: one pass per orchestrated run,
   none for workflow runs and replays, kept entries when an answer is published again, and usage.
 - `functional_tests/test_turn_follow_through.py`: options, reply findings and the

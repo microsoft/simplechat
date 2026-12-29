@@ -5,7 +5,7 @@ Version: 1.0.425
 Implemented in: 1.0.425
 
 This test ensures that the card a memory change is offered on posts the person's decision and then
-shows what the server saved; that Edit opens the memory in a field with Save and Cancel, which
+shows what the server saved; that a group's memory says so; that Edit opens the memory in a field with Save and Cancel, which
 Escape closes; that the buttons wait while a decision is posted; that a refusal is read on the
 card; and that a saved line keeps its tick beside the text on a narrow screen. The component, the
 chat store and the built CSS are real, and HTTP is answered here.
@@ -142,6 +142,24 @@ def test_save_posts_the_decision_and_leaves_the_saved_line(card):
     card.page.get_by_role("button", name="Undo", exact=True).click()
     expect(card.page.get_by_text("Memory change undone.")).to_be_visible()
     assert card.posts[-1] == ("e1", {"decision": "undo"})
+
+
+def test_a_group_memory_says_who_it_is_for(card):
+    group = {"scope_type": "group", "scope_id": "group-1"}
+    card.open(
+        entry(**group),
+        entry(id="e2", action="remove", value="", memory_id="m2", previous_value="Meets in room 4.", **group),
+        width=390,
+    )
+    offer = card.offer("Save this to memory?")
+    expect(offer).to_contain_text(
+        "This is saved for the whole group, so every member who chats with the group's documents can use it."
+    )
+    expect(card.offer("Forget this memory?")).to_contain_text("This removes it for the whole group.")
+    expect(card.page.get_by_text("your other chats")).to_have_count(0)
+    offer.get_by_role("button", name="Save", exact=True).click()
+    expect(card.page.get_by_text("Saved to memory:")).to_contain_text(THURSDAY)
+    assert card.posts == [("e1", {"decision": "save"})]
 
 
 def test_two_offers_are_two_cards_and_each_is_decided_alone(card):
