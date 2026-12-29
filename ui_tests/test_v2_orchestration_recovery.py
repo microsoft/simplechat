@@ -1,7 +1,7 @@
 # test_v2_orchestration_recovery.py
 """
 Real-component browser coverage for orchestration failure and checkpoint recovery.
-Version: 0.261.446
+Version: 1.0.423
 Implemented in: 0.261.105
 Earlier-version run refusals covered in: 0.261.139
 Settled runs whose stored plan still reads running covered in: 0.261.141
@@ -16,6 +16,7 @@ Updated for the current review drawer: 1.0.336 (the drawer can redraw its recove
 the saved attempt loads, closing Run details, so the failure check reopens it until it shows).
 The fresh-step check waits for the page's own reconnect check before holding steps reads, and the
 interrupted-publication check waits for the ended run before checking its saved status: 1.0.336
+A refused retry shows the server's reason once, and one that can pass later says to try again: 1.0.423
 
 The production controller, SSE reader, stores, message list, and Run drawer execute
 in the existing local/Azure Playwright harness. Only API responses are deterministic.
@@ -233,6 +234,13 @@ class RecoveryApi:
                 self.records[run_id]["recovery"]["requires_confirmation"] = True
                 route.fulfill(status=409, json={
                     "code": "confirmation_required", "recovery": self.records[run_id]["recovery"],
+                })
+                return
+            if self.prepare_mode == "refused":
+                self.records[run_id]["recovery"].update(eligible=False, **self.refusal)
+                route.fulfill(status=409, json={
+                    "code": "recovery_unavailable", "error": self.refusal["message"],
+                    "recovery": self.records[run_id]["recovery"],
                 })
                 return
             if self.prepare_mode == "conflict":
@@ -531,6 +539,28 @@ def test_duplicate_confirmation_click_and_context_change_never_run_wrong_turn(re
     assert len(api.calls("/retry")) == 1
     assert len(api.calls("/run")) == 1
     assert len([message for message in main_state(page)["messages"] if message["role"] == "user"]) == 1
+
+
+@pytest.mark.parametrize("refusal", [
+    {"reason_code": "agent_changed", "message": "This run stopped because one of its agents was changed or removed."},
+    {"reason_code": "execution_live", "message": "This attempt is still running.", "can_pass_later": True},
+], ids=["stays", "can pass"])
+def test_a_refused_retry_gives_its_reason_once(recovery_ui, refusal):
+    page, api = recovery_ui
+    start_failure(page, api)
+    api.prepare_mode, api.refusal = "refused", refusal
+    page.get_by_role("button", name="Retry from failed step").click()
+    with page.expect_request("**/retry"):
+        page.get_by_role("dialog").get_by_role("button", name="Confirm retry").click()
+    notice = page.locator('section[aria-label="Orchestration recovery"]').first
+    expect(notice.get_by_role("button", name="Check saved status")).to_be_visible()
+    open_recovery_details(page)
+    expect(notice.get_by_text(refusal["message"], exact=True)).to_have_count(1)
+    expect(notice.get_by_text("Check the saved status and try again.", exact=False)).to_have_count(
+        1 if refusal.get("can_pass_later") else 0,
+    )
+    expect(notice.get_by_text("No verified retry checkpoint is available.", exact=True)).to_have_count(0)
+    expect(notice.get_by_role("button", name="Retry from failed step")).to_have_count(0)
 
 
 @pytest.mark.parametrize("mode", ["conflict", "lost"])

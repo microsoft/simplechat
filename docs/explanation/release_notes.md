@@ -231,6 +231,27 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
     *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
     *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+### **(v1.0.424)**
+
+#### User Interface Enhancements
+
+*   **SimpleChat Says When The Modern UI Isn't Installed**
+    *   On a site deployed without the modern UI, **Switch to modern UI** in the account menu is now greyed out and says it is not installed. Administrators get a link to the setup steps, and other users are asked to contact their administrator.
+    *   The Appearance settings in Admin Settings show a warning with the same link and mark the modern choices as not installed. You can still change them, and they take effect once the modern UI is installed.
+    *   The manual deployment and upgrade guides now include the step that builds the modern UI before a native Python deployment. Container deployments build it automatically.
+    *   (Ref: `_ui_switch.html`, `branding.html`, `functions_v2_bundle.py`, `route_frontend_v2.py`, `test_modern_ui_not_installed.py`, `installing-and-deploying-application-code.md`)
+
+### **(v1.0.423)**
+
+#### Bug Fixes
+
+*   **Saving A Memory No Longer Stops A Run That Is Waiting**
+    *   A plan that waits for a workflow, a file or a form answer carries on when you save, change or remove a memory in another conversation. The answer uses your memories as they are when it is written.
+    *   The same goes for retries, and for agents and actions the plan doesn't use.
+    *   When a run does have to stop because its model, an agent, an action or the app's settings changed, it now says which one and what to do next. It doesn't offer a retry. Ask again to use things as they are now.
+    *   If a retry is refused, the page shows the reason once, and says to try again only when that can help.
+    *   Runs saved before this version keep the earlier check. An earlier version can't continue a run saved by this one, so update when few runs are waiting.
+    *   (Ref: `functions_orchestration_checkpoints.py`, `functions_orchestration_recovery.py`, `functions_orchestration_continuation.py`, `functions_orchestration_execution.py`, `functions_orchestration_failures.py`, `functions_task_completeness.py`, `functions_action_catalog.py`, `functions_agent_catalog.py`, `orchestrationController.ts`, `test_orchestration_waiting_run_holdings.py`, `ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md`)
 
 ### **(v1.0.419)**
 

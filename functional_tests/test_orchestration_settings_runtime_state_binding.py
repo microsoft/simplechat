@@ -1,7 +1,7 @@
 # test_orchestration_settings_runtime_state_binding.py
 """Background settings writes never invalidate saved orchestration progress.
 
-Version: 0.261.303
+Version: 1.0.423
 Implemented in: 0.261.303
 
 A waiting run failed with "Saved step inputs changed" because its execution binding hashed the
@@ -200,4 +200,5 @@ def test_a_policy_change_still_stops_a_waiting_run(durable):
     record = acquired['record']
     with pytest.raises(durable.runtime.checkpoints.CheckpointError) as failure:
         durable.run(record, durable.fresh_context(record))
-    assert failure.value.code == 'recovery_changed'
+    # It says that settings changed, from 1.0.423.
+    assert failure.value.code == 'settings_changed'

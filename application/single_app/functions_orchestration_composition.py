@@ -61,6 +61,7 @@ from functions_gap_loop import (
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_approval_items import held_outputs
+from functions_orchestration_checkpoints import bound_to_everything_around
 from functions_orchestration_context import (
     ConversationContextError, conversation_context_log_fields, execution_conversation_messages,
 )
@@ -2797,6 +2798,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 cancel_requested=cancel_requested,
                 checkpoint=save_completeness, saved_state=saved_completeness, recheck=recheck,
                 owner_step_id=step['step_id'], gathered=gathered_results,
+                # A run is not bound to the text of saved memories, so neither is its saved check
+                # (from 1.0.423). A run saved before keeps the comparison it was saved with.
+                read_when_used=() if bound_to_everything_around(context) else ('saved_memory',),
                 evidence_basis=(
                     'mixed' if inputs or missing or images or existing_workflows or started_workflows else
                     'user_message' if step['arguments'].get('content_intent') in (
