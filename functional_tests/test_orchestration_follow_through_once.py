@@ -2,14 +2,14 @@
 # test_orchestration_follow_through_once.py
 """
 Functional test for the follow-up and memory pass of an orchestrated answer.
-Version: 1.0.421
+Version: 1.0.425
 Implemented in: 1.0.344
 
 This test ensures that the pass runs once per run, when the answer's text is first published, with
 the real harness, lease and guarded publication: never for a run a workflow started or for a plan
 replay, not again when the answer is published again or the run is closed again, while the person's
 decisions on its entries are kept, that its tokens are counted with the run's, and that it is told
-the answer's files and the cards on it that have their own buttons (from 1.0.421).
+the answer's files and the cards on it that have their own buttons (from 1.0.425).
 """
 
 import importlib

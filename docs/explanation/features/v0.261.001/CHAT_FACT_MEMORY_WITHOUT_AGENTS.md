@@ -93,7 +93,7 @@ Because the pre-filter gates the pass, ordinary chat turns pay no extra model ca
    actions can stay off.
 2. Users review, add, edit, and delete their own entries from **Profile > Fact Memory**.
 3. In chat, users can ask the assistant to remember something, to change how it responds going
-   forward, or to forget a saved detail, and the assistant updates their memories. (From 1.0.421
+   forward, or to forget a saved detail, and the assistant updates their memories. (From 1.0.425
    the change is offered under the answer and made when the user chooses Save or Forget. See
    [Memory Saved Without Being Asked Fix](../../fixes/MEMORY_SAVED_WITHOUT_BEING_ASKED_FIX.md).)
 4. Instruction memories are applied to every prompt. Fact memories are recalled by relevance to

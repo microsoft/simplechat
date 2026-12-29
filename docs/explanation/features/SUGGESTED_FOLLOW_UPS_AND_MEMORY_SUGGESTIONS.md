@@ -2,7 +2,7 @@
 
 Implemented in version: **1.0.344** (`application/single_app/config.py`).
 
-Every memory change is an offer since version: **1.0.421**. See
+Every memory change is an offer since version: **1.0.425**. See
 [Memory Saved Without Being Asked Fix](../fixes/MEMORY_SAVED_WITHOUT_BEING_ASKED_FIX.md).
 
 ## Overview
@@ -15,8 +15,9 @@ returns two things:
   from the person's saved memories carries a bookmark.
 - **Memory changes.** Facts or instructions to add, update or remove. Each one is an offer
   under the answer with **Save** (or **Forget**), **Edit** and **Not now**, also when the
-  person asked for it ("remember that...", "forget..."). This step never changes a memory. The
-  person's press does, and the line then offers **Undo**.
+  person asked for it ("remember that...", "forget..."). In V2 the offer is a card, and in the
+  classic interface it is a line. This step never changes a memory. The person's press does, and
+  the line that replaces the offer has **Undo**.
 
 Normal chat and orchestration use the same pass. For an orchestrated answer it also reads
 the plan and the steps that ran, so questions can follow up on what the work found.
@@ -43,7 +44,7 @@ Cosmos container.
 | Chat wiring | `route_backend_chats.py` (`run_chat_turn_follow_through`) | Runs the pass after streaming and non-streaming answers, once the reply's files are made and before the assistant message is saved |
 | Orchestration wiring | `functions_orchestration_execution.py` (`HarnessExecution._follow_through`) | Runs the pass once per run, when the answer's text is first published, with the plan and step outcomes |
 | Decision route | `route_backend_follow_through.py` | Save, dismiss or undo one memory entry |
-| V2 | `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `lib/followThrough.ts`, `MessageList.tsx`, `Composer.tsx`, `chatStore.ts` | Pills under the last answer, memory lines inside the answer, the send queue |
+| V2 | `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `ChatCard.tsx`, `lib/followThrough.ts`, `MessageList.tsx`, `Composer.tsx`, `chatStore.ts` | Pills under the last answer, memory cards and lines inside the answer, the send queue |
 | Classic | `static/js/chat/chat-messages.js`, `chat-streaming.js`, `static/css/chats.css` | The same pills and lines |
 
 ### The pass
@@ -128,7 +129,24 @@ The result is saved on the assistant message as `metadata.follow_through`:
 An update or removal also keeps `previous_value` and `previous_memory_type`, so **Undo**
 can restore them. It reaches both interfaces through the existing done frame of the chat
 stream and the `orchestration_done` frame; no new stream event was added. An entry saved
-before 1.0.421 may also carry `requested`, which is no longer read.
+before 1.0.425 may also carry `requested`, which is no longer read.
+
+### The offer in V2
+
+Each offer is a card inside the answer. Its heading asks the question ("Save this to memory?",
+"Update this memory?" or "Forget this memory?"), and the memory stands on its own line. An update
+shows the saved text as **Now** and the offered text as **New**. **Edit** turns the memory into a
+text field with **Save** and **Cancel**, and Escape cancels. A refusal is shown on the card. Once a
+change is made or undone, one line takes the card's place. Several offers under one answer are
+several cards, below the lines of changes already made.
+
+For a personal memory the card adds "Saved memories can be used in your other chats." This holds
+for facts and for instructions: both are recalled by owner, and not by the conversation they were
+saved in. A change in an answer that used a group's memories is saved for the group, and its card
+leaves that sentence out.
+
+`ChatCard.tsx` holds the frame, the heading and the row of actions of a card in an answer, so a card
+built on it changes its look there. The memory card is the first to use it.
 
 ### Decision API
 
@@ -167,7 +185,7 @@ Responses: `200 {"entry": {...}, "follow_through": {...}}`, or `{"error", "code"
 | `memorySuggestionsEnabled` | On | Per user. Only a stored `false` turns either switch off |
 
 Either preference can also be turned off from the chat: **Turn off suggestions** at the end of
-the question row, and **Don't suggest memories** beside an offer. Both write the per-user
+the question row, and **Don't suggest memories** on an offer. Both write the per-user
 settings above and show a notice with **Undo**. When a switch is off, for everyone or for one person, both interfaces hide
 pills and unanswered offers stored on earlier answers, and the decision route refuses to save
 such an offer (`memory_suggestions_off`). Saved changes stay visible with **Undo**.
@@ -181,10 +199,10 @@ action saves memories with that tool, which this feature does not change.
 
 1. Ask a question in a private conversation. Suggested questions appear under the answer.
    Select one to send it.
-2. Say "remember that I lead the Contoso account". A line under the answer offers to save it.
-   Choose **Save**. The line then says it was saved, with **Undo**.
+2. Say "remember that I lead the Contoso account". A card under the answer offers to save it.
+   Choose **Save**. A line then says it was saved, with **Undo**.
 3. Mention a detail in passing ("I'm preparing for the board review on Friday"). With
-   memory suggestions on, a line offers to save it. Choose **Save**, **Edit** to change the
+   memory suggestions on, a card offers to save it. Choose **Save**, **Edit** to change the
    wording first, or **Not now**.
 4. Turn either feature off from the chat, under User Settings > Preferences > Memory and data (Profile >
    Settings > Chat Suggestions in the classic interface), or for everyone in Admin Settings.
@@ -193,7 +211,10 @@ action saves memories with that tool, which this feature does not change.
 
 - `functional_tests/test_chat_follow_through_after_files.py`: the chat routes with a file, a file
   that fails and no file.
-- `functional_tests/test_v2_memory_offer.py`: the V2 offer and its turn-off notice.
+- `functional_tests/test_v2_memory_offer.py`: the V2 card for each kind of offer, and its turn-off
+  notice.
+- `ui_tests/test_v2_memory_offer_card.py`: the card in a browser. Save, Forget, Not now, Undo, Edit,
+  a refusal, and the saved line on a narrow screen.
 - `functional_tests/test_orchestration_follow_through_once.py`: one pass per orchestrated run,
   none for workflow runs and replays, kept entries when an answer is published again, and usage.
 - `functional_tests/test_turn_follow_through.py`: options, reply findings and the

@@ -2,11 +2,11 @@
 # test_v2_memory_offer.py
 """
 Functional test for the memory offer under an answer in V2.
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.425
+Implemented in: 1.0.425
 
 This test ensures that a memory change under an answer is shown as an offer with Save or Forget,
-also for a record that carries the flag used before 1.0.421, and that a saved one offers Undo. The
+also for a record that carries the flag used before 1.0.425, and that a saved one offers Undo. The
 real component is bundled with the V2 toolchain and rendered; no browser or service is needed.
 """
 
@@ -23,7 +23,7 @@ LOGIC_TEST = Path(__file__).with_name("test_v2_memory_offer_logic.tsx")
 
 
 def test_version():
-    assert_app_version_at_least("1.0.421")
+    assert_app_version_at_least("1.0.425")
 
 
 def test_a_memory_change_is_shown_as_an_offer():

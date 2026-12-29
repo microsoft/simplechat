@@ -9,7 +9,7 @@ import { useUserSettingsStore } from '../stores/userSettingsStore';
 
 const SUGGESTIONS = {
     suggestedFollowUpsEnabled: 'Follow-up suggestions are off.',
-    // The offer after "please remember" goes too (from 1.0.421), so the notice says so.
+    // The offer after "please remember" goes too (from 1.0.425), so the notice says so.
     memorySuggestionsEnabled: 'Memory suggestions are off, even when you ask the chat to remember something.',
 } as const;
 

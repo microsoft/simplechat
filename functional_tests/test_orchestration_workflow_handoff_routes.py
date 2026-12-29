@@ -800,7 +800,7 @@ def _require_closed(hw, reason, error):
     "pending", "expired", "denied", "queued", "queued_deleted", "tampered", "handoff_off", "allowlist", "shared",
 ])
 def test_the_step_after_the_answer_is_told_of_the_card_exactly_while_it_has_a_button(hw, case):
-    """From 1.0.421. The card is read through its own route, the step from the function it calls."""
+    """From 1.0.425. The card is read through its own route, the step from the function it calls."""
     seed_handoff_run(hw, sidecar_changes={"blueprint_digest": "0" * 64} if case == "tampered" else None)
     login(hw)
     if case == "expired":

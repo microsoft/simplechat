@@ -195,7 +195,7 @@ answer, made with the same model. Turning off both **Suggest Follow-up
 Questions** and **Suggest Memories** removes that call. Turning a feature off also hides
 suggestions already shown under earlier answers. Users can turn either feature off
 for themselves from the chat, with **Turn off suggestions** beside the questions or
-**Don't suggest memories** beside an offer, or under User Settings > Preferences > Memory and data (Profile > Settings > Chat Suggestions in the
+**Don't suggest memories** on an offer, or under User Settings > Preferences > Memory and data (Profile > Settings > Chat Suggestions in the
 classic interface). Shared conversations get no suggestions.
 
 #### Settings
@@ -203,7 +203,7 @@ classic interface). Shared conversations get no suggestions.
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Suggest Follow-up Questions | Shows up to four suggested next questions under the latest answer in private conversations. | On | `enable_suggested_follow_ups`; users can turn it off for themselves |
-| Suggest Memories | Lets the assistant offer to save, change or remove memories under an answer, including when the user asks it to remember something. An offer is saved only when the user chooses **Save**. When this is off, users manage memories in their own settings. Needs Fact Memory. | On | `enable_memory_suggestions`; users can turn it off for themselves |
+| Suggest Memories | Lets the assistant offer to save, change or remove a memory, on a card under its answer, including when the user asks it to remember something. The change is made only when the user chooses **Save** or **Forget**. When this is off, users manage memories in their own settings. Needs Fact Memory. | On | `enable_memory_suggestions`; users can turn it off for themselves |
 
 ## Feedback & Alerts {#feedback-alerts}
 

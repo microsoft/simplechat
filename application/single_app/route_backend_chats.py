@@ -13731,7 +13731,7 @@ def register_route_backend_chats(bp):
                 generated_tabular_outputs=generated_tabular_outputs_list,
             )
             # Follow-up questions and memory offers for this answer (functions_turn_follow_through),
-            # made once the reply's files are known (from 1.0.421).
+            # made once the reply's files are known (from 1.0.425).
             follow_through_metadata, follow_through_usage = run_chat_turn_follow_through(
                 user_message=user_message, answer=answer_text, settings=settings,
                 user_settings=get_user_settings(user_id).get('settings', {}),
@@ -18573,7 +18573,7 @@ def register_route_backend_chats(bp):
                         generated_tabular_outputs=generated_tabular_outputs_list,
                     )
                     # Follow-up questions and memory offers for this answer (functions_turn_follow_through),
-                    # made once the reply's files are known (from 1.0.421). It asks a model, which can
+                    # made once the reply's files are known (from 1.0.425). It asks a model, which can
                     # take half a minute, so it stays above the check below: nothing slow may come
                     # between the last check of a reply's sources and its save.
                     follow_through_metadata, follow_through_usage = run_chat_turn_follow_through(

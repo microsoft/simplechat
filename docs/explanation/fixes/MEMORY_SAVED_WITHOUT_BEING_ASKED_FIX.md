@@ -1,6 +1,6 @@
 # Memory Saved Without Being Asked Fix
 
-Fixed in version: **1.0.421** (`application/single_app/config.py`).
+Fixed in version: **1.0.425** (`application/single_app/config.py`).
 
 ## Issue
 
@@ -40,7 +40,12 @@ on its card creates it. Memory changes from the after-answer step now follow the
   when the person chooses **Save**, **Forget** or **Undo**.
 - "Please remember that..." and "forget that..." give an offer under the answer. One press
   accepts it.
-- In V2 the **Save** or **Forget** of an offer is a filled button.
+- In V2 the offer is a card, like the cards for a proposed workflow. Its heading asks the question,
+  the memory stands on its own line, and **Save** or **Forget** is the filled button. The card's
+  frame, heading and row of actions are one shared component (`ChatCard.tsx`) that other cards can
+  use later.
+- In V2 the line of a saved change keeps its tick beside the text on a narrow screen. The tick used
+  to stand on a row of its own.
 - A change saved before this version still shows its line and can still be undone.
 
 ### The switch covers every offer
@@ -53,7 +58,7 @@ model call is not made.
 One function now decides whether memory changes are offered to a person, and the step and the save
 both use it. Only a stored `false` turns a person's switch off, as the settings page reads it.
 
-In V2, **Don't suggest memories** beside an offer turns the switch off for that person. Its notice
+In V2, **Don't suggest memories** on an offer turns the switch off for that person. Its notice
 says that this includes asking the chat to remember something, and where to turn it back on. It
 stays open for ten seconds, with **Undo**.
 
@@ -111,7 +116,8 @@ still shortened, and the step is told so and told the whole length.
 - `application/single_app/templates/admin/_panes/chat-experience.html`, `templates/profile.html`,
   `support_menu_config.py` (text only)
 - `application/single_app/static/js/chat/chat-messages.js`
-- `application/v2_ui/src/components/chat/MemoryChangeLines.tsx`, `MessageList.tsx`, `FollowUpPills.tsx`
+- `application/v2_ui/src/components/chat/MemoryChangeLines.tsx`, `ChatCard.tsx` (new), `MessageList.tsx`,
+  `FollowUpPills.tsx`
 - `application/v2_ui/src/components/settings/PreferencesTab.tsx`
 - `application/v2_ui/src/lib/followThrough.ts`, `suggestionPreferences.ts`
 - `application/v2_ui/src/stores/toastStore.ts`
@@ -122,7 +128,7 @@ The test run's saved results were put through the after-answer step of 1.0.419 a
 with an in-memory store. The saved memory change stands in for the model's reply, so no model was
 called.
 
-| Saved result | 1.0.419 | 1.0.421 |
+| Saved result | 1.0.419 | 1.0.425 |
 | --- | --- | --- |
 | Six changes nobody asked for | Six memories saved | Six offers, nothing saved |
 | "Please remember..." and "forget that" | One memory saved, one removed | Two offers. One press each saves it and removes it |
@@ -151,8 +157,10 @@ suggest next time.
   match what the reply shows.
 - `functional_tests/test_agent_table_answer_kept.py`: the order of the answer, its files, the step,
   the last check of the sources and the save.
-- `functional_tests/test_v2_memory_offer.py`: the rendered offer, and the notice and its ten
-  seconds.
+- `functional_tests/test_v2_memory_offer.py`: the rendered card for each kind of offer, and the
+  notice and its ten seconds.
+- `ui_tests/test_v2_memory_offer_card.py`: the card in a browser, with each press, Edit, a refusal and
+  the saved line on a narrow screen.
 - `functional_tests/test_orchestration_request_memory_resolution.py`: after an orchestrated answer,
   three changes marked as requested are offers, and the step attempts no write.
 

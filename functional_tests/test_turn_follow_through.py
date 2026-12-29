@@ -2,8 +2,8 @@
 # test_turn_follow_through.py
 """
 Functional test for suggested follow-up questions and memory suggestions.
-Version: 1.0.421
-Implemented in: 1.0.344 (every memory change is an offer from 1.0.421)
+Version: 1.0.425
+Implemented in: 1.0.344 (every memory change is an offer from 1.0.425)
 
 This test ensures that one model pass after each answer (functions_turn_follow_through) returns
 follow-up questions and memory changes, that every reply is checked against a closed set of typed
@@ -117,7 +117,7 @@ SAVED = [{"id": "old1", "scope_type": "user", "scope_id": "u1", "value": "Prefer
 
 
 def test_version():
-    assert_app_version_at_least("1.0.421")
+    assert_app_version_at_least("1.0.425")
 
 
 def test_options_follow_admin_person_and_conversation():
@@ -629,7 +629,7 @@ def test_offer_left_from_before_suggestions_were_turned_off_is_not_saved(monkeyp
         entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "dismiss")
         assert entry["status"] == "dismissed"
 
-        # A change saved before 1.0.421, when the pass still saved some at once, can be undone
+        # A change saved before 1.0.425, when the pass still saved some at once, can be undone
         # whatever the switches say, and is not saved again while they are off.
         _messages, store = _decision_owner(monkeypatch, saved_before={
             "status": "saved", "requested": True, "memory_id": "m-old",

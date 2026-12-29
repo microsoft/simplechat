@@ -8,7 +8,7 @@ plan did, and returns:
 - up to four follow-up questions, each a message the person could send next;
 - memory changes: an addition, or an update or removal of a named saved memory.
 
-A memory change is always an offer (from 1.0.421), also when the message asks to remember
+A memory change is always an offer (from 1.0.425), also when the message asks to remember
 something. The pass only reads the saved memories: nothing the model returns can write, change
 or remove one. ``decide_memory_change`` does, when the person presses Save, Forget or Undo.
 Workflows made from chat follow the same rule: the plan proposes and the person's action writes.

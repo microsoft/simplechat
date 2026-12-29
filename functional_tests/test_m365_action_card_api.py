@@ -232,7 +232,7 @@ BUTTONS = ("can_approve", "can_edit", "can_send_now", "can_cancel")
 
 @pytest.mark.parametrize("case", ["pending", "sent", "cancelled", "changed", "viewer"])
 def test_the_step_after_the_answer_is_told_of_a_card_exactly_while_it_has_a_button(cards, case):
-    """From 1.0.421. The card is read through its own route, the step from ``open_pending_action_ids``."""
+    """From 1.0.425. The card is read through its own route, the step from ``open_pending_action_ids``."""
     created = cards.create(shared=case == "viewer")
     if case in ("sent", "cancelled"):
         path = "send-now" if case == "sent" else "cancel"

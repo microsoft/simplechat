@@ -2,8 +2,8 @@
 # test_memory_offer_saved_cases.py
 """
 Functional test for memory changes a test run saved without being asked.
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.425
+Implemented in: 1.0.425
 
 This test ensures that the memory changes a 30-case test run saved on 1.0.419 are offers now. The
 eleven saved changes (six nobody asked for, two the person asked for, three that were only offered)
@@ -60,7 +60,7 @@ def _offered(change, store):
 
 
 def test_the_fixture_holds_what_the_run_saved():
-    assert_app_version_at_least("1.0.421")
+    assert_app_version_at_least("1.0.425")
     saved = [change for change in CHANGES.values() if change["status"] == "saved"]
     assert len(CHANGES) == 11 and len(saved) == 8
     assert sum(1 for change in saved if not change["asked"]) == 6

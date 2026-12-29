@@ -737,7 +737,7 @@ def told_after_the_answer(h):
     "setting_off", "allowlist", "role", "shared",
 ])
 def test_the_step_after_the_answer_is_told_of_a_card_exactly_while_it_has_a_button(h, case):
-    """From 1.0.421. The card is read through its own route, the step from the function it calls."""
+    """From 1.0.425. The card is read through its own route, the step from the function it calls."""
     changes = {
         "no_expiry": {"expires_at": None}, "unavailable": {"status": "unavailable", "reason": "no_suitable_agent"},
         "tampered": {"blueprint_digest": "0" * 64},

@@ -313,7 +313,7 @@ def test_every_reply_path_keeps_the_reply():
 
 def test_the_follow_through_pass_reads_the_agents_answer():
     """It reads the reply as it was before the status is added, so it judges the reply and not the
-    job's status. From 1.0.421 it runs once the reply's files are made, on a copy taken before."""
+    job's status. From 1.0.425 it runs once the reply's files are made, on a copy taken before."""
     source = CHAT_ROUTE_FILE.read_text(encoding="utf-8")
     copies, statuses, passes, handoffs, pass_lines, checks, saves = {}, {}, [], {}, [], [], []
     for node in ast.walk(ast.parse(source)):

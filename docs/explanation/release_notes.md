@@ -2,12 +2,12 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.421)**
+### **(v1.0.425)**
 
 #### Bug Fixes
 
 *   **A Memory Offered Under An Answer Is Saved Only When You Choose Save**
-    *   The step that runs after an answer could save ordinary task wording as a standing memory, without asking. It now only offers a memory change, in a line under the answer, and saves it when you choose **Save** or **Forget**.
+    *   The step that runs after an answer could save ordinary task wording as a standing memory, without asking. It now only offers a memory change under the answer, and makes it when you choose **Save** or **Forget**.
     *   "Please remember that..." gives you the same offer, so it now takes one press.
     *   With **Suggest Memories** off, no memory change is offered under answers. You can still add and change memories in your settings, and suggested questions can still draw on them.
     *   A memory saved earlier still shows **Undo** under its answer. Agents that have the Fact Memory action still save memories themselves, as before.
@@ -16,6 +16,13 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Suggested Questions Know What The Answer Contains**
     *   Suggested questions could ask for the rest of an answer that was complete, for a file that was already attached, or for an approval that a card already offered. The step that writes them is now told when it sees only part of an answer, which files the answer has, and which cards still have a button.
     *   (Ref: `functions_turn_follow_through.py`, `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflow_handoff_decisions.py`, `functions_msgraph_pending_actions.py`, `test_orchestration_follow_through_once.py`)
+
+#### User Interface Enhancements
+
+*   **Memory Offers Are Cards**
+    *   An offer to save, update or forget a memory is now a card under the answer, like the card for a proposed workflow. It shows the memory on its own line, and for an update the saved text next to the new one.
+    *   After you save a memory on a phone, the tick stays beside the text.
+    *   (Ref: `MemoryChangeLines.tsx`, `ChatCard.tsx`, `test_v2_memory_offer.py`, `test_v2_memory_offer_card.py`)
 
 ### **(v1.0.419)**
 

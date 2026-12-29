@@ -11,7 +11,7 @@ tests verify supplied context and lifecycle, not live model compliance.
 
 Updated in 1.0.344: an answer is followed by one follow-through call (follow-up questions and
 memory changes, functions_turn_follow_through), so the answer is the second-to-last model call.
-Updated in 1.0.421: every memory change that call returns is an offer, and it attempts no write.
+Updated in 1.0.425: every memory change that call returns is an offer, and it attempts no write.
 """
 
 import importlib

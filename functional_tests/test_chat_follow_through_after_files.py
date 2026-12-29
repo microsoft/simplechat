@@ -2,8 +2,8 @@
 # test_chat_follow_through_after_files.py
 """
 Functional test for the after-answer step of a normal chat turn that makes files.
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.425
+Implemented in: 1.0.425
 
 This test ensures that moving the after-answer step (functions_turn_follow_through) behind the
 reply's files costs the person nothing. Through the real /api/chat/stream and /api/chat routes:
@@ -67,7 +67,7 @@ def run_probe():
     from test_support.workflow_result_chat import USER
     from test_support.workflow_result_offline_app import offline_workflow_result_app
 
-    assert_app_version_at_least("1.0.421")
+    assert_app_version_at_least("1.0.425")
     with offline_workflow_result_app({
         "enable_suggested_follow_ups": True, "enable_memory_suggestions": True, "enable_fact_memory_plugin": True,
     }) as world:

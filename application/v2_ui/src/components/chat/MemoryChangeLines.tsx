@@ -1,47 +1,50 @@
 // MemoryChangeLines.tsx
 // Proposed and saved memory changes, shown at the foot of the assistant answer they came from.
 //
-// One line per change. An offer waits for the person: Save (or Forget), Edit, Not now. That press
-// is what changes the memory, also when the message asked to remember something (from 1.0.421).
-// A saved change can be undone. Each decision is posted to the server, which returns the
-// message's whole follow-through, and that replaces the copy in the store so the line reads
-// the same after a reload.
+// An offer is a card that waits for the person: Save (or Forget), Edit, Not now. That press is
+// what changes the memory, also when the message asked to remember something (from 1.0.425).
+// A change that was made is one line, and can be undone. Each decision is posted to the server,
+// which returns the message's whole follow-through, and that replaces the copy in the store so
+// the card or line reads the same after a reload.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import clsx from 'clsx';
 import { Bookmark, Check } from 'lucide-react';
 import {
     decideMemoryChange,
     type MemoryChange,
+    type MemoryChangeAction,
     type MemoryDecision,
 } from '../../lib/followThrough';
 import { ApiError } from '../../lib/apiClient';
 import { turnOffSuggestions } from '../../lib/suggestionPreferences';
 import { useChatStore } from '../../stores/chatStore';
+import { GlassButton } from '../ui/primitives';
+import { ChatCard, ChatCardActions } from './ChatCard';
 
 const LINK_BUTTON = 'inline-flex min-h-6 items-center rounded px-0.5 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-10';
-// The press that saves or removes a memory. Nothing else does, so it stands out from the links.
-const ACCEPT_BUTTON = 'inline-flex min-h-6 items-center rounded-md bg-accent px-2 text-xs font-medium text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-10';
+const CARD_BUTTON = 'pointer-coarse:min-h-10';
 
-function Quoted({ value }: { value: string }) {
-    return <span className="text-text-1">&ldquo;{value}&rdquo;</span>;
-}
+const OFFER_HEADINGS: Record<MemoryChangeAction, string> = {
+    add: 'Save this to memory?',
+    update: 'Update this memory?',
+    remove: 'Forget this memory?',
+};
 
-function MemoryChangeLine({
-    change,
-    conversationId,
-    messageId,
-}: {
+interface MemoryChangeProps {
     change: MemoryChange;
     conversationId: string;
     messageId: string;
-}) {
+}
+
+/** Posts one decision, and shows the server's answer everywhere this message's changes appear. */
+function useMemoryDecision({ change, conversationId, messageId }: MemoryChangeProps) {
     const setMessageFollowThrough = useChatStore((state) => state.setMessageFollowThrough);
     const [posting, setPosting] = useState(false);
     const [error, setError] = useState('');
-    const [editing, setEditing] = useState(false);
-    const [editValue, setEditValue] = useState(change.value);
 
-    const decide = async (decision: MemoryDecision, value?: string) => {
+    /** True when the decision was made. */
+    const decide = async (decision: MemoryDecision, value?: string): Promise<boolean> => {
         setPosting(true);
         setError('');
         try {
@@ -49,21 +52,158 @@ function MemoryChangeLine({
             if (response?.follow_through) {
                 setMessageFollowThrough(messageId, response.follow_through);
             }
-            setEditing(false);
+            return true;
         } catch (failure) {
             setError(
                 failure instanceof ApiError && failure.message
                     ? failure.message
                     : 'That did not go through. Try again.',
             );
+            return false;
         } finally {
             setPosting(false);
         }
     };
 
-    if (change.status === 'dismissed') {
-        return null;
-    }
+    return { posting, error, decide };
+}
+
+/** A change the person has not decided yet. */
+function MemoryOfferCard(props: MemoryChangeProps) {
+    const { change } = props;
+    const { posting, error, decide } = useMemoryDecision(props);
+    const [editing, setEditing] = useState(false);
+    const [editValue, setEditValue] = useState(change.value);
+    const formId = useId();
+    const removal = change.action === 'remove';
+
+    const stopEditing = () => {
+        setEditing(false);
+        setEditValue(change.value);
+    };
+
+    // The memory as it would be saved, or the field that changes it before it is.
+    const memory = editing ? (
+        <form
+            id={formId}
+            className="py-1"
+            onSubmit={(event) => {
+                event.preventDefault();
+                const value = editValue.trim();
+                if (value && !posting) {
+                    void decide('save', value).then((saved) => { if (saved) setEditing(false); });
+                }
+            }}
+        >
+            <input
+                type="text"
+                aria-label="Memory to save"
+                value={editValue}
+                disabled={posting}
+                autoFocus
+                onChange={(event) => setEditValue(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        stopEditing();
+                    }
+                }}
+                className="w-full min-w-0 rounded-md border border-edge-strong bg-surface-1 px-2 py-1 text-xs text-text-1 pointer-coarse:min-h-10"
+            />
+        </form>
+    ) : removal ? change.previous_value ?? change.value : change.value;
+
+    return (
+        <ChatCard as="li" heading={OFFER_HEADINGS[change.action]}>
+            {change.action === 'update' ? (
+                <dl className="space-y-1">
+                    {change.previous_value ? (
+                        <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-2">
+                            <dt className="font-medium text-text-2">Now</dt>
+                            <dd className="break-words text-text-2">{change.previous_value}</dd>
+                        </div>
+                    ) : null}
+                    <div className={clsx('grid grid-cols-[3rem_minmax(0,1fr)] gap-2', editing && 'items-center')}>
+                        <dt className="font-medium text-text-2">New</dt>
+                        <dd className="break-words text-text-1">{memory}</dd>
+                    </div>
+                </dl>
+            ) : <div className="break-words text-text-1">{memory}</div>}
+            {/* A group's memory is used in its members' chats with the group, not in this person's others. */}
+            {!removal && change.scope_type === 'user' ? (
+                <p className="text-text-3">Saved memories can be used in your other chats.</p>
+            ) : null}
+            {error ? <p role="alert" className="break-words rounded-lg bg-danger-soft p-2 text-danger">{error}</p> : null}
+            {editing ? (
+                <ChatCardActions>
+                    <GlassButton
+                        type="submit"
+                        form={formId}
+                        variant="primary"
+                        size="sm"
+                        disabled={posting || !editValue.trim()}
+                        className={CARD_BUTTON}
+                    >
+                        Save
+                    </GlassButton>
+                    <GlassButton type="button" size="sm" disabled={posting} onClick={stopEditing} className={CARD_BUTTON}>
+                        Cancel
+                    </GlassButton>
+                </ChatCardActions>
+            ) : (
+                <ChatCardActions>
+                    <GlassButton
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={posting}
+                        onClick={() => void decide('save')}
+                        className={CARD_BUTTON}
+                    >
+                        {removal ? 'Forget' : 'Save'}
+                    </GlassButton>
+                    {!removal && (
+                        <GlassButton
+                            type="button"
+                            size="sm"
+                            disabled={posting}
+                            onClick={() => {
+                                setEditValue(change.value);
+                                setEditing(true);
+                            }}
+                            className={CARD_BUTTON}
+                        >
+                            Edit
+                        </GlassButton>
+                    )}
+                    <GlassButton
+                        type="button"
+                        size="sm"
+                        disabled={posting}
+                        onClick={() => void decide('dismiss')}
+                        className={CARD_BUTTON}
+                    >
+                        Not now
+                    </GlassButton>
+                    <button
+                        type="button"
+                        disabled={posting}
+                        title="Stop offering things to remember. You can turn this back on in User Settings > Preferences > Memory and data."
+                        onClick={() => void turnOffSuggestions('memorySuggestionsEnabled')}
+                        className={`${LINK_BUTTON} ml-auto text-text-3 hover:text-text-1`}
+                    >
+                        Don&rsquo;t suggest memories
+                    </button>
+                </ChatCardActions>
+            )}
+        </ChatCard>
+    );
+}
+
+/** A change that was made, or undone again. */
+function MemoryChangeLine(props: MemoryChangeProps) {
+    const { change } = props;
+    const { posting, error, decide } = useMemoryDecision(props);
 
     if (change.status === 'undone') {
         return (
@@ -74,16 +214,17 @@ function MemoryChangeLine({
         );
     }
 
-    if (change.status === 'saved') {
-        const label = change.action === 'remove'
-            ? 'Removed from memory:'
-            : change.action === 'update' ? 'Updated memory:' : 'Saved to memory:';
-        const shown = change.action === 'remove' ? change.previous_value ?? '' : change.value;
-        return (
-            <li className="flex flex-col gap-0.5">
-                <div className="flex flex-wrap items-start gap-x-1.5">
-                    <Check size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-ok" />
-                    <span>
+    const label = change.action === 'remove'
+        ? 'Removed from memory:'
+        : change.action === 'update' ? 'Updated memory:' : 'Saved to memory:';
+    const shown = change.action === 'remove' ? change.previous_value ?? '' : change.value;
+    return (
+        <li className="flex flex-col gap-0.5">
+            <div className="flex items-start gap-x-1.5">
+                <Check size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-ok" />
+                {/* The text and Undo wrap beside the tick, never under it. */}
+                <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-1.5">
+                    <span className="min-w-0 break-words">
                         {label} <span className="text-text-1">{shown}</span>
                     </span>
                     <button
@@ -95,113 +236,6 @@ function MemoryChangeLine({
                         Undo
                     </button>
                 </div>
-                {error && <p role="alert" className="pl-5 text-xs text-danger">{error}</p>}
-            </li>
-        );
-    }
-
-    // Suggested.
-    const removal = change.action === 'remove';
-    return (
-        <li className="flex flex-col gap-0.5">
-            <div className="flex items-start gap-x-1.5">
-                <Bookmark size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-change-user" />
-                {editing ? (
-                    <form
-                        className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            const value = editValue.trim();
-                            if (value) void decide('save', value);
-                        }}
-                    >
-                        <label className="sr-only" htmlFor={`memory-edit-${change.id}`}>Memory to save</label>
-                        <input
-                            id={`memory-edit-${change.id}`}
-                            type="text"
-                            value={editValue}
-                            disabled={posting}
-                            autoFocus
-                            onChange={(event) => setEditValue(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Escape') {
-                                    event.preventDefault();
-                                    setEditing(false);
-                                    setEditValue(change.value);
-                                }
-                            }}
-                            className="min-w-48 flex-1 rounded-md border border-edge-strong bg-surface-1 px-2 py-1 text-[12.5px] text-text-1"
-                        />
-                        <button
-                            type="submit"
-                            disabled={posting || !editValue.trim()}
-                            className={`${LINK_BUTTON} font-medium text-accent hover:underline`}
-                        >
-                            Save
-                        </button>
-                        <button
-                            type="button"
-                            disabled={posting}
-                            onClick={() => {
-                                setEditing(false);
-                                setEditValue(change.value);
-                            }}
-                            className={`${LINK_BUTTON} text-text-3 hover:text-text-1`}
-                        >
-                            Cancel
-                        </button>
-                    </form>
-                ) : (
-                    <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-1.5 gap-y-1">
-                        <span className="min-w-0">
-                            {change.action === 'add' && <>Remember <Quoted value={change.value} />?</>}
-                            {change.action === 'update' && (
-                                <>Change <Quoted value={change.previous_value ?? ''} /> to <Quoted value={change.value} />?</>
-                            )}
-                            {removal && <>Forget <Quoted value={change.previous_value ?? change.value} />?</>}
-                        </span>
-                        <span className="inline-flex flex-wrap items-center gap-x-2">
-                            <button
-                                type="button"
-                                disabled={posting}
-                                onClick={() => void decide('save')}
-                                className={ACCEPT_BUTTON}
-                            >
-                                {removal ? 'Forget' : 'Save'}
-                            </button>
-                            {!removal && (
-                                <button
-                                    type="button"
-                                    disabled={posting}
-                                    onClick={() => {
-                                        setEditValue(change.value);
-                                        setEditing(true);
-                                    }}
-                                    className={`${LINK_BUTTON} text-text-2 hover:text-text-1`}
-                                >
-                                    Edit
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                disabled={posting}
-                                onClick={() => void decide('dismiss')}
-                                className={`${LINK_BUTTON} text-text-3 hover:text-text-1`}
-                            >
-                                Not now
-                            </button>
-                            <button
-                                type="button"
-                                disabled={posting}
-                                title="Stop offering things to remember. You can turn this back on in User Settings > Preferences > Memory and data."
-                                onClick={() => void turnOffSuggestions('memorySuggestionsEnabled')}
-                                className={`${LINK_BUTTON} text-text-3 hover:text-text-1`}
-                            >
-                                Don&rsquo;t suggest memories
-                            </button>
-                        </span>
-                    </div>
-                )}
             </div>
             {error && <p role="alert" className="pl-5 text-xs text-danger">{error}</p>}
         </li>
@@ -217,22 +251,37 @@ export function MemoryChangeLines({
     conversationId: string;
     messageId: string;
 }) {
-    const visible = changes.filter((change) => change.status !== 'dismissed');
-    if (visible.length === 0) {
+    const offers = changes.filter((change) => change.status === 'suggested');
+    const made = changes.filter((change) => change.status === 'saved' || change.status === 'undone');
+    if (offers.length === 0 && made.length === 0) {
         return null;
     }
     return (
-        <section aria-label="Memory" className="mt-2.5 border-t border-edge-strong pt-2.5">
-            <ul className="space-y-1.5 text-[12.5px] text-text-2">
-                {visible.map((change) => (
-                    <MemoryChangeLine
-                        key={change.id}
-                        change={change}
-                        conversationId={conversationId}
-                        messageId={messageId}
-                    />
-                ))}
-            </ul>
+        <section aria-label="Memory">
+            {made.length > 0 && (
+                <ul className="mt-2.5 space-y-1.5 border-t border-edge-strong pt-2.5 text-[12.5px] text-text-2">
+                    {made.map((change) => (
+                        <MemoryChangeLine
+                            key={change.id}
+                            change={change}
+                            conversationId={conversationId}
+                            messageId={messageId}
+                        />
+                    ))}
+                </ul>
+            )}
+            {offers.length > 0 && (
+                <ul className="mt-3 space-y-2">
+                    {offers.map((change) => (
+                        <MemoryOfferCard
+                            key={change.id}
+                            change={change}
+                            conversationId={conversationId}
+                            messageId={messageId}
+                        />
+                    ))}
+                </ul>
+            )}
         </section>
     );
 }
