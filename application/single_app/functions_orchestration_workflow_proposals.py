@@ -115,6 +115,8 @@ STATE_REPLACED = 'replaced'
 # From 1.0.326: a revision of a workflow this conversation created, applied by the user, or being applied.
 STATE_APPLIED = 'applied'
 STATE_APPLYING = 'applying'
+KIND_CREATE = 'create'
+KIND_REVISION = 'revision'
 PROPOSAL_STATES = (
     STATE_PENDING, STATE_CREATING, STATE_CREATED_ENABLED, STATE_CREATED_PAUSED, STATE_DENIED,
     STATE_DELETED, STATE_EXPIRED, STATE_UNAVAILABLE, STATE_REPLACED, STATE_APPLIED, STATE_APPLYING,
@@ -503,6 +505,11 @@ def _revision(proposal):
     return revises if isinstance(revises, dict) and revises.get('root_proposal_id') else None
 
 
+def _kind(proposal):
+    """``revision`` for changes to a workflow this conversation created, else ``create`` (from 1.0.326)."""
+    return KIND_REVISION if _revision(proposal) is not None else KIND_CREATE
+
+
 def _revision_applied(proposal, workflow, decision):
     origin = workflow.get('origin') if isinstance(workflow, dict) and isinstance(workflow.get('origin'), dict) else {}
     # The workflow is the authority, as for a create: a lost decision write never hides an applied change.
@@ -671,7 +678,7 @@ def _describe(proposal, assessment, identity):
         'proposal_id': proposal.proposal_id,
         'step_id': proposal.step_id,
         # From 1.0.326: a revision changes the workflow this conversation created; its card applies it.
-        'kind': 'revision' if revision else 'create',
+        'kind': _kind(proposal),
         'state': assessment.state,
         'reason': assessment.reason,
         # The limit with its numbers, when it refused this proposal (from 1.0.377).
@@ -686,24 +693,47 @@ def _describe(proposal, assessment, identity):
     }
 
 
+def _assessed_proposals(run, conversation, *, identity, settings, response_removed):
+    """Every proposal ``run`` shows, each with the state its card has for this requester now."""
+    user_id = identity.get('user_id')
+    now = _now()
+    blocked_reason = _gate(settings, identity, conversation)
+    proposals = _resolve_proposals(run, user_id)
+    removed = bool(proposals) and not blocked_reason and bool(response_removed())
+    return [
+        (proposal, _assess(proposal, blocked_reason=blocked_reason, removed=removed, user_id=user_id, now=now))
+        for proposal in proposals
+    ]
+
+
+def open_proposal_kinds(run, conversation, *, identity, settings):
+    """The kinds (``create``, ``revision``) of the proposals whose card has a button now.
+
+    For the step after an answer, which is told what the person sees. It runs before the answer
+    is published, so content review has not removed the response.
+    """
+    return {
+        _kind(proposal)
+        for proposal, assessment in _assessed_proposals(
+            run, conversation, identity=identity, settings=settings, response_removed=lambda: False,
+        )
+        if any(_actions(assessment, proposal).values())
+    }
+
+
 def proposal_status(run, conversation, *, identity, settings, response_removed):
     """Every workflow proposal ``run`` shows, for its requester's proposal card.
 
     ``response_removed`` is called at most once, and only when the requester may act on
     proposals here, to learn whether content review removed the run's response.
     """
-    user_id = identity.get('user_id')
-    now = _now()
-    blocked_reason = _gate(settings, identity, conversation)
-    proposals = _resolve_proposals(run, user_id)
-    removed = bool(proposals) and not blocked_reason and bool(response_removed())
     return {
         'run_id': run.get('id'),
         'proposals': [
-            _describe(proposal, _assess(
-                proposal, blocked_reason=blocked_reason, removed=removed, user_id=user_id, now=now,
-            ), identity)
-            for proposal in proposals
+            _describe(proposal, assessment, identity)
+            for proposal, assessment in _assessed_proposals(
+                run, conversation, identity=identity, settings=settings, response_removed=response_removed,
+            )
         ],
     }
 
@@ -1311,6 +1341,8 @@ def _revision_target(proposal, assessment):
 __all__ = [
     'ACCEPT_MODES',
     'CONVERSATION_PROPOSALS_MAX',
+    'KIND_CREATE',
+    'KIND_REVISION',
     'RELATION_REQUIRED_STATES',
     'REPLACEABLE_STATES',
     'PROPOSAL_CLAIM_SECONDS',
@@ -1322,6 +1354,7 @@ __all__ = [
     'conversation_proposal_facts',
     'deny_proposal',
     'error_payload',
+    'open_proposal_kinds',
     'proposal_draft',
     'proposal_status',
     'replace_conversation_proposal',
