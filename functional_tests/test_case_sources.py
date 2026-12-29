@@ -2,7 +2,7 @@
 # test_case_sources.py
 """
 Functional test for combining a legal workspace with other sources in a conversation.
-Version: 1.0.484
+Version: 1.0.492
 Implemented in: 1.0.484
 
 This test ensures that a turn which used something other than the case opens to the case team only when
@@ -44,6 +44,21 @@ def selected(*scopes):
 SEARCH_ALL = {"metadata": {"workspace_search": {"search_enabled": True, "document_source_selection": {
     "version": 1, "mode": "all", "sources": [],
 }}}}
+
+
+def searched_all(*groups, document_scope="group", public=(), **search):
+    """A search of everything as the chat route saves it: with what was left after the conversation's lock."""
+    return {"metadata": {"workspace_search": {
+        **SEARCH_ALL["metadata"]["workspace_search"], "document_scope": document_scope,
+        "active_group_ids": list(groups), "active_public_workspace_ids": list(public), **search,
+    }}}
+
+
+def lock(world, *scopes, locked=True):
+    world.conversations.put({
+        "id": "c1", "title": "Invoices", "user_id": "dana", "scope_locked": locked,
+        "locked_contexts": [{"scope": kind, "id": scope_id} for kind, scope_id in scopes],
+    })
 
 
 def answered(world, *scopes, at=BEFORE, user="dana", agreed=True, cases=("case",), conversation_id="c1"):
@@ -134,6 +149,135 @@ def test_searching_everything_needs_an_answer_about_everything(case):  # noqa: F
     # A workspace joined later was not part of the question.
     turn(case, 3, question=SEARCH_ALL, answer={"hybrid_citations": [{"document_id": "n", "group_id": "new"}]})
     assert shown(case) == ["q1", "a1", "q2", "a2", 1]
+
+
+# --- a search of everything in a locked conversation ------------------------
+
+def test_locked_to_the_case_a_search_of_everything_opens(case):  # noqa: F811
+    lock(case, CASE)
+    turn(case, 2, question=searched_all("case"))
+    assert shown(case) == ["q1", "a1", "q2", "a2"]
+
+
+@pytest.mark.parametrize("other, question", [
+    (TEAM, searched_all("case", "team")), (SECOND, searched_all("case", "case2")),
+    # The person's own documents are a kind of their own, and two kinds are saved as "all".
+    (PERSONAL, searched_all("case", document_scope="all")),
+])
+def test_locked_to_the_case_and_another_source_it_needs_the_answer(case, other, question):  # noqa: F811
+    lock(case, CASE, other)
+    # Listed as used from the start, so the first turn needs the answer as well.
+    turn(case, 2, question=question)
+    assert shown(case) == [2]
+    answered(case, other, EVERYTHING, at="2026-12-21T09:30:00+00:00")
+    assert shown(case) == ["q1", "a1", "q2", "a2"]
+
+
+def test_not_locked_it_needs_the_answer(case):  # noqa: F811
+    turn(case, 2, question=searched_all("case", "team", document_scope="all"))
+    assert shown(case) == ["q1", "a1", 1]
+    answered(case, PERSONAL, TEAM, EVERYTHING)
+    assert shown(case) == ["q1", "a1", "q2", "a2"]
+
+
+def test_a_lock_added_later_opens_nothing_that_was_sent_before_it(case):  # noqa: F811
+    turn(case, 2, question=searched_all("case", "team", document_scope="all"))
+    lock(case, CASE)
+    turn(case, 3, question=searched_all("case"))
+    # The later turn may repeat what the earlier one found.
+    assert shown(case) == ["q1", "a1", 2]
+
+
+def test_a_lock_removed_later_closes_only_what_is_sent_after_it(case):  # noqa: F811
+    lock(case, CASE)
+    turn(case, 2, question=searched_all("case"))
+    lock(case, CASE, locked=False)
+    turn(case, 3, question=searched_all("case", "team", document_scope="all"))
+    assert shown(case) == ["q1", "a1", "q2", "a2", 1]
+
+
+@pytest.mark.parametrize("question", [
+    SEARCH_ALL,  # A retry, which leaves out what the first question was held to.
+    searched_all(), searched_all("case", public=["library"], document_scope="all"), searched_all("case", public=["library"]),
+    searched_all("case", search_enabled=False), searched_all("case", active_group_ids="case"), searched_all("case", active_group_ids=["case", None]),
+    searched_all("case", source_scope={"version": 1, "state": "stated"}),  # A planned turn, which searches again at each step.
+    {"metadata": {**searched_all("case")["metadata"], "analyze": {"enabled": True, "doc_scope": "all"}}},
+])
+def test_without_proof_of_what_it_was_held_to_it_stays_closed(case, question):  # noqa: F811
+    lock(case, CASE)
+    turn(case, 2, question=question)
+    assert shown(case) == ["q1", "a1", 1]
+
+
+@pytest.fixture
+def admission(monkeypatch):
+    """The chat route's own check of a request's sources, with a conversation locked to ``left``."""
+    left = [{"kind": "group", "id": "case"}]
+    for name, values in {
+        "functions_settings": {"get_settings": dict}, "content_screening": {"__path__": []},
+        "content_screening.access": {"assert_document_available": None},
+    }.items():
+        module = type(sys)(name)
+        vars(module).update(values)
+        monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.delitem(sys.modules, "functions_document_source_discovery", raising=False)
+    discovery = importlib.import_module("functions_document_source_discovery")
+    monkeypatch.setattr(discovery, "source_catalog", lambda *_args: left)
+    yield left, discovery
+    sys.modules.pop("functions_document_source_discovery", None)
+
+
+def test_the_chat_route_resolves_a_search_to_what_the_rule_reads(admission, case):  # noqa: F811
+    """The rule trusts two saved fields. They have to come from the route, after the lock, and never from the page."""
+    left, discovery = admission
+    everything = SEARCH_ALL["metadata"]["workspace_search"]["document_source_selection"]
+
+    def saved():
+        data = {"document_source_selection": dict(everything)}
+        discovery.prepare_document_source_selection(data, "dana", {}, "c1")
+        return searched_all(*data["active_group_ids"], document_scope=data["doc_scope"], public=data["active_public_workspace_ids"])
+
+    lock(case, CASE)
+    turn(case, 2, question=saved())
+    left.append({"kind": "personal", "id": None})
+    turn(case, 3, question=saved())
+    assert shown(case) == ["q1", "a1", "q2", "a2", 1]
+    # A request that claims to be held to the case while it isn't is refused before anything is saved.
+    with pytest.raises(discovery.DocumentSourceSelectionError):
+        discovery.prepare_document_source_selection({
+            "document_source_selection": dict(everything), "doc_scope": "group", "active_group_ids": ["case"],
+        }, "dana", {}, "c1")
+
+
+def test_the_chat_routes_save_those_two_fields_and_a_retry_does_not():
+    source = (ROOT / "application" / "single_app" / "route_backend_chats.py").read_text(encoding="utf-8")
+    for field in (
+        "'document_scope': effective_document_scope,", "'active_group_ids': effective_active_group_ids,",
+        "'document_source_selection': data.get('document_source_selection'),",
+        "'active_public_workspace_ids': effective_active_public_workspace_ids,",
+    ):
+        assert source.count(field) >= 2, field
+    # A retry restores the selection without them, so what it saves proves nothing.
+    source = (ROOT / "application" / "single_app" / "route_backend_conversations.py").read_text(encoding="utf-8")
+    replay = source.split("def _build_replayed_document_context", 1)[1].split("\ndef ", 1)[0]
+    dropped = replay.split("if context.get('document_source_selection') is not None:", 1)[1].split("context.pop", 1)[0]
+    assert all(f"'{field}'" in dropped for field in ("doc_scope", "active_group_ids", "active_public_workspace_ids"))
+
+
+def test_a_planned_turn_does_not_take_over_what_an_earlier_question_was_held_to(case):  # noqa: F811
+    """It takes the earlier question's sources and searches them again, when the lock may be gone."""
+    lock(case, CASE)
+    turn(case, 2, question=searched_all("case"))
+    turn(case, 3, question={"metadata": {"workspace_search": {
+        "source_scope": {"version": 1, "state": "none", "origin": "continued", "continued_from": "q2"},
+    }}})
+    assert shown(case) == ["q1", "a1", "q2", "a2", 1]
+
+
+def test_a_found_document_from_elsewhere_counts_whatever_the_question_was_held_to(case):  # noqa: F811
+    lock(case, CASE)
+    turn(case, 2, question=searched_all("case"), answer={"hybrid_citations": [DIARY]})
+    assert shown(case) == ["q1", "a1", 1]
 
 
 def test_a_document_someone_else_shared_is_not_the_members_to_agree_to(mixed):
@@ -230,7 +374,7 @@ def test_an_answer_is_stored_with_who_when_and_which_sources(asking):
     assert response.get_json() == {"answers": [
         {"agreed": True, "case_ids": ["case"], "search_all": False,
          "sources": [{"kind": "group", "id": "case"}, {"kind": "personal"}]},
-    ]}
+    ], "search_all": {"used": False, "agreed_case_ids": []}}
     (item,) = stored(asking)
     assert (item["user_id"], item["record_key"], item["agreed"]) == ("dana", "conversation:c1", True)
     assert item["scopes"] == [
@@ -320,7 +464,36 @@ def test_only_the_members_own_conversation_can_be_answered_for(asking, conversat
 
 def test_a_member_sees_only_their_own_answers(asking):
     answered(asking, PERSONAL, user="ben")
-    assert asking.asking.get("/api/conversations/c1/case-sources").get_json() == {"answers": []}
+    assert asking.asking.get("/api/conversations/c1/case-sources").get_json() == {
+        "answers": [], "search_all": {"used": False, "agreed_case_ids": []},
+    }
+
+
+def test_the_line_in_chat_is_told_what_the_reading_rule_makes_of_a_search_of_everything(asking):
+    def told_to_the_page():
+        return asking.asking.get("/api/conversations/c1/case-sources").get_json()["search_all"]
+
+    turn(asking, 2, question=searched_all("case"))
+    assert told_to_the_page() == {"used": False, "agreed_case_ids": []}
+    asking.user = "adam"
+    assert shown(asking) == ["q1", "a1", "q2", "a2"]
+
+    asking.user = "dana"
+    turn(asking, 3, question={"metadata": {"workspace_search": {
+        "source_scope": {"version": 1, "state": "none", "continued_from": "q2"},
+    }}})
+    assert told_to_the_page() == {"used": True, "agreed_case_ids": []}
+    asking.user = "adam"
+    assert shown(asking) == ["q1", "a1", "q2", "a2", 1]
+
+    asking.user = "dana"
+    answer(asking, search_all=True, sources=[])
+    assert told_to_the_page() == {"used": True, "agreed_case_ids": ["case"]}
+    # Joining another workspace later asks again, but takes back nothing that was agreed to.
+    asking.catalog = [*asking.catalog, {"kind": "group", "id": "joined-later"}]
+    assert told_to_the_page()["agreed_case_ids"] == ["case"]
+    answer(asking, search_all=True, sources=[], agreed=False)
+    assert told_to_the_page() == {"used": True, "agreed_case_ids": []}
 
 
 def test_an_answer_that_cannot_be_stored_says_so(asking):

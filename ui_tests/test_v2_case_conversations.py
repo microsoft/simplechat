@@ -123,7 +123,8 @@ def test_an_owner_reads_the_case_record(page, theme, width, height):
     else:
         # Beside each other: the focus stays in the list, and one step back closes whatever is open.
         expect(row).to_be_focused()
-        page.get_by_role("button", name=re.compile("^Second")).click()
+        with page.expect_response(re.compile("/conversations/conversation-2")):
+            page.get_by_role("button", name=re.compile("^Second")).click()
         expect(reader.get_by_role("heading", name="Second")).to_be_visible()
         assert ui.conversation_reads == ["conversation-1", "conversation-2"]
         page.go_back()

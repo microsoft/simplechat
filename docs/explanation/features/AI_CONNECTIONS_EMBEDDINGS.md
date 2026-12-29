@@ -175,6 +175,8 @@ index, or zero-downtime cutover workflow.
 2. Upgrade and stop all app workers, ingestion, and fact backfill. Plan a maintenance
    window for retrieval.
 3. Explicitly empty/recreate the three document indexes for the intended dimensions.
+   If `simplechat-case-conversations-index` exists, turn off searching case
+   conversations and delete it. Turning that on again later creates and fills it.
    Preserve fact text while deliberately removing incompatible fact vectors.
 4. With workers stopped and writer/fence leases expired, set only
    `embedding_vectors_written` to `false` on the

@@ -18,6 +18,12 @@ export interface CaseSourcesAnswer {
     search_all: boolean;
 }
 
+export interface CaseSourcesState {
+    answers: CaseSourcesAnswer[];
+    /** Whether a message searched everything without proof of what that was, and which cases may read that. */
+    search_all: { used: boolean; agreed_case_ids: string[] };
+}
+
 export interface CaseCombination {
     /** The legal workspaces whose Owner and Admins would be able to read the conversation. */
     cases: WorkspaceRef[];
@@ -132,15 +138,15 @@ export function caseSourcesQuestion({ cases, others, unnamed }: CaseCombination)
 
 const answersPath = (conversationId: string) => `/api/conversations/${encodeURIComponent(conversationId)}/case-sources`;
 
-export async function fetchCaseSourcesAnswers(conversationId: string, signal?: AbortSignal): Promise<CaseSourcesAnswer[]> {
-    return (await api.get<{ answers: CaseSourcesAnswer[] }>(answersPath(conversationId), signal)).answers;
+export function fetchCaseSources(conversationId: string, signal?: AbortSignal): Promise<CaseSourcesState> {
+    return api.get<CaseSourcesState>(answersPath(conversationId), signal);
 }
 
-export async function saveCaseSourcesAnswer(
+export function saveCaseSourcesAnswer(
     conversationId: string, combination: CaseCombination, agreed: boolean,
-): Promise<CaseSourcesAnswer[]> {
-    return (await api.post<{ answers: CaseSourcesAnswer[] }>(answersPath(conversationId), {
+): Promise<CaseSourcesState> {
+    return api.post<CaseSourcesState>(answersPath(conversationId), {
         agreed, case_ids: combination.cases.map((group) => group.id),
         sources: combination.others.map(({ source }) => source), search_all: combination.searchAll,
-    })).answers;
+    });
 }

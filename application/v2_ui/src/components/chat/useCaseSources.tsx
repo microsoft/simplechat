@@ -7,14 +7,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import {
-    caseCombinationKey, caseSourcesStatus, fetchCaseSourcesAnswers, saveCaseSourcesAnswer,
-    type CaseCombination, type CaseSourcesAnswer,
+    caseCombinationKey, caseSourcesStatus, fetchCaseSources, saveCaseSourcesAnswer,
+    type CaseCombination, type CaseSourcesAnswer, type CaseSourcesState,
 } from '../../lib/caseSources';
 import { CaseSourcesDialog } from './CaseSourcesDialog';
 
 interface Held<Message> { combination: CaseCombination; message: Message; asking: boolean }
 
-export function useCaseSources<Message>({ conversationId, ownerKey, isCurrent, combination, createConversation, onReady }: {
+export function useCaseSources<Message>({
+    conversationId, ownerKey, isCurrent, combination, watched, turn, createConversation, onReady,
+}: {
     /** Null for a new chat, which has no answers yet. */
     conversationId: string | null;
     /** The chat being written in. Leaving it drops the question. */
@@ -22,32 +24,39 @@ export function useCaseSources<Message>({ conversationId, ownerKey, isCurrent, c
     isCurrent: () => boolean;
     /** What the message being written combines, for the line above the message box. */
     combination: CaseCombination | null;
+    /** The line above the message box says who can read this conversation, so what was answered is needed. */
+    watched: boolean;
+    /** The last message, or null while an answer is being written. Each new one can change what is stored. */
+    turn: string | null;
     /** An answer belongs to a conversation, so a new chat's is created before its first message. */
     createConversation: (message: Message) => Promise<string>;
     onReady: (message: Message) => void;
 }): {
     status: 'agreed' | 'refused' | 'ask' | 'unknown' | null;
+    /** What the server knows about searches of everything in this conversation. */
+    searchAll: CaseSourcesState['search_all'] | null;
     waits: (combination: CaseCombination | null, message: Message) => boolean;
     dialog: ReactNode;
 } {
-    const [known, setKnown] = useState<{ conversationId: string; answers: CaseSourcesAnswer[] } | null>(null);
+    const [known, setKnown] = useState<({ conversationId: string; turn: string | null } & CaseSourcesState) | null>(null);
     const [held, setHeld] = useState<Held<Message> | null>(null);
     // The question just answered. It isn't asked twice when the stored answer covers less than was shown.
     const settled = useRef<string | null>(null);
     const send = useRef(onReady);
     send.current = onReady;
-    const answers = !conversationId ? [] : known?.conversationId === conversationId ? known.answers : null;
+    const current = known?.conversationId === conversationId ? known : null;
+    const answers = !conversationId ? [] : current?.answers ?? null;
 
-    const unread = Boolean(combination) && answers === null;
+    const unread = (Boolean(combination) && answers === null) || (watched && turn !== null && current?.turn !== turn);
     useEffect(() => {
         if (!unread || !conversationId) return undefined;
         const request = new AbortController();
-        fetchCaseSourcesAnswers(conversationId, request.signal)
-            .then((read) => { if (!request.signal.aborted) setKnown({ conversationId, answers: read }); })
+        fetchCaseSources(conversationId, request.signal)
+            .then((read) => { if (!request.signal.aborted) setKnown({ conversationId, turn, ...read }); })
             // Send reads them again, and asks when that fails too.
             .catch(() => undefined);
         return () => request.abort();
-    }, [unread, conversationId]);
+    }, [unread, conversationId, turn]);
 
     useEffect(() => {
         setHeld(null);
@@ -68,9 +77,10 @@ export function useCaseSources<Message>({ conversationId, ownerKey, isCurrent, c
     const readFirst = async (next: Held<Message>, id: string) => {
         let read: CaseSourcesAnswer[] = [];
         try {
-            read = await fetchCaseSourcesAnswers(id);
+            const state = await fetchCaseSources(id);
             if (!isCurrent()) return;
-            setKnown({ conversationId: id, answers: read });
+            read = state.answers;
+            setKnown({ conversationId: id, turn, ...state });
         } catch {
             if (!isCurrent()) return;
         }
@@ -95,7 +105,7 @@ export function useCaseSources<Message>({ conversationId, ownerKey, isCurrent, c
             id ??= await createConversation(held.message);
             const stored = await saveCaseSourcesAnswer(id, held.combination, agreed);
             if (!isCurrent()) return null;
-            setKnown({ conversationId: id, answers: stored });
+            setKnown({ conversationId: id, turn, ...stored });
         } catch (error) {
             if (!isCurrent()) return null;
             // Without a stored answer nothing opens, so a refusal doesn't have to wait for one.
@@ -107,6 +117,7 @@ export function useCaseSources<Message>({ conversationId, ownerKey, isCurrent, c
 
     return {
         status: !combination ? null : answers ? caseSourcesStatus(combination, answers) : 'unknown',
+        searchAll: current?.search_all ?? null,
         waits,
         dialog: held?.asking
             ? <CaseSourcesDialog combination={held.combination} onAnswer={answer} onClose={() => setHeld(null)} /> : null,

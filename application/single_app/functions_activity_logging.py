@@ -2339,6 +2339,7 @@ def log_held_item_deleted(approval: Dict[str, Any], item: Dict[str, Any]) -> Non
 
 CONVERSATION_ACCESS_ACTIVITIES = {
     'conversation_content_viewed': 'Read a conversation',
+    'case_conversations_searched': 'Searched the conversations of a legal workspace',
     'conversation_access_granted': 'Approved access to conversations',
     'conversation_access_revoked': 'Revoked access to conversations',
     'conversation_access_ended': 'Access to conversations ended because the reader no longer runs the group',
@@ -2362,7 +2363,8 @@ def log_conversation_access_event(
         user_id (str): User ID of the person who read, approved or revoked
         user_email (str): Email of that person
         group_id (str): ID of the group whose documents the conversations used
-        details (dict, optional): The grant, and the conversation for a read. Never message text
+        details (dict, optional): The grant, and the conversation for a read. For a search, the words
+            searched and the conversations found. Never message text
     """
     try:
         description = CONVERSATION_ACCESS_ACTIVITIES[activity_type]

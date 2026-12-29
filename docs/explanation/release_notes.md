@@ -2,6 +2,26 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.492)**
+
+#### New Features
+
+*   **A Search Index For Case Conversations**
+    *   A new setting, **Owner and Admins can search case conversations**, creates a search index for the conversations a legal workspace keeps and fills it in the background. It is off by default.
+    *   For now it only builds the index. No chat, agent or workflow searches these conversations yet, so turning it on changes nothing that people see.
+    *   The index holds only what the Owner and Admins can read without asking for approval. Masked passages, hidden questions and conversation titles are left out, and conversations of standard workspaces are never added.
+    *   The index is separate from the document indexes, so a search of documents can't reach a conversation. Its text can't be read back from Azure AI Search.
+    *   The setting needs **Owner and Admins can read case conversations**, Azure AI Search and an embedding model. Before you change the embedding model, turn the setting off and delete `simplechat-case-conversations-index`.
+    *   (Ref: `functions_case_search_index.py`, `functions_case_search_entries.py`, `functions_case_conversation_search.py`, `ai_search-index-case-conversations.json`, `background_tasks.py`, `LEGAL_CASE_RECORDS.md`)
+
+#### Bug Fixes
+
+*   **Searching All Documents In A Chat Locked To A Case**
+    *   In a chat locked to a legal workspace, a message that searches all documents only reaches that workspace. The Owner and Admins can now read it, as the line above the message box said they could.
+    *   What counts is what was saved with the message. Locking or unlocking the chat later changes nothing about earlier messages.
+    *   Messages sent with Orchestrate, messages that are retried or edited, and chats locked to a case and a public workspace still need approval after such a search. The line above the message box now says so.
+    *   (Ref: `functions_case_reading_policy.py`, `functions_case_sources.py`, `route_backend_case_sources.py`, `caseRecord.ts`, `CaseRecordNotice.tsx`, `Composer.tsx`, `LEGAL_CASE_RECORDS.md`)
+
 ### **(v1.0.490)**
 
 #### New Features

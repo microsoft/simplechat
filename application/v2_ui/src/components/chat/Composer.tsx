@@ -163,7 +163,7 @@ import { VoiceInput, type RecordingState } from './VoiceInput';
 import { VoiceReplyControl } from './VoiceReplyControl';
 import { WebSearchNotice } from './WebSearchNotice';
 import { ChatConversationNotice } from '../workspace/ConversationUsageNotice';
-import { caseRecordWorkspaces, type CaseRecordScope } from '../../lib/caseRecord';
+import { caseRecordWorkspaces, searchesWithoutProof, type CaseRecordScope } from '../../lib/caseRecord';
 import { caseCombination } from '../../lib/caseSources';
 import { CaseRecordNotice } from './CaseRecordNotice';
 import { useCaseSources } from './useCaseSources';
@@ -1456,6 +1456,7 @@ export function Composer({
     const caseScope = (items: readonly ContextItem[]): CaseRecordScope => ({
         searchAll: Boolean(options.documentSearch), contextItems: items, agentGroupId,
         metadata: conversationMetadata?.conversation_id === activeConversationId ? conversationMetadata : null,
+        reachNotStored: orchestrating || Boolean(shared),
     });
     /**
      * What a message combines with a legal workspace, when its Owner and Admins could read that.
@@ -1466,11 +1467,15 @@ export function Composer({
     const combinationOf = (items: readonly ContextItem[], references = 0) =>
         shared || agentActive || answeringFromStoredResult || publicWorkspaceSelection || references > 0
             ? null : caseCombination(bootstrap?.scope?.groups, caseScope(items));
+    const caseCombined = combinationOf(contextItems, draft.conversationReferences?.length);
+    const keptCaseWorkspaces = caseRecordWorkspaces(bootstrap?.scope?.groups, caseScope(contextItems));
     const caseSources = useCaseSources<{ text: string; queued: boolean; allowUnfilled: boolean }>({
         conversationId: activeConversationId ?? uploadConversationId,
         ownerKey: owner.key,
         isCurrent: () => composerAttachmentDrafts.sameDraft(owner, currentAttachmentOwner()),
-        combination: combinationOf(contextItems, draft.conversationReferences?.length),
+        combination: caseCombined,
+        watched: !shared && keptCaseWorkspaces.some((workspace) => workspace.case_team_reads === true),
+        turn: streaming ? null : messages[messages.length - 1]?.id ?? null,
         createConversation: async (held) => {
             const created = await createConversation(held.text);
             // Sending adopts it, as it does a conversation that an upload created.
@@ -2210,11 +2215,15 @@ export function Composer({
         }
     };
 
-    const keptCaseWorkspaces = caseRecordWorkspaces(bootstrap?.scope?.groups, caseScope(contextItems));
     // A new chat's line says who can read it only once its writer has agreed.
     const caseWorkspaces = !activeConversationId && caseSources.status === 'ask'
         ? keptCaseWorkspaces.map((workspace) => ({ ...workspace, case_team_reads: false })) : keptCaseWorkspaces;
     const caseRefused = caseSources.status === 'refused';
+    // Nobody is asked about a search of everything in a conversation locked to the case, so the line says what it does.
+    const caseSearched = caseSources.searchAll?.used || (!caseCombined && searchesWithoutProof(caseScope(contextItems)))
+        ? caseWorkspaces.map((workspace) => workspace.id)
+            .filter((id) => !caseSources.searchAll?.agreed_case_ids.includes(id))
+        : [];
 
     return (
         <div className="chat-composer shrink-0 px-4 pb-2 md:pb-4">
@@ -2244,13 +2253,16 @@ export function Composer({
                 {/* Above the input, matching the classic interface: the warning belongs
                     next to the message it is about, not below the send button. */}
                 <WebSearchNotice active={options.webSearch} />
-                <CaseRecordNotice workspaces={caseWorkspaces} refused={caseRefused} />
+                <CaseRecordNotice workspaces={caseWorkspaces} refused={caseRefused} searched={caseSearched}
+                    alreadySearched={caseSources.searchAll?.used} />
                 <ChatConversationNotice
                     documents={Boolean(options.documentSearch || publicWorkspaceSelection || contextItems.length)}
                     group={Boolean(bootstrap?.scope?.active_group_id) || contextItems.some((item) => item.scope.kind === 'group')}
                     publicWorkspace={Boolean(publicWorkspaceSelection || bootstrap?.scope?.active_public_workspace_id)
                         || contextItems.some((item) => item.scope.kind === 'public')}
-                    caseTeamReads={!caseRefused && caseWorkspaces.some((workspace) => workspace.case_team_reads === true)}
+                    caseTeamReads={!caseRefused && caseWorkspaces.some((workspace) => (
+                        workspace.case_team_reads === true && !caseSearched.includes(workspace.id)
+                    ))}
                 />
                 {!agentActive && !(orchestrating && autoModelRouting) && reasoningNotice?.key === reasoningKey &&
                     reasoningNotice.effectiveEffort === derivedReasoning && (

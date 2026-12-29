@@ -7928,6 +7928,19 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_legal_case_records", "equals": True},
         },
         {
+            "key": "enable_case_conversation_search",
+            "type": "switch",
+            "role": "capability",
+            "label": "Owner and Admins can search case conversations",
+            "help": (
+                "Prepares searching the conversations that the Owner and Admins of a legal workspace can read. "
+                "Turning this on creates a search index in Azure AI Search, and existing conversations are "
+                "added to it in the background. Chat, agents and workflows don't search it yet."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_case_conversation_reading", "equals": True},
+        },
+        {
             "key": "enable_workspace_archive",
             "type": "switch",
             "role": "capability",
@@ -10123,6 +10136,7 @@ V2_ONLY_FIELDS = {
     "enable_legal_case_conversation_reading": (
         "Added with legal workspaces, which the server-rendered pages do not have."
     ),
+    "enable_case_conversation_search": "Added with legal workspaces, which the server-rendered pages do not have.",
     "require_member_of_create_legal_workspace": (
         "Added with legal workspaces, which the server-rendered pages do not have."
     ),

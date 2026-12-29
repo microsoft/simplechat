@@ -22,6 +22,9 @@ Items, in the container ``case_conversation_records``:
   with one read. Beside it is one item for each answer its member gave about combining a case with
   something else. An answer is only ever added, never changed.
 
+The first partition also holds ``index``: which entries of the record the search index was given. It is
+apart from the header because both are saved at the same time by different work.
+
 ``config`` is loaded inside functions, as in ``functions_workspace_conversation_usage``.
 """
 
@@ -58,6 +61,8 @@ POINTER_ID = 'cases'
 HEADER_TYPE = 'case_record'
 POINTER_TYPE = 'case_record_pointer'
 ANSWER_TYPE = 'case_sources_answer'
+INDEX_STATE_ID = 'index'
+INDEX_STATE_TYPE = 'case_record_index'
 KIND_CONVERSATION = 'conversation'
 KIND_MESSAGE = 'message'
 KIND_THOUGHT = 'thought'
@@ -862,6 +867,51 @@ def read_sources_answers(conversation_id):
 
 
 # ---------------------------------------------------------------------------
+# What the search index was given
+# ---------------------------------------------------------------------------
+
+def read_index_state(group_id, conversation_id):
+    """What was noted about this conversation's entries, or a new note that says there are none."""
+    key = record_key(group_id, conversation_id)
+    return _read(_container(), INDEX_STATE_ID, key, None) or {
+        'id': INDEX_STATE_ID, 'record_key': key, 'type': INDEX_STATE_TYPE, 'schema_version': CASE_RECORD_SCHEMA_VERSION,
+        'scope_key': usage_scope_key('group', group_id), 'conversation_id': conversation_id, 'entries': {},
+    }
+
+
+def save_index_state(state):
+    """Save the note and return it. Raises when someone else saved it since it was read."""
+    if '_etag' not in state:
+        return dict(_container().create_item(body=state))
+    return dict(_container().replace_item(
+        item=INDEX_STATE_ID, body=state, etag=state['_etag'], match_condition=MatchConditions.IfNotModified,
+    ))
+
+
+def list_index_progress(group_id):
+    """``[(usage row, header, index note)]`` for every record of a case. The last two can be ``None``."""
+    scope_key = usage_scope_key('group', group_id)
+    held = {HEADER_TYPE: {}, INDEX_STATE_TYPE: {}}
+    for item_type, found in held.items():
+        for row in _query(
+            _container(),
+            'SELECT c.conversation_id, c.stores, c.finished, c.generation, c.indexed_at, c.indexed_stores FROM c '
+            'WHERE c.scope_key = @scope_key AND c.type = @type',
+            {'@scope_key': scope_key, '@type': item_type}, None,
+        ):
+            found[row['conversation_id']] = row
+    rows = _query(
+        _container('cosmos_workspace_conversation_usage_container'),
+        'SELECT c.conversation_id, c.conversation_kind, c.last_used_at FROM c WHERE c.scope_key = @scope_key',
+        {'@scope_key': scope_key}, None, scope_key,
+    )
+    return [
+        (row, held[HEADER_TYPE].get(row['conversation_id']), held[INDEX_STATE_TYPE].get(row['conversation_id']))
+        for row in rows if row.get('conversation_kind') in _KEPT_KINDS
+    ]
+
+
+# ---------------------------------------------------------------------------
 # Background pass
 # ---------------------------------------------------------------------------
 
@@ -869,7 +919,8 @@ def _read_pass_state():
     return _read(_container('cosmos_settings_container'), PASS_STATE_ID, PASS_STATE_ID, None) or {}
 
 
-def _legal_groups():
+def list_legal_groups():
+    """Every legal workspace, as stored."""
     # Imported by name, not through _container, so the check on writes to groups can see it.
     from config import cosmos_groups_container
     return _query(cosmos_groups_container, "SELECT * FROM c WHERE c.workspace_type = 'legal'", {}, None)
@@ -918,7 +969,7 @@ def run_case_record_pass_once(budget_seconds=240):
         or started - last_full > FULL_PASS_INTERVAL
     since = '' if full else (last_pass - PASS_OVERLAP).isoformat()
     deadline, copied, failed = time.monotonic() + budget_seconds, 0, 0
-    for group in _legal_groups():
+    for group in list_legal_groups():
         if not keeps_case_record(group, get_settings()):
             continue
         for row in _due_conversations(group, since):

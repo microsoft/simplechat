@@ -6,7 +6,7 @@ A legal workspace can keep its own copy of the conversations that use its docume
 
 The copy alone changes who can delete, not who can read. A second setting lets the workspace's Owner and Admins read the copy (see [Reading](#reading)). An archive package of the workspace includes it.
 
-**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources)
+**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources), **1.0.492** (the search index, and searches of all documents in a conversation locked to the case)
 
 **Dependencies:** legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)), legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -112,9 +112,16 @@ The message is never refused for lack of an answer. The turn is kept in the reco
 | --- | --- |
 | The member's own documents | Their personal workspace |
 | Another group, or another case | That group. Agreeing to two cases covers each for the other |
-| A search of all documents | That everything was searched, and every workspace the answer drew on. A workspace the member joined later was not part of the question |
+| A search of all documents, held to groups by the conversation's lock | Each of those groups. For the case alone, nothing has to be named |
+| Any other search of all documents | That everything was searched, and every workspace the answer drew on. A workspace the member joined later was not part of the question |
 | A personal document that someone else shared with them | Nothing covers it, because it isn't theirs to agree to |
 | Anything that can't be traced to a workspace | Nothing covers it |
+
+A conversation can be locked to the workspaces it uses. Chat applies the lock before it saves a question, and saves what was left as `document_scope` and `active_group_ids` beside the selection. The reading rule uses those two fields, so locking or unlocking the conversation later changes nothing about earlier turns. They count only when they name groups and nothing else, because a mix of kinds is saved as "all". These don't have them, so a search of all documents stays closed there unless the member agreed to one:
+
+- a turn that Orchestrate planned, also one that continues with an earlier question's sources, because each step searches again and the lock may have changed
+- a retried or edited question
+- a shared conversation
 
 A shared conversation is never opened by an answer, because the other people in it were not asked.
 
@@ -136,6 +143,41 @@ The question is asked again when a source is added, and for a search of everythi
 
 After a refusal, the line above the message box says that reading the conversation from that point on needs approval.
 
+It also says so when a message searches all documents and nothing stored will show that it was held to the case: “Once you search all documents” before such a message, and “You searched all documents” after one. No question is asked in that case. The page works this out for the next message. For earlier ones the server applies the reading rule to the stored questions, and the page asks it again after each turn.
+
+### Searching
+
+`enable_case_conversation_search`, off by default, builds the search index and allows searching it. **Turning it on today only gets the conversations indexed.** No chat, agent or workflow searches them yet, so nobody sees a difference. The rest of this section describes the index and the function that later versions will search with.
+
+`search_case_conversations` takes the id of a person and needs no signed-in session, so a scheduled run can search as the person it runs for. The Owner and Admins who can read a case can search it. Every other workspace in the request is refused with a reason:
+
+| Reason | Meaning |
+| --- | --- |
+| `not_available` | The workspace doesn't exist, can't be opened now, or the person isn't in it |
+| `standard_workspace` | It isn't a legal workspace, so its conversations are never searched |
+| `search_off` | Case records, reading or searching is turned off |
+| `not_owner_or_admin` | The person is a member without the right role |
+| `agreement_needed` | The person hasn't accepted the current agreement |
+
+The index only suggests. For each suggestion the conversation's copy is brought up to date and its open turns are worked out again by the function the reader uses. An entry is returned only when it still reads exactly as it was indexed, and its text is the one just built. Losing a role, turning a setting off, a new mask or a withdrawn answer therefore counts in the next search, even while the index is behind.
+
+An index entry is a piece of one open turn, without its masked passages. Closed turns and the conversation's title are never in it. The index lets nobody read its text back: a query returns only ids and versions. `coverage` says how many conversations the index doesn't have in full yet. `incomplete` says that a conversation couldn't be checked and was left out. A result that was left out because it is no longer open is not mentioned, since that could tell the person what the hidden text says.
+
+#### The index
+
+`simplechat-case-conversations-index` is an Azure AI Search index of its own, so a search of documents can't reach a conversation. It is searched by words and by meaning. It doesn't use semantic ranking, because that needs text that can be read back.
+
+- **Creation.** It is created when an admin turns the setting on. If that fails, the setting isn't saved. The Bicep deployment creates it too, for the default embedding model. An empty index of another size is replaced when the setting is turned on.
+- **Filling.** A background pass runs every five minutes and indexes conversations that were used. It checks the others once a day, for text that was masked or withdrawn since. Existing conversations are added the same way. A new turn can be searched after the next pass or two.
+- **Deleted or emptied.** The first pass that fills an index puts a marker in it. Notes about an index with another marker don't count, so a new index is filled again by itself.
+- **Backups.** The index isn't in a Data Management backup or migration. The case records are, and the target fills its own index from them.
+- **Another embedding model.** This index has to be empty too before the model can be changed. Turn the setting off first, or the next pass fills it again. Then delete the index, change the model and turn the setting on.
+- **Turning it off.** Nobody can search from that moment. The index keeps what it has until someone deletes it in Azure.
+
+A piece of a turn is up to 4,000 bytes. If the embedding model accepts less, only the start of the piece is compared by meaning, and all of it is still found by its words.
+
+Each search writes a `case_conversations_searched` activity record for each workspace, with the words searched, the conversations found and, for a scheduled run, its id. If one can't be saved, nothing is returned.
+
 ### API
 
 | Route | Change |
@@ -145,7 +187,7 @@ After a refusal, the line above the message box says that reading the conversati
 | `GET /api/v2/workspaces/group/<group_id>` | `workspace.keeps_case_record`, `workspace.case_team_reads`, and `sections.conversations` while the record can be read |
 | `GET /api/workspaces/group/<group_id>/conversation-access/conversations/<conversation_id>` | Without a grant, the open turns of the case record. `access.basis` is `case_record`, and `{"closed_turns": n}` stands where turns are closed |
 | `GET /api/workspaces/group/<group_id>/conversation-usage` | Open to the Owner and Admins while the record can be read. With the group conversation list off, it has no titles or counts of other workspaces, and `titles_shown` is `false` |
-| `GET /api/conversations/<conversation_id>/case-sources` | The caller's own answers in their own conversation, oldest first. `search_all` is true while the answer still covers everything the caller can use |
+| `GET /api/conversations/<conversation_id>/case-sources` | The caller's own answers in their own conversation, oldest first. An answer's `search_all` is true while it still covers everything the caller can use. The response's `search_all` says whether a message searched everything without proof of what that was (`used`), and which cases may read that (`agreed_case_ids`) |
 | `POST /api/conversations/<conversation_id>/case-sources` | Stores `agreed`, `case_ids`, `sources` and `search_all`. Refused for a conversation that isn't the caller's alone, a workspace they can't use, or a case whose record can't be read. With `search_all`, a case only has to be one they belong to, because its agreement may still be waiting for them |
 | The conversation deletes | Allowed in the case above |
 
@@ -155,7 +197,9 @@ After a refusal, the line above the message box says that reading the conversati
 
 `enable_legal_case_conversation_reading`, off by default. Turning it on needs `enable_legal_case_records`. Nothing opens until members accept the agreement again, because its text now says that the Owner and Admins can read.
 
-Turning it off stops copying and keeps the records. Conversations that used a legal workspace then can't be removed, as before.
+`enable_case_conversation_search`, off by default. Turning it on needs `enable_legal_case_conversation_reading`, Azure AI Search and an embedding model. With managed identity, SimpleChat needs Search Service Contributor to create the index and Search Index Data Contributor to fill it.
+
+Turning off `enable_legal_case_records` stops copying and keeps the records. Conversations that used a legal workspace then can't be removed, as before.
 
 ### Files
 
@@ -164,6 +208,9 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functions_case_reading_policy.py`: which turns open. `conversation_opens` alone decides about conversations that began earlier
 - `functions_case_reading.py`: what a reader gets, from the copy only
 - `functions_case_sources.py`, `route_backend_case_sources.py`: what a member answers before combining a case with other sources
+- `functions_case_search_entries.py`: what of a conversation can be found, and which of it the index was given
+- `functions_case_conversation_search.py`: the only way to search
+- `functions_case_search_index.py`, `static/json/ai_search-index-case-conversations.json`: the index and the background pass that fills it
 - `functions_conversation_access.py`: who gets in, by grant or by running the legal workspace
 - `functions_legal_hold.py`: `assert_conversation_removable`
 - `functions_workspace_archive.py`: the case record in an archive package
@@ -188,6 +235,8 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functional_tests/test_case_sources.py`: which answers open a turn, what no answer covers, and who can store one
 - `functional_tests/test_v2_case_sources_logic.mjs`: when the question is asked, which answers settle it, and what it names
 - `ui_tests/test_v2_case_sources_question.py`: the dialog, what is stored before what is sent, and leaving the chat, light and dark, desktop and phone
+- `functional_tests/test_case_conversation_search.py`: who can search, an index that is behind or wrong, what the index is given, and the record of each search
+- `functional_tests/test_case_search_index.py`: creating the index, its filters and write lock, filling it, and the copies of its definition
 - `ui_tests/test_v2_case_conversations.py`: the list and reader, light and dark, desktop and phone
 - `functional_tests/test_case_record_removal.py`: when a conversation can be removed
 - `functional_tests/test_workspace_archive_job.py`: the case record in a package, and what is a gap
@@ -209,5 +258,6 @@ With the setting on, a chat turn that belongs to no case costs one point read. A
 - One message that is too large to copy keeps its whole conversation closed.
 - A member can't change an answer for the same sources in the same conversation. A new conversation asks again.
 - A member who agrees may still have closed turns after an agent, a workflow, Microsoft 365 or another conversation was used, because no answer covers those.
-- In a conversation that is locked to the case alone, a message that searches everything stays closed. The stored message doesn't say that the search was limited.
+- In a conversation that is locked to the case, a planned, retried or edited search of all documents stays closed, because what it was held to isn't stored. The same goes for a conversation that is locked to the case and a public workspace.
 - The server-rendered pages don't show the line in chat or ask the question. Mixed turns sent there stay closed.
+- Masked or withdrawn text can stay in the index for about a day. A search never returns it.

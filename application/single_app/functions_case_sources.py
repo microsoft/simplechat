@@ -13,8 +13,10 @@ the member isn't asked again and again. It doesn't keep the conversation out of 
 
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
+from datetime import datetime, timezone
+
 from functions_appinsights import log_event
-from functions_case_reading_policy import EVERYTHING, case_team_may_read
+from functions_case_reading_policy import EVERYTHING, case_team_may_read, covered_scopes, searched_everything
 from functions_case_records import read_sources_answers, save_sources_answer
 from functions_document_source_discovery import source_catalog
 from functions_group import find_group_by_id, get_user_role_in_group
@@ -80,15 +82,42 @@ def _public_answer(answer, usable):
     }
 
 
+def _questions_that_may_search_everything(conversation_id):
+    # Loaded here for the same reason as in _own_conversation.
+    from config import cosmos_messages_container
+    return [row for row in cosmos_messages_container.query_items(
+        query=(
+            "SELECT c.id, c.role, c.metadata FROM c WHERE c.conversation_id = @conversation_id AND c.role = 'user' "
+            "AND (c.metadata.workspace_search.document_source_selection.mode = 'all' "
+            "OR IS_DEFINED(c.metadata.workspace_search.source_scope.continued_from))"
+        ),
+        parameters=[{"name": "@conversation_id", "value": conversation_id}], partition_key=conversation_id,
+    ) if row.get("role") == "user"]
+
+
 def list_answers(conversation_id, user_id):
-    """What this person already answered in their own conversation, oldest first."""
+    """What this person already answered in their own conversation, oldest first.
+
+    ``search_all`` is for the line in chat. ``used`` is true once a message searched everything and nothing
+    stored shows that it was held to less, and ``agreed_case_ids`` are the cases that may read that.
+    """
     _own_conversation(conversation_id, user_id)
     answers = [answer for answer in read_sources_answers(conversation_id) if answer.user_id == user_id]
     usable = (
         _stored_scopes(_usable_scopes(conversation_id, user_id, get_settings()), user_id)
         if any(EVERYTHING in answer.scopes for answer in answers) else set()
     )
-    return [_public_answer(answer, usable) for answer in answers]
+    now = datetime.now(timezone.utc)
+    return {
+        "answers": [_public_answer(answer, usable) for answer in answers],
+        "search_all": {
+            "used": searched_everything(_questions_that_may_search_everything(conversation_id), user_id),
+            "agreed_case_ids": [
+                case_id for case_id in sorted({case_id for answer in answers for case_id in answer.group_ids})
+                if EVERYTHING in covered_scopes(answers, case_id, user_id, now)
+            ],
+        },
+    }
 
 
 def record_answer(conversation_id, user_id, payload):

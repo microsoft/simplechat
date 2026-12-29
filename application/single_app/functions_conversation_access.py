@@ -334,6 +334,22 @@ def _resolve_for_case_team(user_id, group, conversation_id, settings):
     }
 
 
+def assert_case_team_member(user_id, group, settings):
+    """Refuse anyone who couldn't open this legal workspace's case record right now.
+
+    For searching it. A grant doesn't count: it is for reading one conversation or a list of them.
+    """
+    if not _text(user_id) or not group or not case_team_may_read(group, settings):
+        raise ConversationAccessNotFoundError()
+    _assert_runs_group(user_id, group['id'], group)
+    require_workspace_agreement(group, user_id, ASK_ON_OPEN, settings=settings)
+
+
+def read_case_usage(group_id, conversation_id):
+    """The entry of a conversation in a group's list, or a refusal when it isn't in it."""
+    return _read_usage(CONTENT_ACCESS_SCOPE_TYPE, group_id, conversation_id)
+
+
 def _resolve(user_id, scope_type, scope_id, conversation_id):
     settings = get_settings()
     if scope_type == CONTENT_ACCESS_SCOPE_TYPE and case_reading_enabled(settings):

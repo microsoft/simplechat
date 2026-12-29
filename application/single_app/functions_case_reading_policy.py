@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from functions_case_record_policy import case_records_enabled, keeps_case_record, parse_time
 
 CASE_READING_ENABLED_SETTING = "enable_legal_case_conversation_reading"
+CASE_SEARCH_ENABLED_SETTING = "enable_case_conversation_search"
 
 SHARED_STORE = "collaboration"
 _ALWAYS = datetime.min.replace(tzinfo=timezone.utc)
@@ -94,6 +95,15 @@ def case_team_may_read(group, settings):
     return case_reading_enabled(settings) and keeps_case_record(group, settings)
 
 
+def case_search_enabled(settings):
+    return case_reading_enabled(settings) and (settings or {}).get(CASE_SEARCH_ENABLED_SETTING) is True
+
+
+def case_team_may_search(group, settings):
+    """Whether this group's Owner and Admins may search its case record. Needs reading, and never opens more."""
+    return case_search_enabled(settings) and case_team_may_read(group, settings)
+
+
 def case_reading_setting_errors(updates, current_settings):
     """A field error for turning reading on without case records."""
     if updates.get(CASE_READING_ENABLED_SETTING) is not True:
@@ -101,6 +111,15 @@ def case_reading_setting_errors(updates, current_settings):
     if case_records_enabled({**(current_settings or {}), **updates}):
         return {}
     return {CASE_READING_ENABLED_SETTING: "Turn on \"Keep case conversations with the legal workspace\" first."}
+
+
+def case_search_setting_errors(updates, current_settings):
+    """A field error for turning searching on without reading."""
+    if updates.get(CASE_SEARCH_ENABLED_SETTING) is not True:
+        return {}
+    if case_reading_enabled({**(current_settings or {}), **updates}):
+        return {}
+    return {CASE_SEARCH_ENABLED_SETTING: "Turn on \"Owner and Admins can read case conversations\" first."}
 
 
 # ---------------------------------------------------------------------------
@@ -163,15 +182,35 @@ def _selected_scopes(selection, owner_user_id):
     return frozenset(scopes)
 
 
+def _searched_groups(search):
+    """The groups a search of everything was held to when the question was sent, or ``None``.
+
+    A conversation can be locked to some workspaces. The chat route applies the lock before it saves the
+    question, and saves what was left beside the selection. So this is what was true then, whatever the
+    lock is now. Several kinds of workspace are saved as "all", which doesn't say which, and proves nothing.
+    A retried question and a planned one don't save it.
+    """
+    groups = search.get("active_group_ids")
+    if (
+        _mapping(search.get("document_source_selection")).get("mode") != "all" or search.get("source_scope")
+        or search.get("search_enabled") is not True or search.get("document_scope") != "group"
+        or search.get("active_public_workspace_ids")
+        or not isinstance(groups, list) or not groups or not all(isinstance(group, str) and group for group in groups)
+    ):
+        return None
+    return frozenset(("group", group) for group in groups)
+
+
 def _as_list(value):
     return value if isinstance(value, list) else [value] if value else []
 
 
-def question_sources(question, owner_user_id, questions=None):
+def question_sources(question, owner_user_id, questions=None, *, held_to_lock=True):
     """The workspaces a question let documents come from, or ``None`` when that can't be told.
 
     Empty when it used no documents. ``questions`` finds the earlier question a planned turn took its
-    sources from.
+    sources from. ``held_to_lock`` is whether a search of everything may count as what it was held to,
+    which only the question that was sent with it can show.
     """
     metadata = _mapping(question.get("metadata"))
     search = _mapping(metadata.get("workspace_search"))
@@ -183,11 +222,13 @@ def question_sources(question, owner_user_id, questions=None):
     if record.get("state") == "none" and not acting:
         earlier = (questions or {}).get(_text(record.get("continued_from")))
         if record.get("continued_from"):
-            # Once only: the earlier question holds the sources itself.
-            return question_sources(earlier, owner_user_id) if earlier else None
+            # Once only: the earlier question holds the sources itself. This one searched them again, and
+            # the conversation may no longer have been locked.
+            return question_sources(earlier, owner_user_id, held_to_lock=False) if earlier else None
         return frozenset()
     if search.get("document_source_selection") is not None:
-        return _selected_scopes(search["document_source_selection"], owner_user_id)
+        searched = _searched_groups(search) if held_to_lock and not acting else None
+        return searched or _selected_scopes(search["document_source_selection"], owner_user_id)
     if record.get("state") == "cleared" and not acting:
         return frozenset()
     if record or not (search.get("search_enabled") or acting):
@@ -343,11 +384,19 @@ def _private(scopes, group_id):
     return [scope for scope in scopes if scope not in (_PUBLIC, ("group", group_id))]
 
 
-def _uses_of_turns(turns, group_id, owner_user_id):
+def searched_everything(questions, owner_user_id):
+    """Whether one of these questions searched everything, and nothing stored shows that it was held to less."""
+    by_id = {_text(question.get("id")): question for question in questions}
+    return any(EVERYTHING in (question_sources(question, owner_user_id, by_id) or ()) for question in questions)
+
+
+def _uses_of_turns(turns, group_id, owner_user_id, held_to_lock):
     questions = {_text(message.get("id")): message for turn in turns for message in turn.messages}
     for turn in turns:
         question = next((message for message in turn.messages if message.get("role") == "user"), None)
-        asked = question_sources(question, owner_user_id, questions) if question else frozenset()
+        asked = (
+            question_sources(question, owner_user_id, questions, held_to_lock=held_to_lock) if question else frozenset()
+        )
         for message in turn.messages:
             sources = message_sources(message, asked, owner_user_id)
             if sources is None:
@@ -394,7 +443,7 @@ def private_uses(stores, shown_store, group_id, owner_user_id):
             return [PrivateUse(_ALWAYS)]
         uses.extend(
             _uses_of_shared_turns(turns, group_id, checked_ids) if shown
-            else _uses_of_turns(turns, group_id, owner_user_id)
+            else _uses_of_turns(turns, group_id, owner_user_id, held_to_lock=not shared)
         )
     return uses
 

@@ -1,7 +1,7 @@
 # test_v2_case_sources_question.py
 """
 Browser test for the question before a legal workspace is combined with other sources.
-Version: 1.0.484
+Version: 1.0.492
 Implemented in: 1.0.484
 
 This test ensures that pressing Send asks whether the case team can read a conversation that also uses
@@ -34,8 +34,9 @@ SAVE_FAILED = "Your answer couldn't be saved. Try again."
 class CaseSourcesFixture(GroupSettingsFixture):
     """Two legal workspaces whose teams can read, and the server's stored answers."""
 
-    def __init__(self, page, team_reads=True):
-        self.team_reads = team_reads
+    def __init__(self, page, team_reads=True, plans=False):
+        self.team_reads, self.plans = team_reads, plans
+        self.searched = False
         self.answers, self.log, self.saved = {}, [], []
         self.fail_saves = self.fail_reads = False
         self.hold_save, self.held = False, None
@@ -47,12 +48,22 @@ class CaseSourcesFixture(GroupSettingsFixture):
         case = next(group for group in groups if group["id"] == "group-a")
         case.update({"name": CASE, "keeps_case_record": True, **({"case_team_reads": True} if self.team_reads else {})})
         groups.append({**case, "id": "case-2", "name": SECOND})
+        if self.plans:
+            payload["features"]["enable_chat_orchestration"] = True
+            payload["orchestration"] = {"enabled": True, "capabilities": [], "default_approval_mode": "manual", "show_manual_controls": True}
         return payload
 
-    def use(self, conversation_id, *names):
+    def state(self, conversation_id):
+        """What the server answers: the stored answers, and what it knows about searches of everything."""
+        answers = self.answers.get(conversation_id, [])
+        return {"answers": answers, "search_all": {"used": self.searched, "agreed_case_ids": sorted({
+            case_id for answer in answers if answer["agreed"] and answer["search_all"] for case_id in answer["case_ids"]
+        })}}
+
+    def use(self, conversation_id, *names, locked=False):
         """What the server lists for a conversation once its answers drew on these workspaces."""
         record = next(item for item in self.conversations if item["id"] == conversation_id)
-        record.update({"scope_locked": False, "locked_contexts": [
+        record.update({"scope_locked": locked, "locked_contexts": [
             {"scope": SCOPES[name][0], "id": SCOPES[name][1] or record["user_id"]} for name in names
         ]})
 
@@ -64,7 +75,7 @@ class CaseSourcesFixture(GroupSettingsFixture):
             return
         cases = [{"kind": "group", "id": case_id} for case_id in body["case_ids"]]
         self.answers.setdefault(conversation_id, []).append({**body, "sources": [*cases, *body["sources"]]})
-        route.fulfill(json={"answers": self.answers[conversation_id]})
+        route.fulfill(json=self.state(conversation_id))
 
     def _route(self, route):
         url, method = urlsplit(route.request.url), route.request.method
@@ -74,7 +85,7 @@ class CaseSourcesFixture(GroupSettingsFixture):
             if self.fail_reads:
                 route.fulfill(status=503, json={"error": "Your earlier answers couldn't be loaded. Try again."})
             else:
-                route.fulfill(json={"answers": self.answers.get(found[1], [])})
+                route.fulfill(json=self.state(found[1]))
         elif found:
             self.log.append(f"answer {found[1]}")
             if self.hold_save:
@@ -116,6 +127,13 @@ def write(page, *names, text=MESSAGE):
         picker.get_by_role("button", name=re.compile("Select whole workspace")).first.click()
         picker.get_by_role("button", name="Done").click()
         expect(picker).to_have_count(0)
+
+
+def search_everything(page, on=True):
+    page.get_by_role("button", name=re.compile("^Documents")).first.click()
+    picker = page.get_by_role("region", name="Document sources")
+    picker.get_by_role("button", name="Search all documents" if on else "Choose sources").first.click()
+    picker.get_by_role("button", name="Done").click()
 
 
 def press_send(page):
@@ -182,6 +200,60 @@ def test_sending_without_agreeing_is_stored_and_not_asked_again(page):
     press_send(page)
     page.wait_for_timeout(1500)
     assert len(ui.sent()) == 2 and len(ui.saved) == 1
+    ui.assert_clean()
+
+
+NEEDS_APPROVAL = "its Owner and Admins need approval to read the conversation from that point on."
+BEFORE_SEARCHING = f"Once you search all documents, {NEEDS_APPROVAL}"
+AFTER_SEARCHING = f"You searched all documents, so {NEEDS_APPROVAL}"
+
+
+def test_a_search_of_everything_locked_to_the_case_is_readable_and_the_line_says_so(page):
+    ui = CaseSourcesFixture(page)
+    ui.use("existing-workspace-chat", CASE, locked=True)
+    ui.open("/chat")
+    page.get_by_text("Existing conversation").first.click()
+    write(page)
+    search_everything(page)
+    expect(line(page)).to_contain_text("that its Owner and Admins can read")
+    press_send(page)
+    expect(page.get_by_text("Workspace review response.")).to_be_visible()
+    (sent,) = ui.sent()
+    assert sent["document_source_selection"]["mode"] == "all" and not ui.saved
+    expect(line(page)).to_contain_text("that its Owner and Admins can read")
+    ui.assert_clean()
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_the_line_never_says_a_search_can_be_read_when_nothing_would_prove_it(page, theme, width, height):
+    """A planned turn searches again at each step, and its question doesn't say what that was held to."""
+    ui = CaseSourcesFixture(page, plans=True)
+    ui.use("existing-workspace-chat", CASE, locked=True)
+    ui.open("/chat", theme=theme)
+    page.get_by_text("Existing conversation").first.click()
+    expect(line(page)).to_contain_text("that its Owner and Admins can read")
+    page.get_by_role("button", name=re.compile("Manual controls")).first.click()
+    search_everything(page)
+    page.set_viewport_size({"width": width, "height": height})
+    expect(line(page)).to_contain_text(BEFORE_SEARCHING)
+    assert "can read" not in line(page).inner_text()
+    # The header changes to its phone layout a moment after the window does.
+    page.wait_for_function("document.documentElement.scrollWidth <= window.innerWidth", timeout=5000)
+    picture(page, f"searched-line-{theme}-{width}")
+
+
+def test_the_line_remembers_an_earlier_search_of_everything(page):
+    ui = CaseSourcesFixture(page)
+    ui.use("existing-workspace-chat", CASE, locked=True)
+    ui.open("/chat")
+    page.get_by_text("Existing conversation").first.click()
+    expect(line(page)).to_contain_text("that its Owner and Admins can read")
+    # The server finds the question once the answer is there, and the page asks after each turn.
+    ui.searched = True
+    write(page, CASE)
+    press_send(page)
+    expect(page.get_by_text("Workspace review response.")).to_be_visible()
+    expect(line(page)).to_contain_text(AFTER_SEARCHING)
     ui.assert_clean()
 
 
