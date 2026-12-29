@@ -3359,8 +3359,8 @@ function buildMemoryChangeLine(messageDiv, entry) {
         return line;
     }
 
-    // With suggestions off, an unanswered offer is not shown unless the person asked for it.
-    if (status !== 'suggested' || (!isChatSuggestionOn('memoryOffers') && entry.requested !== true)) {
+    // With suggestions off, no unanswered offer is shown.
+    if (status !== 'suggested' || !isChatSuggestionOn('memoryOffers')) {
         return null;
     }
 
@@ -3368,12 +3368,12 @@ function buildMemoryChangeLine(messageDiv, entry) {
     const notNowButton = createMemoryChangeActionButton('Not now', () => {
         void postMemoryChangeDecision(messageDiv, entry, 'dismiss', line);
     });
-    const declineButtons = [notNowButton];
-    if (entry.requested !== true) {
-        declineButtons.push(createMemoryChangeActionButton('Don\'t suggest memories', () => {
+    const declineButtons = [
+        notNowButton,
+        createMemoryChangeActionButton('Don\'t suggest memories', () => {
             void turnOffChatSuggestion('memoryOffers', 'memorySuggestionsEnabled', 'Memory suggestions are off.');
-        }));
-    }
+        }),
+    ];
 
     if (action === 'remove') {
         textElement.textContent = `Forget "${previousValue}"?`;

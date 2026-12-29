@@ -35,7 +35,8 @@ export interface Toast {
 
 interface ToastState {
     toasts: Toast[];
-    push: (tone: ToastTone, message: string, action?: ToastAction) => number;
+    /** `lifetime` replaces the tone's own, for a notice that takes longer to read. */
+    push: (tone: ToastTone, message: string, action?: ToastAction, lifetime?: number) => number;
     update: (id: number, message: string) => void;
     settle: (id: number, tone: Exclude<ToastTone, 'pending'>, message: string) => void;
     dismiss: (id: number) => void;
@@ -58,7 +59,7 @@ let nextId = 1;
 export const useToastStore = create<ToastState>((set, get) => ({
     toasts: [],
 
-    push: (tone, message, action) => {
+    push: (tone, message, action, lifetime) => {
         const id = nextId;
         nextId += 1;
 
@@ -67,7 +68,7 @@ export const useToastStore = create<ToastState>((set, get) => ({
         if (tone !== 'pending') {
             window.setTimeout(() => {
                 get().dismiss(id);
-            }, TOAST_TTL[tone]);
+            }, lifetime ?? TOAST_TTL[tone]);
         }
 
         return id;
@@ -124,8 +125,8 @@ export const useToastStore = create<ToastState>((set, get) => ({
 
 /** Convenience for non-component code, which cannot use the hook form. */
 export const toast = {
-    success: (message: string, action?: ToastAction) =>
-        useToastStore.getState().push('success', message, action),
+    success: (message: string, action?: ToastAction, lifetime?: number) =>
+        useToastStore.getState().push('success', message, action, lifetime),
     error: (message: string) => useToastStore.getState().push('error', message),
     info: (message: string, action?: ToastAction) =>
         useToastStore.getState().push('info', message, action),
