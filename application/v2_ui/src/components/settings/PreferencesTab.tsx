@@ -518,7 +518,7 @@ export function PreferencesTab() {
                                         checked={settings.memorySuggestionsEnabled !== false}
                                         onChange={(next) => update({ memorySuggestionsEnabled: next })}
                                         label="Suggest things to remember"
-                                        description="Offer details and preferences from your chats to save to memory. Nothing is saved until you choose Save."
+                                        description="Offer to save things from your chats to memory, including things you ask it to remember. An offer is saved only when you choose Save."
                                     />
                                 </div>
                             )}

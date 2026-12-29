@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_imports.py
 """
 Functional test for cold imports of the chat workflow hand-off modules.
-Version: 1.0.311
+Version: 1.0.425
 Implemented in: 0.261.250; split in 1.0.311
 
 This test ensures that the workflow hand-off step module and the one-time workflow builder load in
@@ -67,6 +67,7 @@ def test_the_plan_modules_reach_the_step_module_only_from_inside_a_function():
         "functions_orchestration_schema": [],
         "functions_orchestration_workflow_step_preparers": [("prepare_workflow_handoff_arguments", False)],
         "functions_orchestration_executor": [("rebuild_workflow_handoff", False)],
+        # The note in the reply, and whether its card is open for the after-answer step (from 1.0.425).
         "functions_orchestration_execution": [("workflow_handoff_note", False)],
         "functions_orchestration_adapters": [("adapter_workflow_handoff", False)],
     }

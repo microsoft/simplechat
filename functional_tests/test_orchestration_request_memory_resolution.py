@@ -11,6 +11,7 @@ tests verify supplied context and lifecycle, not live model compliance.
 
 Updated in 1.0.344: an answer is followed by one follow-through call (follow-up questions and
 memory changes, functions_turn_follow_through), so the answer is the second-to-last model call.
+Updated in 1.0.425: every memory change that call returns is an offer, and it attempts no write.
 """
 
 import importlib
@@ -53,6 +54,7 @@ INSTRUCTION = "For equipment readiness briefs, use Decision, Evidence and Next s
 def memories(real_http_harness, monkeypatch):
     runtime = real_http_harness
     runtime.harness.settings["enable_fact_memory_plugin"] = True
+    runtime.harness.settings["enable_memory_suggestions"] = True
     context = importlib.import_module("functions_fact_memory_context")
     store_module = importlib.import_module("semantic_kernel_fact_memory_store")
     container = AtomicMemoryContainer("scope_id")
@@ -122,14 +124,28 @@ def test_self_contained_request_with_history_needs_no_historical_source(real_htt
 
 
 def test_available_memory_precedes_resolution_and_is_reused_for_planning(
-    real_http_harness, memories,
+    real_http_harness, memories, monkeypatch,
 ):
     runtime = real_http_harness
     before = deepcopy(memories.container.items)
     runtime.harness.replies = [
         _new_topic(REQUEST), _compose_only_plan(), "Blair, quality reviewer: ready.",
-        json.dumps({"follow_ups": [], "memory_changes": []}),
+        json.dumps({"follow_ups": [], "memory_changes": [
+            {"action": "add", "memory_type": "instruction", "value": "Always use three headings.",
+             "memory_id": "", "requested": True},
+            {"action": "update", "memory_type": "fact", "value": "Usual review name: Drew.",
+             "memory_id": "memory-0", "requested": True},
+            {"action": "remove", "memory_type": "instruction", "value": "", "memory_id": "memory-1",
+             "requested": True},
+        ]}),
     ]
+    # The pass builds its own store: give it this one, and count every write it attempts.
+    monkeypatch.setattr(
+        importlib.import_module("semantic_kernel_fact_memory_store"), "FactMemoryStore", lambda: memories.store,
+    )
+    write_attempts = []
+    for name in ("set_fact", "update_fact", "delete_fact"):
+        monkeypatch.setattr(memories.store, name, lambda *_args, name=name, **_kwargs: write_attempts.append(name))
 
     plan = _planned(runtime, REQUEST)
 
@@ -161,8 +177,13 @@ def test_available_memory_precedes_resolution_and_is_reused_for_planning(
     assert "You read one finished exchange" in json.dumps(follow_through_call["messages"])
     assert latest in json.dumps(answer_call["messages"])
     assert FACT not in json.dumps(answer_call["messages"])
-    # The follow-through pass saves nothing the person did not ask for.
-    assert memories.container.items == before_answer
+    # The follow-through pass only offers memory changes; it saves none.
+    assert write_attempts == [] and memories.container.items == before_answer
+    done = next(event for event in events if event.get("type") == "orchestration_done")
+    offers = done["metadata"]["follow_through"]["memory"]
+    assert [(offer["action"], offer["status"]) for offer in offers] == [
+        ("add", "suggested"), ("update", "suggested"), ("remove", "suggested"),
+    ]
     memories.backfill.assert_not_called()
 
 
