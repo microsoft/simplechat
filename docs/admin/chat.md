@@ -139,6 +139,9 @@ something the user did not ask about, such as a role or a project mentioned in
 passing. A suggestion is saved only if the user chooses **Save**, and **Edit** lets
 them change the wording first. Shared conversations never read or change memories.
 
+An answer uses the memories as they are when it is written. If someone saves or
+removes one while a longer request is still running, the request carries on.
+
 Enable it when users repeatedly restate the same context, or when you want
 response preferences such as tone, format, or naming to persist without a custom
 agent. Leave it off in environments where per-user retained context is not

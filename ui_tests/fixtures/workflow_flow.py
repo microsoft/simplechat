@@ -528,7 +528,7 @@ class WorkflowFlowFixture(WorkflowRepeatFixture):
     def _dispatch(self, route, entry):
         if (entry.method, entry.path) == ("PATCH", "/api/groups/setActive"):
             super()._dispatch(route, entry)
-        elif entry.method != "GET" and not (entry.method == "POST" and entry.path.endswith("/flow-preview")):
+        elif entry.method != "GET" and not (entry.method == "POST" and entry.path.endswith(("/flow-preview", "/document-selection/preview"))):
             self.unexpected_requests.append(f"Read-only Flow issued a mutation: {entry}")
             self._json(route, {"error": "Read-only fixture rejects workflow and preference mutations."}, 405)
         elif re.fullmatch(r"/api/(user|group)/workflows(?:/flow-preview|/[^/]+(?:/runs/[^/]+)?/flow)", entry.path):

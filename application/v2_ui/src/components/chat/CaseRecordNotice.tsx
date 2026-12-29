@@ -6,8 +6,12 @@ import { Scale } from 'lucide-react';
 import { caseRecordNotice } from '../../lib/caseRecord';
 import type { WorkspaceRef } from '../../lib/types';
 
-export function CaseRecordNotice({ workspaces }: { workspaces: readonly WorkspaceRef[] }) {
-    const text = caseRecordNotice(workspaces);
+export function CaseRecordNotice({ workspaces, refused }: {
+    workspaces: readonly WorkspaceRef[];
+    /** The person didn't agree to share what the conversation takes from other sources. */
+    refused?: boolean;
+}) {
+    const text = caseRecordNotice(workspaces, refused);
     return text ? (
         <div role="note" aria-label="Case record"
             className="mb-2 flex items-start gap-2 rounded-xl border border-edge bg-info-soft px-3 py-2">

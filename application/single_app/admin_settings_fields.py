@@ -7920,7 +7920,9 @@ ADMIN_SETTINGS_FIELDS = {
                 "The Owner and Admins of a legal workspace can read its conversations without asking for "
                 "approval. This covers conversations that started after everyone in them accepted the "
                 "workspace agreement, up to the point where they use a private source from outside the "
-                "case. The activity log records each conversation they open."
+                "case. Before a member combines the case with their own documents or another group, chat asks "
+                "whether the Owner and Admins may read that too. The activity log records each conversation "
+                "they open."
             ),
             "default": False,
             "depends_on": {"key": "enable_legal_case_records", "equals": True},

@@ -161,7 +161,8 @@ export function workspaceConversationNotice(
     if (caseTeamReads) {
         return 'This workspace keeps a copy of the conversations that use its documents. The owner and admins can see who had '
             + 'them, when, and which documents they used. They can also read the ones that started after everyone in them accepted '
-            + 'the workspace agreement, up to the point where another private source is used.';
+            + 'the workspace agreement, up to the point where another private source is used. Before you combine this workspace '
+            + 'with other sources, chat asks whether they can read that too.';
     }
     if (!conversationListVisible(features, scopeType)) return null;
     return `When a conversation uses this workspace's documents, the workspace's owner and admins can see ${WHAT_IS_LISTED}. `

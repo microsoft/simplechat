@@ -2,7 +2,7 @@
 # test_workspace_monitoring_web_search.py
 """
 Functional test for monitoring's web search.
-Version: 1.0.482
+Version: 1.0.490
 Implemented in: 1.0.482
 
 This test ensures that monitoring searches the web only when the administrator and the group's Owner

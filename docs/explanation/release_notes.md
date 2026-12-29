@@ -2,6 +2,61 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.490)**
+
+#### New Features
+
+*   **Workspace Monitoring Asks The Group's Agents**
+    *   Monitoring can ask a group's own agents about its open follow-ups, and saves what answers or adds to one as a finding for a person to review.
+    *   It is off until an administrator allows it with **Monitoring May Ask the Group's Agents** and the group's Owner chooses up to five agents, how often to ask, and which follow-ups it covers.
+    *   The setup shows what is left out of an agent before it is added, a follow-up says what the web search and each agent get, and a run shows what each agent was asked and what came back.
+    *   An agent can only look things up. It is given only the functions that are known to only read, and each call is checked again before it runs. A call that could change something is refused and recorded.
+    *   An action that needs a person to sign in is left out, with the reason. Nothing personal of the Owner's is used. Agents that run in Foundry can't be chosen.
+    *   The agent gets the follow-up's title, detail and search terms. Every request is recorded before it is sent.
+    *   A finding names the record it came from. When the agent has lookups, a record whose reference none of them returned is not used.
+    *   An agent that fails doesn't stop the run, and the next run asks again. The Owner and Admins are told once.
+    *   Administrators set the most requests for each run and the most lookups for each request. Legal hold and archive packages cover the record of what was asked.
+    *   (Ref: `functions_workspace_monitoring_agents.py`, `functions_workspace_monitoring_agent_policy.py`, `functions_workspace_monitoring_run.py`, `functions_workspace_monitoring_outside.py`, `functions_workspace_monitoring.py`, `semantic_kernel_loader.py`, `functions_workspace_archive.py`, `MonitoringAgents.tsx`, `MonitoringRunOutside.tsx`, `WORKSPACE_MONITORING.md`)
+
+#### User Interface Enhancements
+
+*   **One Switch For Looking Outside The Workspace**
+    *   A follow-up's **Search the web for this follow-up** is now **Look for this outside the workspace**. It covers the web search and the agents, and choices people already made are kept.
+    *   In the monitoring setup, **Most follow-ups searched per run** is now **Most outside checks per run**.
+    *   (Ref: `FollowUpForm.tsx`, `MonitoringSetup.tsx`, `WORKSPACE_FOLLOW_UPS.md`)
+
+### **(v1.0.484)**
+
+#### New Features
+
+*   **Chat Asks Before A Case Is Combined With Other Sources**
+    *   When the Owner and Admins of a legal workspace can read its conversations, chat now asks before a message also uses the member's own documents, another group or another case. The question names the case and every other source.
+    *   **Agree and send** lets the Owner and Admins read the conversation from that point on. **Send without agreeing** sends the message as well, and reading it then needs approval. **Go back** returns to the message.
+    *   Each combination is asked once in a conversation. Adding another source asks again.
+    *   An answer opens only what was sent after it, and only for the cases and workspaces it names. Agents, workflows, Microsoft 365, other conversations and shared conversations stay closed as before.
+    *   Messages that were sent without an answer stay closed too, including everything sent before this version.
+    *   (Ref: `functions_case_sources.py`, `route_backend_case_sources.py`, `functions_case_reading_policy.py`, `caseSources.ts`, `useCaseSources.tsx`, `CaseSourcesDialog.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+### **(v1.0.483)**
+
+#### New Features
+
+*   **More Ways To Choose A Workflow Task's Documents**
+    *   A task can read matching documents from any time, between two dates, or since its last successful run, as well as in the last few minutes, hours, days or weeks.
+    *   Tags can be required or left out with **Any of**, **All of** and **None of**, and **Only documents with no tags** finds documents nobody has tagged yet.
+    *   For a scheduled workflow, **Since the last successful run** reads each new document once. If nothing is new, the run can end without a message.
+    *   **Ask AI** can set a time in the last minutes, hours, days or weeks. The other date choices are set in the dialog.
+    *   (Ref: `functions_workflow_document_selection.py`, `route_backend_workflows.py`, `WORKFLOW_DOCUMENT_SELECTION.md`)
+
+#### User Interface Enhancements
+
+*   **A Dialog For Choosing Documents**
+    *   A task now shows one sentence that describes its documents and how many match right now. **Change documents** opens a dialog with the workspaces, tags, dates and matching documents side by side.
+    *   The matches update as you make changes, and the task changes only when you choose **Use this selection**.
+    *   If more documents match than the task can read, the message says how many match, what the limit is and what to narrow.
+    *   The document source **Recent documents by criteria** is now called **Documents that match when the task runs**.
+    *   (Ref: `WorkflowDocumentSelection.tsx`, `WorkflowDocumentDialog.tsx`, `WorkflowDocumentFilters.tsx`, `WorkflowDocumentMatches.tsx`)
+
 ### **(v1.0.482)**
 
 #### New Features
@@ -192,6 +247,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Existing legal workspaces get their copies in the background after the setting is turned on. A copy that fails doesn't affect the answer and is tried again. Turning the setting off stops new copies and keeps the ones that exist.
     *   The copies are in a new Azure Cosmos DB container, `case_conversation_records`, which the Bicep and Terraform deployments create. They add writes for each turn in a legal workspace.
     *   (Ref: `functions_case_records.py`, `functions_case_record_policy.py`, `functions_workspace_conversation_usage.py`, `CaseRecordNotice.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+### **(v1.0.423)**
+
+#### Bug Fixes
+
+*   **Saving A Memory No Longer Stops A Run That Is Waiting**
+    *   A plan that waits for a workflow, a file or a form answer carries on when you save, change or remove a memory in another conversation. The answer uses your memories as they are when it is written.
+    *   The same goes for retries, and for agents and actions the plan doesn't use.
+    *   When a run does have to stop because its model, an agent, an action or the app's settings changed, it now says which one and what to do next. It doesn't offer a retry. Ask again to use things as they are now.
+    *   If a retry is refused, the page shows the reason once, and says to try again only when that can help.
+    *   Runs saved before this version keep the earlier check. An earlier version can't continue a run saved by this one, so update when few runs are waiting.
+    *   (Ref: `functions_orchestration_checkpoints.py`, `functions_orchestration_recovery.py`, `functions_orchestration_continuation.py`, `functions_orchestration_execution.py`, `functions_orchestration_failures.py`, `functions_task_completeness.py`, `functions_action_catalog.py`, `functions_agent_catalog.py`, `orchestrationController.ts`, `test_orchestration_waiting_run_holdings.py`, `ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md`)
 
 ### **(v1.0.422)**
 

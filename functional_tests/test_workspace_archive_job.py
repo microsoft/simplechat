@@ -2,7 +2,7 @@
 # test_workspace_archive_job.py
 """
 Functional test for building a workspace archive package through the data management engine.
-Version: 1.0.461
+Version: 1.0.490
 Implemented in: 1.0.392
 
 This test ensures that a package holds every document version, prompt, group memory and used

@@ -248,9 +248,11 @@ and relevant sources. This includes context an adapter actually consumes, such
 as earlier findings supplied to an action, not just declared step dependencies.
 
 Current authorization is checked before reuse and before publication of the
-answer. Changes to referenced conversation messages, source availability, agent
-or action definitions, or model access can make recovery unavailable. The
-application does not substitute a source or model to bypass that failure.
+answer. Changes to referenced conversation messages, source availability, the
+agents and actions the plan names, settings, or model access can make recovery
+unavailable. The application does not substitute a source or model to bypass that
+failure. Saved memories, and agents and actions the plan doesn't name, can change
+while a run is saved. Later steps use them as they are then.
 
 Runtime clients, credentials, callbacks, and raw saved-memory prompts are not
 checkpoints. Runtime identity and authorized memory are rebuilt for each
@@ -360,17 +362,18 @@ The existing 8 MiB checkpoint limit, transactional lifecycle guard and
 immutable completed manifests still apply.
 
 New step fingerprints include declared bindings and exact result digests,
-arguments, source versions, model/settings/memory bindings, the selected
+arguments, source versions, model and settings bindings, the selected
 capability definition, including its string `result_contract_version`, and any
 selected prepared-content profile. A changed producer contract blocks reuse;
 it never rewrites stored producer identities or changes earlier-version fingerprints.
-Unrelated sibling notes, artifacts or task outputs are not step inputs. Whole-plan
-approval/context binding remains an additional guard.
+Unrelated sibling notes, artifacts or task outputs are not step inputs. The binding
+of the whole run remains an additional guard. Since **1.0.423** saved memory is not
+part of either (see [what a saved run is bound to](#what-a-saved-run-is-bound-to)).
 
 Since **0.261.139**, the retired contract switch is removed before settings
 are fingerprinted. Removing that obsolete value does not change the inputs of an
 already approved run or force its completed producers to run again. Actual
-execution settings, capability restrictions, source/model/memory bindings, and
+execution settings, capability restrictions, source and model bindings, and
 the original deadline remain enforced. Coverage includes execution-policy
 changes and real same-attempt waiting continuation.
 
@@ -646,9 +649,21 @@ exception remains server-side in `__cause__`.
 | `checkpoint_unavailable` | Required saved proof is absent. Do not substitute the newest result or rerun its producer. |
 | `checkpoint_invalid` | Saved identity, structure, digest or provenance is invalid. |
 | `context_unavailable` | The conversation authorizer denied access, recovery data was deleted, or the inherited run is unavailable to the caller. |
-| `recovery_changed` | Approved inputs or checkpoint lineage no longer match. |
+| `recovery_changed` | The plan, the request or checkpoint lineage no longer match. |
+| `model_changed`, `agent_changed`, `action_changed`, `settings_changed` | Something the run holds was changed or taken away. A run that ended with one of these offers no retry, also when the change is undone later. |
 | `ownership_lost` | The current execution no longer owns its guarded writes. |
 | `result_unavailable` | Ownership, producer or integrity validation failed, or a document the step reads as an input is denied or held; no preview may replace it. |
+
+#### What a saved run is bound to
+
+Since **1.0.423** a run is bound to its plan and request, and to what it holds: its
+model, the agents and actions its enabled steps name, and its settings. Everything
+else is read when a step uses it, so a memory saved in another conversation, or an
+agent added to the workspace, doesn't affect a run that waits. One function,
+`check_run_binding`, makes the comparison for the scheduler, continuations, workflow
+tasks, next attempts and retries. A run saved by an earlier version keeps the
+comparison it was saved with. See
+[the fix](../fixes/ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md).
 
 The settings part of a saved run's binding is the configuration its work ran
 under. Since **0.261.303** it leaves out what the settings document holds that
@@ -656,8 +671,8 @@ isn't configuration, listed in `functions_settings_runtime_state.py`: storage
 metadata that changes on every save (`_etag`, `_ts`, `_rid`, `_self`,
 `_attachments`, `_settings_revision`, `id`) and runtime state that background
 tasks save, such as the Cosmos DB throughput monitor's readings and scale history.
-A save by one of those tasks no longer makes a waiting run or a retry report
-`recovery_changed`; a configuration change by an administrator still does. A new
+A save by one of those tasks doesn't end a waiting run or refuse a retry. A
+configuration change by an administrator does, with `settings_changed`. A new
 attempt also no longer restores the pending result an earlier attempt left for a
 step it runs again.
 

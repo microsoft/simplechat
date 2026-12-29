@@ -2,7 +2,7 @@
 # test_workspace_monitoring_setup.py
 """
 Functional test for setting up a group's monitor and starting its runs.
-Version: 1.0.473
+Version: 1.0.490
 Implemented in: 1.0.472
 
 This test ensures that only the Owner sets monitoring up while every member can see it, that the

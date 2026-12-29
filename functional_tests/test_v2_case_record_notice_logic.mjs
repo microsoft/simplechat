@@ -1,5 +1,5 @@
 // test_v2_case_record_notice_logic.mjs
-// Version: 1.0.479
+// Version: 1.0.484
 // Implemented in: 1.0.425
 // The line in chat that says a legal workspace keeps the conversation: which workspaces it names, for
 // the sources of the next message and for what the conversation has used already.
@@ -53,6 +53,13 @@ const read = groups.slice(0, 2).map((group) => ({ ...group, case_team_reads: tru
 assert.match(caseRecordNotice([read[0]]), /^Case 12 keeps a copy of this conversation that its Owner and Admins can read\. The copy stays if you remove/);
 assert.match(caseRecordNotice(read), /^Case 12 and Case 9 keep copies of this conversation that their Owners and Admins can read\./);
 assert.match(caseRecordNotice([read[0], groups[1]]), /, and the Owner and Admins of Case 12 can read theirs\./);
+
+// Without agreeing to share other sources, only what came before can be read without approval.
+const refused = caseRecordNotice([read[0]], true);
+assert.match(refused, /^Case 12 keeps a copy of this conversation\. You sent a message without agreeing/);
+assert.match(refused, /its Owner and Admins need approval to read the conversation from that point on\./);
+assert.match(caseRecordNotice(read, true), /^Case 12 and Case 9 keep copies .* their Owners and Admins need approval .* The copies stay/);
+assert.equal(caseRecordNotice([], true), null);
 
 assert.match(caseRecordDeleteNote(groups), /its copy stays\.$/);
 assert.equal(caseRecordDeleteNote([groups[2]]), '');

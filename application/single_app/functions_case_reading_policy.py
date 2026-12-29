@@ -11,6 +11,10 @@ A turn opens only when stored facts prove all of this. Anything missing or unrea
 - Nothing private had been used in the conversation by the end of the turn. Private is everything but
   this case's documents, public workspaces and the web. What a message uses is read from a list of what
   is known to be harmless, so a new kind of source counts as private until someone adds it here.
+- Or something private had been used, and the person whose conversation it is had said before the turn
+  that the case team may read what is taken from it (``SourcesAnswer``). An answer covers only the
+  workspaces it names and only the cases it names. What can't be traced to a workspace is never covered,
+  and neither is anything in a shared conversation, where the others were not asked.
 
 A person can still ask for a closed conversation through the two-person request, which this doesn't touch.
 
@@ -27,6 +31,10 @@ CASE_READING_ENABLED_SETTING = "enable_legal_case_conversation_reading"
 SHARED_STORE = "collaboration"
 _ALWAYS = datetime.min.replace(tzinfo=timezone.utc)
 _NEVER = datetime.max.replace(tzinfo=timezone.utc)
+
+# A question that searched everything the person can reach, whatever was found.
+EVERYTHING = ("all", "")
+_PUBLIC = ("public", "")
 
 # --- what a message may carry without having used anything private ----------
 _PLAIN_FIELDS = frozenset((
@@ -116,43 +124,59 @@ def conversation_opens(started_at, told_times):
 # What a message used
 # ---------------------------------------------------------------------------
 
-def _in_case(citation, group_id):
+def _citation_scope(citation, owner_user_id):
     if not isinstance(citation, dict):
-        return False
+        return None
     if _text(citation.get("public_workspace_id")):
-        return True
-    return _text(citation.get("group_id")) == group_id
+        return _PUBLIC
+    group_id = _text(citation.get("group_id"))
+    return ("group", group_id) if group_id else ("personal", owner_user_id)
 
 
-def _scope_in_case(source, group_id):
-    source = _mapping(source)
-    return source.get("scope_type") == "public" or (source.get("scope_type"), source.get("scope_id")) == ("group", group_id)
+def _recorded_scope(source):
+    """A stored ``scope_type`` and ``scope_id``, or ``None`` when they don't name a workspace."""
+    scope_type, scope_id = _text(_mapping(source).get("scope_type")), _text(_mapping(source).get("scope_id"))
+    if scope_type == "public":
+        return _PUBLIC
+    return (scope_type, scope_id) if scope_type in ("personal", "group") and scope_id else None
 
 
-def _selection_in_case(selection, group_id):
-    sources = _mapping(selection).get("sources")
-    if _mapping(selection).get("mode") != "selected" or not isinstance(sources, list) or not sources:
-        return False
-    scopes = [_mapping(_mapping(source).get("scope")) for source in sources]
-    return all(
-        scope.get("kind") == "public" or (scope.get("kind") == "group" and scope.get("id") == group_id)
-        for scope in scopes
-    )
+def _selected_scopes(selection, owner_user_id):
+    selection = _mapping(selection)
+    sources = selection.get("sources")
+    if selection.get("mode") == "all":
+        return frozenset((EVERYTHING,))
+    if selection.get("mode") != "selected" or not isinstance(sources, list) or not sources:
+        return None
+    scopes = set()
+    for source in sources:
+        scope = _mapping(_mapping(source).get("scope"))
+        kind, scope_id = scope.get("kind"), _text(scope.get("id"))
+        if kind == "public":
+            scopes.add(_PUBLIC)
+        elif kind == "personal":
+            scopes.add(("personal", owner_user_id))
+        elif kind == "group" and scope_id:
+            scopes.add(("group", scope_id))
+        else:
+            return None
+    return frozenset(scopes)
 
 
 def _as_list(value):
     return value if isinstance(value, list) else [value] if value else []
 
 
-def question_scope(question, group_id, questions=None):
-    """What a question let documents come from: ``case``, ``none`` (no documents) or ``other``.
+def question_sources(question, owner_user_id, questions=None):
+    """The workspaces a question let documents come from, or ``None`` when that can't be told.
 
-    ``questions`` finds the earlier question a planned turn took its sources from.
+    Empty when it used no documents. ``questions`` finds the earlier question a planned turn took its
+    sources from.
     """
     metadata = _mapping(question.get("metadata"))
     search = _mapping(metadata.get("workspace_search"))
     if search.get("assigned_knowledge") or search.get("auto_linked_chat_upload_document_ids"):
-        return "other"
+        return None
     actions = [_mapping(metadata.get(name)) for name in ("analyze", "compare")]
     acting = [action for action in actions if action.get("enabled")]
     record = _mapping(search.get("source_scope"))
@@ -160,64 +184,75 @@ def question_scope(question, group_id, questions=None):
         earlier = (questions or {}).get(_text(record.get("continued_from")))
         if record.get("continued_from"):
             # Once only: the earlier question holds the sources itself.
-            return question_scope(earlier, group_id) if earlier else "other"
-        return "none"
+            return question_sources(earlier, owner_user_id) if earlier else None
+        return frozenset()
     if search.get("document_source_selection") is not None:
-        return "case" if _selection_in_case(search["document_source_selection"], group_id) else "other"
+        return _selected_scopes(search["document_source_selection"], owner_user_id)
     if record.get("state") == "cleared" and not acting:
-        return "none"
+        return frozenset()
     if record or not (search.get("search_enabled") or acting):
-        return "other" if record else "none"
+        return None if record else frozenset()
     scopes = {_text(entry.get("doc_scope")) for entry in acting} or {_text(search.get("document_scope"))}
     groups = {
         _text(value) for entry in (*acting, search) for value in _as_list(entry.get("active_group_ids"))
     } - {""}
-    if scopes == {"public"}:
-        return "case"
-    return "case" if scopes == {"group"} and groups == {group_id} else "other"
+    if scopes - {"personal", "group", "public"} or ("group" in scopes and not groups):
+        # Everything, as the page sent it before there were selections. It can't be told what that was.
+        return None
+    return frozenset((
+        *((("personal", owner_user_id),) if "personal" in scopes else ()),
+        *((("group", group_id) for group_id in groups) if "group" in scopes else ()),
+        *((_PUBLIC,) if "public" in scopes else ()),
+    ))
 
 
-def used_only_the_case(message, group_id, scope):
-    """Whether a message proves that nothing private went into it.
+def message_sources(message, sources, owner_user_id):
+    """The workspaces that may have gone into a message, or ``None`` when that can't be told.
 
-    ``scope`` is ``question_scope`` of the question it belongs to. Tools that read documents are held to
-    the question's sources, so what they read is known only when the question named the case alone.
+    ``sources`` is ``question_sources`` of the question it belongs to. Tools that read documents are held
+    to the question's sources, so what they read is known only when the question named some.
     """
     if message.get("role") in _SIDE_ROLES:
-        return True
+        return frozenset()
     if message.get("role") not in _READ_ROLES or not isinstance(message.get("metadata") or {}, dict):
-        return False
+        return None
     metadata = _mapping(message.get("metadata"))
     used = {name for name, value in message.items() if value and not name.startswith("_")}
     noted = {name for name, value in metadata.items() if value}
     if used - _PLAIN_FIELDS - _CHECKED_FIELDS or noted - _PLAIN_METADATA - _CHECKED_METADATA:
-        return False
-    if scope == "other":
-        return False
+        return None
+    if sources is None:
+        return None
     cited = [
         citation for name in ("hybrid_citations", "cited_hybrid_citations") for citation in _as_list(message.get(name))
     ]
-    documents_known = scope == "case"
-    if cited and not (documents_known and all(_in_case(citation, group_id) for citation in cited)):
-        return False
-    checked = [_mapping(source).get("screening_provenance") for source in _as_list(metadata.get("screening_sources"))]
-    if not all(_scope_in_case(source, group_id) for source in checked):
-        return False
+    if cited and not sources:
+        return None
+    named = {
+        *(_citation_scope(citation, owner_user_id) for citation in cited),
+        *(
+            _recorded_scope(_mapping(source).get("screening_provenance"))
+            for source in _as_list(metadata.get("screening_sources"))
+        ),
+    }
+    if None in named:
+        return None
     for citation in _as_list(message.get("agent_citations")):
         citation = _mapping(citation)
         plugin, function = _text(citation.get("plugin_name")), _text(citation.get("function_name"))
         if function == _WEB_TOOL or (plugin, function) == ("fact_memory", "apply_instructions"):
             continue
-        if plugin not in _DOCUMENT_TOOLS or not documents_known:
-            return False
+        if plugin not in _DOCUMENT_TOOLS or not sources:
+            return None
     planned = _mapping(metadata.get("orchestration"))
     if planned and message.get("role") != "user":
         steps = _mapping(planned.get("plan_summary")).get("capabilities_used")
         if not isinstance(steps, list) or set(steps) - _SAFE_STEPS - _DOCUMENT_STEPS:
-            return False
-        if set(steps) & _DOCUMENT_STEPS and not documents_known:
-            return False
-    return True
+            return None
+        if set(steps) & _DOCUMENT_STEPS and not sources:
+            return None
+    # Everything the question named, cited or not: a tool can read a document that no answer cites.
+    return frozenset(named | sources)
 
 
 # ---------------------------------------------------------------------------
@@ -296,17 +331,32 @@ def split_turns(messages, *, shared, owner_user_id):
     return turns
 
 
-def _unproven_turns(turns, group_id):
-    """When each turn that can't prove its sources began."""
+@dataclass(frozen=True)
+class PrivateUse:
+    """Something other than this case, from ``since`` on. ``scope`` is ``None`` when it can't be named."""
+
+    since: datetime
+    scope: tuple = None
+
+
+def _private(scopes, group_id):
+    return [scope for scope in scopes if scope not in (_PUBLIC, ("group", group_id))]
+
+
+def _uses_of_turns(turns, group_id, owner_user_id):
     questions = {_text(message.get("id")): message for turn in turns for message in turn.messages}
     for turn in turns:
         question = next((message for message in turn.messages if message.get("role") == "user"), None)
-        scope = question_scope(question, group_id, questions) if question else "none"
-        if not all(used_only_the_case(message, group_id, scope) for message in turn.messages):
-            yield turn.started_at
+        asked = question_sources(question, owner_user_id, questions) if question else frozenset()
+        for message in turn.messages:
+            sources = message_sources(message, asked, owner_user_id)
+            if sources is None:
+                yield PrivateUse(turn.started_at)
+            else:
+                yield from (PrivateUse(turn.started_at, scope) for scope in _private(sources, group_id))
 
 
-def _unproven_shared_turns(turns, group_id, checked_ids):
+def _uses_of_shared_turns(turns, group_id, checked_ids):
     """The same for what people see of a shared conversation.
 
     An answer there is a copy of one in the hidden conversation, which is checked with the question that
@@ -321,12 +371,13 @@ def _unproven_shared_turns(turns, group_id, checked_ids):
             asked = {**message, "metadata": {
                 name: value for name, value in metadata.items() if name != "ai_invocation_target"
             }}
-            if not _is_a_persons(message) or not used_only_the_case(asked, group_id, "none"):
-                yield turn.started_at
+            sources = message_sources(asked, frozenset(), "") if _is_a_persons(message) else None
+            if sources is None or _private(sources, group_id):
+                yield PrivateUse(turn.started_at)
 
 
-def private_message_times(stores, shown_store, group_id):
-    """When the turns began whose messages used something private, or can't show that they didn't.
+def private_uses(stores, shown_store, group_id, owner_user_id):
+    """Every private thing that went into these messages, or may have.
 
     ``stores`` maps a store key to its messages: what people see and, for a shared conversation, the
     hidden one behind it.
@@ -335,16 +386,55 @@ def private_message_times(stores, shown_store, group_id):
     checked_ids = {
         _text(message.get("id")) for name, messages in stores.items() if name != shown_store for message in messages
     }
-    times = []
+    uses = []
     for store_key, messages in stores.items():
         shown = shared and store_key == shown_store
         turns = split_turns(messages, shared=shown, owner_user_id="")
         if turns is None:
-            return [_ALWAYS]
-        times.extend(
-            _unproven_shared_turns(turns, group_id, checked_ids) if shown else _unproven_turns(turns, group_id)
+            return [PrivateUse(_ALWAYS)]
+        uses.extend(
+            _uses_of_shared_turns(turns, group_id, checked_ids) if shown
+            else _uses_of_turns(turns, group_id, owner_user_id)
         )
-    return times
+    return uses
+
+
+def used_scopes(uses):
+    """The workspaces these uses name, as stored pairs, or ``None`` when one of them can't be named."""
+    scopes = {use.scope for use in uses}
+    return None if None in scopes else [list(scope) for scope in sorted(scopes)]
+
+
+# ---------------------------------------------------------------------------
+# What a member said about combining a case with something else
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class SourcesAnswer:
+    """A person's answer to whether the teams of ``group_ids`` may read what is taken from ``scopes``."""
+
+    user_id: str
+    answered_at: datetime
+    agreed: bool
+    group_ids: frozenset
+    scopes: frozenset
+
+
+def covered_scopes(answers, group_id, user_id, at):
+    """The workspaces this person had agreed to by ``at`` for this case. A later refusal takes back what it names."""
+    given = [
+        answer for answer in answers or []
+        if user_id and answer.user_id == user_id and group_id in answer.group_ids
+        and answer.answered_at is not None and answer.answered_at <= at
+    ]
+    covered = set()
+    # Of two answers with the same time, the refusal counts.
+    for answer in sorted(given, key=lambda answer: (answer.answered_at, answer.agreed is not True)):
+        if answer.agreed is True:
+            covered |= answer.scopes
+        else:
+            covered -= answer.scopes
+    return covered
 
 
 @dataclass
@@ -361,14 +451,16 @@ class CaseConversation:
     conversations: list
     usage_rows: list
     complete: bool
+    # What the person was asked about combining the case with something else, and what they said.
+    answers: list = field(default_factory=list)
 
     @property
     def shared(self):
         return self.shown_store.startswith(f"{SHARED_STORE}:")
 
 
-def _private_scopes(record, turns):
-    """When each workspace that isn't this case was first used."""
+def _listed_uses(record, turns):
+    """Each workspace that isn't this case, from the turn that first used it."""
     listed = {}
     for row in record.usage_rows:
         scope = (_text(row.get("scope_type")), _text(row.get("scope_id")))
@@ -381,22 +473,33 @@ def _private_scopes(record, turns):
             listed.setdefault(scope, _ALWAYS)
         # A fork takes over text without its sources, and the others name private items without a time.
         if any(conversation.get(name) for name in ("forked_from", "used_m365_items", "m365_working_memory", "workflow_id")):
-            yield _ALWAYS
+            yield PrivateUse(_ALWAYS)
     # A copied message names what had been used when it was copied, which can be long after it was said.
     # It counts only for what nothing else lists any more.
     for message in (message for messages in record.stores.values() for message in messages):
         for entry in _mapping(message.get("case_record")).get("other_scopes") or []:
-            if (_text(_mapping(entry).get("scope_type")), _text(_mapping(entry).get("scope_id"))) not in listed:
-                yield parse_time(message.get("timestamp")) or _ALWAYS
+            scope = (_text(_mapping(entry).get("scope_type")), _text(_mapping(entry).get("scope_id")))
+            if scope not in listed:
+                yield PrivateUse(parse_time(message.get("timestamp")) or _ALWAYS, scope)
     ends = [
         max(turn.last_at, turns[index + 1].started_at) if index + 1 < len(turns) else _NEVER
         for index, turn in enumerate(turns)
     ]
-    for (scope_type, scope_id), used_at in listed.items():
-        if scope_type == "public" or (scope_type, scope_id) == ("group", record.group_id):
+    for scope, used_at in listed.items():
+        if scope[0] == "public" or scope == ("group", record.group_id):
             continue
         # The turn that was running then used it. An answer is stored after what it used.
-        yield next((turn.started_at for turn, end in zip(turns, ends) if used_at <= end), used_at)
+        yield PrivateUse(next((turn.started_at for turn, end in zip(turns, ends) if used_at <= end), used_at), scope)
+
+
+def _earlier_uses(earlier):
+    """What had been used before the record began, from the header. Nothing says when, so from the start."""
+    if earlier.get("used_other_sources") is False:
+        return []
+    scopes = earlier.get("other_sources")
+    if not isinstance(scopes, list) or not scopes or not all(isinstance(scope, list) and len(scope) == 2 for scope in scopes):
+        return [PrivateUse(_ALWAYS)]
+    return [PrivateUse(_ALWAYS, tuple(scope)) for scope in scopes]
 
 
 def readable_turns(record, told_at):
@@ -418,19 +521,27 @@ def readable_turns(record, told_at):
     started_at = None if None in began else min(began)
     writers = {*(turn.author for turn in turns if any(map(_is_a_persons, turn.messages))), *(earlier.get("writers") or [])}
     opens = (
-        record.complete and earlier.get("used_other_sources") is False and earlier.get("start_known") is True
+        record.complete and earlier.get("start_known") is True
         and record.legal_since is not None and record.since is not None and "" not in writers
         and conversation_opens(started_at, [told_at.get(writer) for writer in writers])
     )
-    # From here on the conversation may hold something private.
-    private_since = min([
-        *private_message_times(record.stores, record.shown_store, record.group_id), *_private_scopes(record, turns),
-    ], default=_NEVER)
+    uses = [
+        *_earlier_uses(earlier), *_listed_uses(record, turns),
+        *private_uses(record.stores, record.shown_store, record.group_id, record.owner_user_id),
+    ]
+    # Others in a shared conversation were not asked, and its answers don't say whose documents they used.
+    answers = [] if record.shared else record.answers
+
+    def nothing_uncovered(turn):
+        """A later answer can repeat what an earlier one took, so everything used by then has to be covered."""
+        covered = covered_scopes(answers, record.group_id, record.owner_user_id, turn.started_at)
+        return all(use.scope in covered for use in uses if use.since <= turn.last_at)
+
     return [
         (turn, bool(
             opens and turn.author and told_at.get(turn.author)
             and turn.started_at >= max(record.legal_since, record.since, told_at[turn.author])
-            and turn.last_at < private_since
+            and nothing_uncovered(turn)
         ))
         for turn in turns
     ]

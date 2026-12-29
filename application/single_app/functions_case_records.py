@@ -2,10 +2,10 @@
 """The case record: a legal workspace's own copy of the conversations that use it.
 
 A conversation that uses a legal workspace belongs to the case as well as to the person who had it.
-The The copy stays when that person removes the conversation from their own list. Having a copy shows
+The copy stays when that person removes the conversation from their own list. Having a copy shows
 nobody anything: ``functions_case_reading`` decides what of it a reader gets.
 
-``sync_case_record`` is the only writer. It does not hook the places that save or change messages,
+``sync_case_record`` is the only writer of a copy. It does not hook the places that save or change messages,
 because there are dozens and the next one would be missed. It reads back what was stored since the
 last time, by Cosmos's own ``_ts`` and ``_etag``, so a mask, a retry or a withdrawn answer is picked
 up whatever code wrote it. It can run twice, late, or at the same time as another one.
@@ -19,7 +19,8 @@ Items, in the container ``case_conversation_records``:
 - ``group:<id>|<conversation id>``: one partition for each case and conversation. ``record`` is the
   header, and every other item is one stored conversation, message or processing note, unchanged.
 - ``conversation:<id>``: ``cases`` names the records a conversation is in, so a turn can find them
-  with one read.
+  with one read. Beside it is one item for each answer its member gave about combining a case with
+  something else. An answer is only ever added, never changed.
 
 ``config`` is loaded inside functions, as in ``functions_workspace_conversation_usage``.
 """
@@ -38,7 +39,7 @@ from azure.cosmos.exceptions import (
 
 from functions_appinsights import log_event
 from functions_case_reading_policy import (
-    SHARED_STORE, CaseConversation, private_message_times, start_is_known, writers_of,
+    SHARED_STORE, CaseConversation, SourcesAnswer, private_uses, start_is_known, used_scopes, writers_of,
 )
 from functions_case_record_policy import (
     belongs_to_record, case_records_enabled, holds_its_content, keeps_case_record, parse_time, turn_start,
@@ -56,6 +57,7 @@ HEADER_ID = 'record'
 POINTER_ID = 'cases'
 HEADER_TYPE = 'case_record'
 POINTER_TYPE = 'case_record_pointer'
+ANSWER_TYPE = 'case_sources_answer'
 KIND_CONVERSATION = 'conversation'
 KIND_MESSAGE = 'message'
 KIND_THOUGHT = 'thought'
@@ -488,6 +490,7 @@ def _earlier_facts(group, conversation_id, conversations, since, charge):
         first[store_key] = [found[first_id]] if first_id in found else []
     shown_store = _shown_store(list(conversations), conversation_id)
     shown = conversations.get(shown_store) or {}
+    uses = private_uses(earlier, shown_store, group['id'], _text(shown.get('user_id')))
     return {
         'started_at': min(times).isoformat() if times else None,
         'start_known': all(start_is_known(messages) for messages in first.values() if messages) and any(first.values()),
@@ -495,7 +498,9 @@ def _earlier_facts(group, conversation_id, conversations, since, charge):
             earlier.get(shown_store) or [], shared=shown_store.startswith(f'{SHARED_STORE}:'),
             owner_user_id=_text(shown.get('user_id')),
         ),
-        'used_other_sources': bool(private_message_times(earlier, shown_store, group['id'])),
+        'used_other_sources': bool(uses),
+        # Which ones, or None when one of them can't be named.
+        'other_sources': used_scopes(uses),
     }
 
 
@@ -815,7 +820,45 @@ def load_case_conversation(group, conversation_id, usage):
         owner_user_id=_text(shown.get('created_by_user_id') or shown.get('user_id')), stores=stores,
         conversations=conversations, usage_rows=_usage_rows(header['pointers'], None),
         complete=not header['too_large'] and (header.get('sync') or {}).get('pending') is False,
+        answers=read_sources_answers(conversation_id),
     )
+
+
+# ---------------------------------------------------------------------------
+# What a member answered about combining a case with something else
+# ---------------------------------------------------------------------------
+
+def save_sources_answer(conversation_id, user_id, *, agreed, group_ids, scopes):
+    """Store one answer. The same answer given again keeps the time of the first one."""
+    said = {
+        'user_id': user_id, 'agreed': agreed is True, 'group_ids': sorted(group_ids),
+        'scopes': [{'scope_type': scope_type, 'scope_id': scope_id} for scope_type, scope_id in sorted(scopes)],
+    }
+    try:
+        _container().create_item(body={
+            'id': f'answer|{_content_hash(said)}', 'record_key': pointer_key(conversation_id), 'type': ANSWER_TYPE,
+            'schema_version': CASE_RECORD_SCHEMA_VERSION, 'conversation_id': conversation_id, **said,
+            'answered_at': _now().isoformat(),
+        })
+    except CosmosResourceExistsError:
+        return
+
+
+def read_sources_answers(conversation_id):
+    """Every answer given in a conversation, oldest first."""
+    rows = _query(
+        _container(),
+        'SELECT c.user_id, c.agreed, c.group_ids, c.scopes, c.answered_at FROM c '
+        'WHERE c.record_key = @record_key AND c.type = @type',
+        {'@record_key': pointer_key(conversation_id), '@type': ANSWER_TYPE}, None, pointer_key(conversation_id),
+    )
+    return [
+        SourcesAnswer(
+            user_id=row['user_id'], answered_at=parse_time(row['answered_at']), agreed=row['agreed'] is True,
+            group_ids=frozenset(row['group_ids']),
+            scopes=frozenset((scope['scope_type'], scope['scope_id']) for scope in row['scopes']),
+        ) for row in sorted(rows, key=lambda row: row['answered_at'])
+    ]
 
 
 # ---------------------------------------------------------------------------

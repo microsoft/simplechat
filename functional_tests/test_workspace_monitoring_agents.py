@@ -2,8 +2,8 @@
 # test_workspace_monitoring_agents.py
 """
 Functional test for the group's agents as a source of monitoring.
-Version: 1.0.482
-Implemented in: 1.0.482
+Version: 1.0.490
+Implemented in: 1.0.490
 
 This test ensures that monitoring asks only the group's own agents, that an action that needs a person
 to sign in is left out with its reason, that an agent is given only the functions that are known to only
