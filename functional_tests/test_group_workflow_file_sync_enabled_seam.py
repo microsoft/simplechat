@@ -60,6 +60,7 @@ ROUTE_FUNCTIONS = (
     "get_group_workflow_file_sync_sources",
     "save_group_workflow_route",
     "_workflow_definition_response",
+    "_group_workflow_response",
 )
 FILE_SYNC_NAMES = (
     "FILE_SYNC_ADMIN_VISIBLE_SOURCE_TYPES", "FILE_SYNC_DEFAULTS", "FILE_SYNC_KNOWN_SOURCE_TYPES",
@@ -138,6 +139,8 @@ class SeamRoutes:
             return role
 
         namespace = {
+            "tagging_tasks": __import__("functions_workflow_tagging_policy").tagging_tasks,
+            "is_tagging_action": __import__("functions_workflow_tagging_policy").is_tagging_action,
             "request": request, "jsonify": jsonify, "logging": logging,
             "log_event": lambda *args, **kwargs: None,
             "get_current_user_id": lambda: OWNER_ID,

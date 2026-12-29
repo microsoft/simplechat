@@ -27,6 +27,9 @@ from functions_workflow_limits import (
     validate_workflow_min_schedule_interval_seconds,
 )
 from functions_workflow_schedules import build_workflow_schedule_editor_options
+from functions_workflow_tagging_policy import (
+    BLOCKED_MESSAGES, BLOCKED_MESSAGES_FOR_AUTHOR, documents_per_run, tagging_enabled,
+)
 
 
 def workflow_assist_available(settings, *, user_roles=None, group_id=""):
@@ -341,6 +344,15 @@ def get_workflow_editor_options(user_id, settings, *, group_id=""):
             if can_manage and settings.get('enable_collaborative_conversations') is True else []
         ),
     ))
+    if tagging_enabled(settings):
+        from functions_workflow_tagging_access import tagging_refusal
+
+        blocked = tagging_refusal({'user_id': user_id, 'group_id': group_id}, settings=settings)
+        options['document_actions']['tag'] = {
+            'enabled': True, 'workflow_max_documents': documents_per_run(settings),
+            # Why this person can't save a task that tags documents here.
+            **({'refusal': BLOCKED_MESSAGES_FOR_AUTHOR.get(blocked, BLOCKED_MESSAGES[blocked])} if blocked else {}),
+        }
     options['workflow_assist_available'] = can_manage and workflow_assist_available(
         settings, user_roles=user_roles, group_id=group_id,
     )

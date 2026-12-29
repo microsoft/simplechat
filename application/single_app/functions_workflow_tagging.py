@@ -106,17 +106,21 @@ def _retries(mark, wanted):
     return {
         document_id: list(tried) for document_id, tried in (retry if isinstance(retry, dict) else {}).items()
         if isinstance(tried, (list, tuple)) and len(tried) == 2 and all(type(count) is int for count in tried)
-        and tried[0] < RUNS_PER_DOCUMENT and tried[1] < LOOKS_PER_DOCUMENT
+        and _tried_again(tried)
     }
 
 
-def _decide(services, tagging, handles, document, usage):
+def _tried_again(tried):
+    return tried[0] < RUNS_PER_DOCUMENT and tried[1] < LOOKS_PER_DOCUMENT
+
+
+def _decide(complete, check, tagging, handles, document, usage):
     """The checked answer about one document."""
     schema = answer_schema(handles)
     messages = document_messages(tagging, handles, document)
     for attempt in range(2):
-        reply, used = services.complete(messages, schema)
-        services.check()
+        reply, used = complete(messages, schema)
+        check()
         usage.append(used)
         answer, findings = read_answer(reply, handles, tagging['max_tags_per_document'])
         if answer is not None:
@@ -135,7 +139,7 @@ def _tag_one(services, tagging, handles, item, usage):
     try:
         document = services.read(item['id'])
         outcome['file_name'] = document.get('file_name') or outcome['file_name']
-        answer = _decide(services, tagging, handles, document, usage)
+        answer = _decide(services.complete, services.check, tagging, handles, document, usage)
         added = services.add_tags(item['id'], answer['tags'], answer['why']) if answer['tags'] else []
     except DocumentSkipped as skipped:
         return {**outcome, 'state': SKIPPED, 'code': skipped.code, 'tried': [item['tried'][0], item['tried'][1] + 1]}
@@ -144,6 +148,40 @@ def _tag_one(services, tagging, handles, item, usage):
     except ModelUnavailable:
         return {**outcome, 'state': FAILED, 'code': 'model_unavailable', 'tried': [item['tried'][0] + 1, item['tried'][1]]}
     return {**outcome, 'state': TAGGED if added else UNCHANGED, 'tags': added, 'why': answer['why']}
+
+
+def try_document(tagging, document_id, *, tags, read, complete):
+    """What the task would do with one document, for its author. Asks the model as a run does and saves nothing."""
+    if not tags:
+        raise TaggingBlocked(BLOCKED_NO_TAGS)
+    tried = {'document_id': document_id, 'file_name': '', 'state': UNCHANGED, 'tags': [], 'why': '', 'code': None, 'message': ''}
+    try:
+        document = read(document_id)
+        tried['file_name'] = document['file_name']
+        answer = _decide(complete, lambda: None, tagging, tag_handles(tags), document, [])
+    except (DocumentSkipped, DocumentFailed) as problem:
+        state = SKIPPED if isinstance(problem, DocumentSkipped) else FAILED
+        return {**tried, 'state': state, 'code': problem.code, 'message': {**SKIP_MESSAGES, **FAIL_MESSAGES}[problem.code]}
+    except ModelUnavailable:
+        return {**tried, 'state': FAILED, 'code': 'model_unavailable', 'message': FAIL_MESSAGES['model_unavailable']}
+    new = [tag for tag in answer['tags'] if tag not in document['tags_it_already_has']]
+    return {
+        **tried, 'state': TAGGED if new else UNCHANGED, 'tags': new, 'why': answer['why'],
+        'already_has': [tag for tag in answer['tags'] if tag not in new],
+    }
+
+
+def retry_given_up(mark, outcomes):
+    """``(mark, count)`` with the documents a run gave up on to be tried again, as if they never had been."""
+    given_up = [
+        outcome['document_id'] for outcome in outcomes
+        if outcome['state'] == FAILED and outcome['tried'][0] >= RUNS_PER_DOCUMENT
+    ]
+    retry = {**{identity: [0, 0] for identity in given_up}, **{
+        identity: tried for identity, tried in (mark.get('retry') or {}).items()
+        if identity not in given_up or tried[0] < RUNS_PER_DOCUMENT
+    }}
+    return {**mark, 'retry': dict(list(retry.items())[:UNFINISHED_KEPT])}, len(given_up)
 
 
 def _batch(services, tagging, handles, items):
@@ -244,7 +282,8 @@ def run_tagging_task(services, tagging, *, limit, now=time.monotonic):
         usage.append(done['usage'])
         for item, outcome in zip(batch, done['outcomes']):
             pending.pop(item['id'], None)
-            if outcome['state'] == FAILED or outcome['code'] in SKIPPED_FOR_NOW:
+            # One the task gives up on isn't kept, so a later run with nothing new ends before it starts.
+            if (outcome['state'] == FAILED or outcome['code'] in SKIPPED_FOR_NOW) and _tried_again(outcome['tried']):
                 retry[item['id']] = outcome['tried']
             if 'time' in item:
                 position = item
@@ -282,7 +321,7 @@ def _summary(chosen, items, outcomes, stopped_by):
         'given_up': sum(outcome['state'] == FAILED and outcome['tried'][0] >= RUNS_PER_DOCUMENT for outcome in outcomes),
         'waiting': len(items) - len(outcomes) + chosen['left'] + (window.get('remaining') or 0),
         'waiting_exact': bool(window.get('remaining_exact', True)),
-        'passed_over': window.get('passed_over') or 0, 'stopped_by': stopped_by, 'window': window,
+        'runs_per_document': RUNS_PER_DOCUMENT, 'passed_over': window.get('passed_over') or 0, 'stopped_by': stopped_by, 'window': window,
     }
 
 

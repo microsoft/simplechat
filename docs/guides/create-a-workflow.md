@@ -951,6 +951,45 @@ tag after a run has passed its upload time isn't picked up.
 
 Group workflow tasks can select only their own group workspace.
 
+### Tag documents automatically
+
+From **1.0.492**, a task can add tags to documents for you, following rules you
+write. Run it every day with **Since the last successful run**, and new documents
+are sorted as they arrive. Your administrator has to allow it first.
+
+{% include media.html src="guides/create-a-workflow-tags.png"
+                      alt="The Choose tags dialog. A sentence at the top describes what the task adds. Below it are the rules, the three tags the task can add with a limit for each document, and the result of trying the rules on five documents, with the tags each would get and why."
+                      title="Choose a task's tags"
+                      capture="In V2, edit a workflow whose task has the Tag documents action, choose Change tags, write rules, add three tags and choose Try it. Use sample data." %}
+
+1. **Choose the action.** In the task, set **Document action** to **Tag documents**.
+2. **Choose the documents.** Choose **Change documents**. To start with documents
+   that are already there, set the first run to **all documents in the workspace**.
+3. **Write your rules.** Choose **Choose tags** and say when each tag should be
+   added, the way you would explain it to a new colleague.
+4. **Add the tags.** Pick tags the workspace already has, and how many each
+   document can get.
+5. **Try it.** Choose **Try it** to see what the task would add to a few documents.
+   It doesn't change them. Adjust your rules until you like the result.
+6. **Save it.** Choose **Use these tags**, then **Save workflow**.
+{: .docs-steps}
+
+The task only adds tags, and only in the workflow's own workspace. A run reads up
+to the number of documents your administrator set, oldest first, and the next run
+goes on from there.
+
+Afterwards, open the run to see how many documents were tagged, got no tags, were
+skipped or failed. Choose a number to see those documents and the reason for each.
+A document that fails is tried again by the next runs. After three it is left out
+until you choose **Try it again**.
+
+If you change the rules or tags later, you're asked whether the task should read
+the documents it has already read again.
+
+A group's workflow tags as the person shown on its page. If that person can no
+longer tag documents in the group, the workflow stops and the group's Owner and
+Admins are told. One of them can choose **Run as me** to carry on.
+
 ### Build a useful document filter
 
 Choose **File name, type, classification, author or keyword** to filter by

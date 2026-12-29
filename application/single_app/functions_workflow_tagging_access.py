@@ -28,8 +28,8 @@ from functions_notifications import create_notification
 from functions_settings import get_settings
 from functions_workflow_tagging import DocumentFailed, DocumentSkipped, TaggingBlocked
 from functions_workflow_tagging_policy import (
-    BLOCKED_AGREEMENT, BLOCKED_ARCHIVED, BLOCKED_ARCHIVING, BLOCKED_MESSAGES, BLOCKED_NO_TAGS, BLOCKED_NO_WORKSPACE,
-    BLOCKED_OFF, BLOCKED_PERMISSION, BLOCKED_READ_ONLY, TaggingContractError, is_tagging_action, tagging_enabled, tagging_tasks,
+    BLOCKED_AGREEMENT, BLOCKED_ARCHIVED, BLOCKED_ARCHIVING, BLOCKED_MESSAGES, BLOCKED_MESSAGES_FOR_AUTHOR,
+    BLOCKED_NO_TAGS, BLOCKED_NO_WORKSPACE, BLOCKED_OFF, BLOCKED_PERMISSION, BLOCKED_READ_ONLY, TaggingContractError, is_tagging_action, tagging_enabled, tagging_tasks,
 )
 from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_workspace_agreement import require_workspace_agreement
@@ -135,12 +135,8 @@ def check_tagging_workflow(workflow, *, actor_user_id, existing_workflow=None):
             )
     if group_id:
         code = _group_refusal(group_id, actor_user_id, get_settings())
-        if code == BLOCKED_PERMISSION:
-            raise TaggingContractError(
-                code, 'Only the group\'s Owner, Admins and Document Managers can save a workflow that tags documents.',
-            )
         if code:
-            raise TaggingContractError(code, BLOCKED_MESSAGES[code])
+            raise TaggingContractError(code, BLOCKED_MESSAGES_FOR_AUTHOR.get(code, BLOCKED_MESSAGES[code]))
     before = {
         tag for _task, action in tagging_tasks(existing_workflow) for tag in (action.get('tagging') or {}).get('tags') or []
     }
@@ -281,6 +277,22 @@ def _log_document_error(stage, workflow, document_id, error):
     log_event('[WORKFLOW_TAGGING] A document could not be finished', extra={
         'stage': stage, 'workflow_id': workflow.get('id'), 'document_id': document_id, 'error_type': type(error).__name__,
     }, level=logging.ERROR, exceptionTraceback=True)
+
+
+def tagging_run_as(workflow, *, user_id, settings=None):
+    """Who a group's tagging workflow runs as, and why it can't run now, for the people who can see it."""
+    group = find_group_by_id(_group_id(workflow)) or {}
+    runs_as = str(workflow.get('user_id') or '')
+    person = next((user for user in group.get('users') or [] if user.get('userId') == runs_as), {})
+    owner = group.get('owner') or {}
+    name = person.get('displayName') or (owner.get('displayName') if owner.get('id') == runs_as else '') or ''
+    blocked = tagging_refusal(workflow, settings=settings)
+    return {
+        'name': name, 'is_you': runs_as == user_id, 'blocked': blocked, 'message': BLOCKED_MESSAGES.get(blocked, ''),
+        # Only a problem with the person is solved by running it as somebody else.
+        'can_take_over': runs_as != user_id and blocked in (None, BLOCKED_PERMISSION, BLOCKED_AGREEMENT)
+        and _group_refusal(_group_id(workflow), user_id, settings or get_settings()) is None,
+    }
 
 
 def workflow_tags_documents(workflow):

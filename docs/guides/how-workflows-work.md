@@ -60,7 +60,7 @@ use. A task can also name:
 
 - **Documents.** Chosen documents, a filter that picks the matching documents
   each time it runs, such as those added since the last run, or the files a File Sync changed. Document tasks can analyze,
-  compare, search, or merge them.
+  compare, search, or merge them, or add tags to them.
 - **Shared references.** Reference documents, and in personal workflows your
   own private conversations, read fresh on each run.
 - **Results of earlier tasks.** A task names which earlier task's output it

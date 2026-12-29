@@ -25,6 +25,7 @@ import {
 import { GlassButton } from '../ui/primitives';
 import { WorkflowExecutionInspector } from './WorkflowExecutionHistory';
 import { WorkflowRunItemPanel } from './WorkflowRunHistory';
+import { WorkflowTaggingResult } from './WorkflowTaggingResult';
 import { WorkflowRunDrawing } from './WorkflowTaskBuilder';
 
 const ICONS: Record<RunStepView['state'], LucideIcon> = {
@@ -183,8 +184,8 @@ function ItemDetails({ scope, workflowId, runId, taskId }: { scope: WorkflowScop
     ))}</div>;
 }
 
-function AccountStep({ scope, workflowId, runId, structured, id, title, view, row, picked, onPick }: {
-    scope: WorkflowScope; workflowId: string; runId: string; structured: boolean;
+function AccountStep({ scope, workflowId, runId, structured, canEdit, id, title, view, row, picked, onPick }: {
+    scope: WorkflowScope; workflowId: string; runId: string; structured: boolean; canEdit: boolean;
     id: string; title: string; view: RunStepView; row: WorkflowRunStepRow | undefined; picked: boolean; onPick: (id: string) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -206,6 +207,8 @@ function AccountStep({ scope, workflowId, runId, structured, id, title, view, ro
                     </div>
                     <p className={clsx('text-xs leading-5', TONES[view.tone])}>{view.badge}</p>
                     {view.detail && view.detail !== `${view.badge}.` ? <p className="text-xs leading-5 text-text-3">{view.detail}</p> : null}
+                    {row?.tagging ? <WorkflowTaggingResult key={row.completed_at ?? ''} scope={scope} workflowId={workflowId} runId={runId}
+                        taskId={row.task_id ?? id} numbers={row.tagging} canRetry={canEdit} /> : null}
                     {row && row.state !== 'not_reached' ? (
                         <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)}
                             className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-text-3 hover:text-text-1">
@@ -236,12 +239,14 @@ export interface WorkflowRunViewProps {
     refreshToken?: number;
     /** Side by side in the task builder; stacked on the workflow page. */
     layout?: 'side' | 'stacked';
+    /** Whether this person can change the workflow, for what a run lets them ask of the next one. */
+    canEdit?: boolean;
     /** The run's version, to tell the page an active run moved on. */
     onRuntimeVersion?: (version: number | undefined) => void;
 }
 
 export function WorkflowRunView({
-    scope, workflowId, runId, triggerLabel, refreshToken = 0, layout = 'stacked', onRuntimeVersion,
+    scope, workflowId, runId, triggerLabel, refreshToken = 0, layout = 'stacked', canEdit = true, onRuntimeVersion,
 }: WorkflowRunViewProps) {
     const { response, error, lost, retry } = useRunSteps(scope, workflowId, runId, refreshToken);
     const [picked, setPicked] = useState<string | null>(null);
@@ -285,7 +290,7 @@ export function WorkflowRunView({
                 </div>
                 <ol aria-label="Steps of this run" className={clsx('min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2', !side && 'max-h-[28rem]')}>
                     {account.map((item) => (
-                        <AccountStep key={item.id} scope={scope} workflowId={workflowId} runId={runId} structured={response.structured}
+                        <AccountStep key={item.id} scope={scope} workflowId={workflowId} runId={runId} structured={response.structured} canEdit={canEdit}
                             id={item.id} title={item.title} view={item.view} row={rows.get(item.id)}
                             picked={picked === item.id} onPick={setPicked} />
                     ))}

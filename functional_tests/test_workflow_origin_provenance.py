@@ -75,6 +75,8 @@ class OriginRoutes:
         self.harness = SaveParityHarness()
         self.definitions = self.harness.modules["functions_workflow_definitions"]
         namespace = {
+            "tagging_tasks": __import__("functions_workflow_tagging_policy").tagging_tasks,
+            "is_tagging_action": __import__("functions_workflow_tagging_policy").is_tagging_action,
             "request": request,
             "jsonify": jsonify,
             "logging": logging,
@@ -94,7 +96,7 @@ class OriginRoutes:
             "authorize_workflow_run_read": lambda *args, **kwargs: None,
             "AnalysisResultUnavailable": LookupError,
         }
-        names = {"save_user_workflow", "save_group_workflow_route", "_workflow_definition_response"}
+        names = {"save_user_workflow", "save_group_workflow_route", "_workflow_definition_response", "_group_workflow_response"}
         nodes = []
         for node in ast.walk(ast.parse(ROUTES_FILE.read_text(encoding="utf-8"))):
             if isinstance(node, ast.FunctionDef) and node.name in names and node.name not in {n.name for n in nodes}:

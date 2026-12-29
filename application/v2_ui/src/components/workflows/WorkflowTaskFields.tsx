@@ -7,8 +7,10 @@ import { GlassButton, Toggle } from '../ui/primitives';
 import { Pill } from '../workspace/primitives';
 import { WorkflowDocumentPicker } from './WorkflowDocumentPicker';
 import { WorkflowDocumentSelection } from './WorkflowDocumentSelection';
+import { WorkflowTaggingFields } from './WorkflowTaggingFields';
 import { WorkflowWorkspacePicker } from './WorkflowWorkspacePicker';
 import { defaultDocumentSelection } from '../../lib/workflowDocumentSelection';
+import { isTaggingTask, taggingActionFor, taggingOptions } from '../../lib/workflowTagging';
 import { WorkflowConditionEditor, WorkflowDecisionFields, WorkflowFlowInputs } from './WorkflowConditionEditor';
 import { useWorkflowFieldDrafts, type WorkflowFieldDraftOwner } from './WorkflowFieldDrafts';
 import { WorkflowChangedField, WorkflowItemChangeBadge } from './WorkflowChangeTracking';
@@ -1316,6 +1318,7 @@ function MergeActionFields({
 function DocumentActionFields({
     scope,
     task,
+    workflow,
     onChange,
     options,
     loops = [],
@@ -1325,6 +1328,7 @@ function DocumentActionFields({
 }: {
     scope: WorkflowScope;
     task: WorkflowTask;
+    workflow: WorkflowDefinition;
     onChange: (task: WorkflowTask) => void;
     options: WorkflowEditorOptions;
     loops?: WorkflowForEachNode[];
@@ -1468,7 +1472,7 @@ function DocumentActionFields({
     const syncedAnalyzeTargets = mode === 'analyze' && changedFileTargets && evidence.length === 0;
     const missingEvidence = needsSelectedEvidence && evidence.length === 0 && !syncedAnalyzeTargets;
     const missingComparison = mode === 'comparison' && (!comparison.left || comparison.right.length === 0);
-    const concreteAction = mode === 'none' || mode === 'merge' || mode === 'preserve' ? mode
+    const concreteAction = mode === 'tag_recent' ? 'tag' : mode === 'none' || mode === 'merge' || mode === 'preserve' ? mode
         : mode.startsWith('choose') ? 'choose' : mode.startsWith('search') ? 'search'
         : mode.startsWith('comparison') ? 'comparison' : 'analyze';
     const sourceMode = mode === 'current_item' ? 'current_item' : mode === 'search_relevance' ? 'relevance'
@@ -1512,6 +1516,7 @@ function DocumentActionFields({
         search: 'Retrieve relevant passages. Search does not promise complete document coverage.',
         comparison: 'Evaluate differences between a source document and its targets.',
         merge: 'Assemble compatible files into one output file.',
+        tag: 'Reads each matching document and adds the tags that fit your rules. It never removes a tag.',
         choose: 'Choose one supported action from this task’s goal and captured documents at run time. Missing or ambiguous details fail the task under its error policy. This adds a selection-model call, even when it chooses Merge.',
     };
 
@@ -1528,6 +1533,10 @@ function DocumentActionFields({
                         setSourceError('');
                         const nextMode = event.target.value;
                         if (nextMode === 'none') { setMode('none'); writeAction('none'); }
+                        else if (nextMode === 'tag') {
+                            setMode('tag_recent');
+                            onChange({ ...task, document_action: taggingActionFor(scope, task) });
+                        }
                         else selectSource(['recent', 'selected'].includes(sourceMode) ? sourceMode : 'selected', nextMode);
                     }}
                 >
@@ -1536,12 +1545,13 @@ function DocumentActionFields({
                     <option value="search">Search</option>
                     <option value="comparison">Compare</option>
                     {mergeEnabled || mode === 'merge' ? <option value="merge">Merge</option> : null}
+                    {(taggingOptions(options) && !insideLoop) || concreteAction === 'tag' ? <option value="tag">Tag documents</option> : null}
                     <option value="choose">Choose at run time</option>
                     {mode === 'preserve' ? <option value="preserve">Existing advanced action (preserved)</option> : null}
                 </select>
             </label>
             {descriptions[concreteAction] ? <p className="max-w-[72ch] text-sm leading-relaxed text-text-2">{descriptions[concreteAction]}</p> : null}
-            {!['none', 'preserve'].includes(concreteAction) ? <label className="block text-sm text-text-2">
+            {!['none', 'preserve', 'tag'].includes(concreteAction) ? <label className="block text-sm text-text-2">
                 Document source
                 <select aria-label="Document source" className={`${inputClass} mt-1`} value={sourceMode} onChange={(event) => selectSource(event.target.value)}>
                     <option value="selected">Selected documents</option>
@@ -1554,7 +1564,7 @@ function DocumentActionFields({
                         ? <option value="changed">Files changed by File Sync</option> : null}
                 </select>
             </label> : null}
-            {!['none', 'preserve'].includes(concreteAction) ? <p className="text-xs text-text-3">
+            {!['none', 'preserve', 'tag'].includes(concreteAction) ? <p className="text-xs text-text-3">
                 If you change the source, you choose the documents again. Changing only the action keeps them.
             </p> : null}
             {sourceError ? <p role="alert" className="text-sm text-danger">{sourceError}</p> : null}
@@ -1717,6 +1727,7 @@ function DocumentActionFields({
                         } })}>
                         Choose workspaces, tags and dates
                     </button>}
+                    {concreteAction === 'tag' ? <WorkflowTaggingFields scope={scope} task={task} workflow={workflow} options={options} onChange={onChange} /> : null}
                 </>
             ) : null}
             {mode === 'comparison' && evidence.length ? (
@@ -1877,7 +1888,8 @@ export function WorkflowTaskFields({
                         />
                     </WorkflowField>
                 </WorkflowChangedField>
-                <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'instructions')}>
+                {/* A task that tags documents follows its rules, which are written with its tags below. */}
+                {isTaggingTask(task) ? null : <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'instructions')}>
                     <WorkflowField label="Instructions" required htmlFor={instructionsId} width="full">
                         <textarea
                             id={instructionsId}
@@ -1893,9 +1905,9 @@ export function WorkflowTaskFields({
                             {task.instructions.length.toLocaleString()} / {WORKFLOW_TASK_INSTRUCTIONS_LIMIT.toLocaleString()} characters
                         </span>
                     </WorkflowField>
-                </WorkflowChangedField>
+                </WorkflowChangedField>}
             </WorkflowFieldList>
-            {!task.publication ? <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'chat_execution')}>
+            {!task.publication && !isTaggingTask(task) ? <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'chat_execution')}>
                 <WorkflowChatExecutionFields task value={task.chat_execution} workflow={workflow} options={options}
                     onChange={(chatExecution) => {
                         const next = { ...task };
@@ -1904,7 +1916,7 @@ export function WorkflowTaskFields({
                         onChange(next);
                     }} />
             </WorkflowChangedField> : null}
-            {draftWithAi && (!task.instructions.trim() || draftWithAi.message) ? (
+            {draftWithAi && !isTaggingTask(task) && (!task.instructions.trim() || draftWithAi.message) ? (
                 <div className="flex flex-wrap items-center gap-2">
                     {!task.instructions.trim() ? (
                         <GlassButton size="sm" disabled={draftWithAi.pending || draftWithAi.disabled} onClick={draftWithAi.onDraft}
@@ -1935,7 +1947,7 @@ export function WorkflowTaskFields({
                 </WorkflowChangedField>
             ) : null}
             {!task.publication ? <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'document_action')}>
-                <DocumentActionFields scope={scope} task={task} onChange={onChange} options={options}
+                <DocumentActionFields scope={scope} task={task} workflow={workflow} onChange={onChange} options={options}
                     changedFileTargets={workflowFileSyncProvidesAnalyzeTargets(workflow)}
                     workflowId={workflow.id}
                     insideLoop={Boolean(structuredNode && enclosingFlowLoopControls(workflow, structuredNode.id).length)}

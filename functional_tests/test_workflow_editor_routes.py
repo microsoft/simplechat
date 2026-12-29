@@ -64,6 +64,8 @@ def editor_api():
         "GROUP_WORKFLOW_MEMBER_ROLES": ("Owner", "Admin", "DocumentManager", "User"),
         "_prepare_workflow_url_access_payload": lambda payload, user_id: payload,
         "_get_current_user_info_with_roles": lambda: {},
+        "tagging_tasks": __import__("functions_workflow_tagging_policy").tagging_tasks,
+        "is_tagging_action": __import__("functions_workflow_tagging_policy").is_tagging_action,
         "get_workflow_editor_options": options,
         "save_personal_workflow": personal["save_personal_workflow"],
         "save_group_workflow": group["save_group_workflow"],
@@ -75,7 +77,7 @@ def editor_api():
     }
     helpers = {
         "_normalize_identifier", "_assert_group_workflow_feature_enabled",
-        "_workflow_definition_response",
+        "_workflow_definition_response", "_group_workflow_response",
         "_resolve_active_group_for_workflows", "_resolve_group_workflow_request_group",
         "_resolve_active_group_for_workflow_management",
     }

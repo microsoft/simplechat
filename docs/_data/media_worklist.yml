@@ -209,6 +209,10 @@
   shows: In V2, edit a workflow whose task uses Documents that match when the task runs, choose Change documents, pick two Any of tags, one None of tag and Since the last successful run. Use sample data.
 - page: /guides/create-a-workflow/
   source: docs/guides/create-a-workflow.md
+  file: guides/create-a-workflow-tags.png
+  shows: In V2, edit a workflow whose task has the Tag documents action, choose Change tags, write rules, add three tags and choose Try it. Use sample data.
+- page: /guides/create-a-workflow/
+  source: docs/guides/create-a-workflow.md
   file: guides/create-a-workflow-ask-ai.png
   shows: Open a saved personal workflow in the Modern interface editor at a wide window size, choose Ask AI, and send 'Run this at 7 AM on weekdays'. Capture the answered turn with its card and the highlighted schedule fields. Use sample data.
 - page: /guides/create-a-workflow/
