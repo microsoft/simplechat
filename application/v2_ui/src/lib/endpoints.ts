@@ -1820,7 +1820,17 @@ export interface TaskDocumentPreview {
     cutoff_ts: number;
     within_limit: boolean;
     advisory: true;
-    items: { document_id: string; file_name: string; scope_type: string; scope_id: string }[];
+    items: {
+        document_id: string; file_name: string; scope_type: string; scope_id: string;
+        /** When it was added or updated, in seconds. A document with no readable date has none. */
+        time?: number | null;
+        tags?: string[];
+    }[];
+    /** What a since-last-run window covers. `first_run` means this selection has no last run yet. */
+    window?: {
+        kind: string; from_ts: number; to_ts: number; remaining: number; remaining_exact: boolean;
+        more: boolean; passed_over: number; first_run: boolean;
+    };
 }
 export const previewTaskDocuments = (
     scope: import('./workflowEditor').WorkflowScope,
@@ -1829,6 +1839,9 @@ export const previewTaskDocuments = (
         recent_window_minutes: number;
         document_selection: import('./workflowDocumentSelection').TaskDocumentSelection;
         merge_kind?: string;
+        /** The saved workflow and task whose last run decides what is new. */
+        workflow_id?: string;
+        task_id?: string;
     },
     signal?: AbortSignal,
 ) => api.post<TaskDocumentPreview>(

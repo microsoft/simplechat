@@ -46,10 +46,10 @@ export function EndConversationAccess({ groupId, grant, own = false, onEnded }: 
             {asking ? (
                 <ConfirmDialog
                     title="End this access?"
-                    description={`${own ? 'You' : reader} will no longer be able to read these conversations. Reading them again needs a new request.`}
+                    description={`${own ? 'You' : reader} won't be able to read these conversations without a new request.`}
                     confirmLabel="End access" busy={busy} onConfirm={() => void end()} onClose={() => { if (!busy) setAsking(false); }}
                 >
-                    {error ? <SectionError message={error} /> : <p className="text-xs text-text-2">The record of this access is kept.</p>}
+                    {error ? <SectionError message={error} /> : <p className="text-xs text-text-2">This access will still show in the history.</p>}
                 </ConfirmDialog>
             ) : null}
         </>

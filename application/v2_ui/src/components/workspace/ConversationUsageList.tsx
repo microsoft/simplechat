@@ -57,8 +57,8 @@ type RowAccess =
     | { state: 'unreadable' };
 
 function whyUnreadable(row: ConversationUsageRow): string {
-    if (row.conversation_kind === 'workflow_run') return "Can't be read: it is a workflow run";
-    return row.conversation_state === 'archived' ? "Can't be read: it was archived" : "Can't be read: it was deleted";
+    if (row.conversation_kind === 'workflow_run') return "Workflow runs can't be opened";
+    return row.conversation_state === 'archived' ? "Archived conversations can't be opened" : "Deleted conversations can't be opened";
 }
 
 function RowReading({ row, groupId, access, onRead, onChoose }: {
@@ -353,8 +353,8 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                 </GlassButton>
             </form>
             <p className="text-xs text-text-3">
-                Titles, people, dates and documents only, never what was said. Opening or exporting this list is recorded in the activity log.
-                {offersReading ? ' Reading a conversation needs approval from a different person.' : ''}
+                This list shows titles, people, dates and documents. Viewing or exporting it is recorded in the activity log.
+                {offersReading ? ' To read a conversation, you need approval from someone else.' : ''}
             </p>
             {grantsError ? (
                 <SectionError message={grantsError} action={<GlassButton size="sm" onClick={refreshGrants}>Check again</GlassButton>} />
@@ -367,7 +367,7 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                 <EmptyState icon={<MessagesSquare size={28} />}
                     title={filtered ? 'No matching conversations' : 'No conversations yet'}
                     description={filtered ? 'Try a different title, state or date range.'
-                        : "Conversations appear here once they use this workspace's documents. Earlier ones are added in the background."} />
+                        : "Conversations show up here after they use this workspace's documents. Older ones may take a while to appear."} />
             ) : (
                 <>
                     <p role="status" className="text-xs text-text-3">

@@ -74,14 +74,14 @@ export function ConversationAccessDetails({ approval }: { approval: ApprovalRequ
                 <Line icon={<Clock size={15} className="mt-0.5 shrink-0 text-text-3" aria-hidden="true" />}>
                     <strong>For {lasts} {lasts === 1 ? 'day' : 'days'}</strong>{approving ? `, until ${shortDate(approving.expires_at)} if approved now` : ' from approval'}
                 </Line>
-                <Line icon={<Check size={15} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />}>Can read. Each conversation opened is recorded.</Line>
-                <Line icon={<X size={15} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />}>Can't change, export or join, or see masked text or attached files.</Line>
+                <Line icon={<Check size={15} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />}>They can read the conversations, and each one they open is recorded.</Line>
+                <Line icon={<X size={15} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />}>They can&apos;t change, export or join them, and masked text and attached files stay hidden.</Line>
             </ul>
             <section>
                 <h3 className="text-sm font-semibold text-text-1">Conversations</h3>
                 {asked.coverage?.mode === 'workspace' ? (
                     <p className="mt-1 text-sm text-text-2">
-                        Every conversation that used the group's documents up to {formatDateTime(asked.coverage.as_of)}: {asked.conversation_count ?? 0} when this was asked.
+                        Every conversation that had used the group&apos;s documents by {formatDateTime(asked.coverage.as_of)} ({asked.conversation_count ?? 0} in total).
                     </p>
                 ) : (
                     <ul className="mt-2 max-h-72 divide-y divide-edge overflow-y-auto rounded-xl border border-edge text-sm" aria-label="Conversations">
@@ -131,17 +131,17 @@ export function TellPeopleChoice({ approval, value, disabled, onChange }: {
 }) {
     const { owner_notice: rule, if_approved: approving } = contextOf(approval);
     if (!askedFor(approval).people_to_tell?.count) {
-        return <Notice testId="v2-approval-notify-rule">Nobody else is in these conversations, so there is nobody to tell.</Notice>;
+        return <Notice testId="v2-approval-notify-rule">There&apos;s nobody else in these conversations to notify.</Notice>;
     }
     const people = peopleToTell(approval);
     if (!approverDecidesNotice(approval)) {
-        const sentence = `${people} ${rule === 'always' ? 'will' : 'will not'} be told that this can be read. An administrator chose this.`;
+        const sentence = `${people} ${rule === 'always' ? 'will' : 'will not'} be notified, based on your administrator's settings.`;
         return <Notice testId="v2-approval-notify-rule">{sentence.charAt(0).toUpperCase() + sentence.slice(1)}</Notice>;
     }
     return (
         <fieldset>
             <legend className="text-sm font-semibold break-words text-text-1">
-                Tell {people}? <span className="font-normal text-text-3">Choose one to approve</span>
+                Tell {people}? <span className="font-normal text-text-3">Choose one before you approve</span>
             </legend>
             <div className="mt-2 grid items-start gap-3 sm:grid-cols-2">
                 <Choice checked={value === true} disabled={disabled} onChoose={() => onChange(true)} testId="v2-approval-notify-owner"
@@ -155,7 +155,7 @@ export function TellPeopleChoice({ approval, value, disabled, onChange }: {
                 </Choice>
                 <Choice checked={value === false} disabled={disabled} onChoose={() => onChange(false)} testId="v2-approval-notify-nobody"
                     icon={<BellOff size={14} aria-hidden="true" />} title="Don't tell them">
-                    <span className="text-xs text-text-2">Nobody is notified. The record shows that you chose this.</span>
+                    <span className="text-xs text-text-2">They won&apos;t get a notification, and your choice is saved with the approval.</span>
                 </Choice>
             </div>
         </fieldset>

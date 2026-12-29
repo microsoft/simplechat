@@ -130,7 +130,7 @@ def test_a_member_reads_the_case_and_edits_nothing(case_ui):  # noqa: F811
     section = open_case(case_ui)
     for text in ("C-7", "Lee Investigator", "R-1, R-2", "District", "Only the Owner or an Admin"):
         expect(section).to_contain_text(text)
-    expect(section.get_by_role("note")).to_contain_text("Nothing has been deleted")
+    expect(section.get_by_role("note")).to_contain_text("Review what should happen to its records")
     expect(section.get_by_role("link", name="C-8")).to_have_attribute("href", "/v2/groups/case-2")
     expect(section.get_by_role("textbox")).to_have_count(0)
     expect(section.get_by_role("button")).to_have_count(0)

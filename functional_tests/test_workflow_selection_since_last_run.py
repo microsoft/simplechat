@@ -2,7 +2,7 @@
 # test_workflow_selection_since_last_run.py
 """
 Functional test for the since-last-run window of a workflow task's document selection.
-Version: 1.0.470
+Version: 1.0.483
 Implemented in: 1.0.470
 
 This test ensures that a task can read only the documents added since its last good run: the first
@@ -117,8 +117,9 @@ def test_the_window_is_a_closed_object_and_an_unknown_kind_is_refused_by_name():
     assert normalized['window'] == {'kind': 'since_last_run', 'first_run_minutes': 1440}
     assert normalized['time_basis'] == 'added'
     for window, code in [
-        ({'kind': 'none'}, 'document_selection_window_unsupported'),
-        ({'kind': 'between', 'from': 1, 'to': 2}, 'document_selection_window_unsupported'),
+        ({'kind': 'until_told'}, 'document_selection_window_unsupported'),
+        ({'kind': 'none', 'minutes': 5}, 'document_selection_window_invalid'),
+        ({'kind': 'between', 'from': 1, 'to': 2}, 'document_selection_window_invalid'),
         ({'kind': 'since_last_run', 'minutes': 5}, 'document_selection_window_invalid'),
         ({'kind': 'since_last_run', 'first_run_minutes': 0}, 'document_selection_window_invalid'),
         ({'kind': 'since_last_run', 'first_run_minutes': True}, 'document_selection_window_invalid'),

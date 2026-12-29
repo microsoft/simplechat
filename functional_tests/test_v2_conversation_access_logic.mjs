@@ -87,7 +87,7 @@ assert.deepEqual(listWithheld({
     messages: [{ role: 'user', masked: 'all' }, { role: 'assistant', masked: 'part' }, { role: 'file' }, { role: 'image' }],
 }), [
     'Masked text in 2 messages', 'Content of 1 attached file', '1 image',
-    "1 turn that did not use this group's documents", 'The rest of this very long conversation',
+    "1 question that didn\u2019t use this group's documents", 'The rest of this very long conversation',
 ]);
 
 // The time left is never overstated, and the last day stands out.
@@ -116,7 +116,7 @@ assert.deepEqual(maskedPlaces({ role: 'user', content: marked }), []);
 assert.deepEqual(maskedPlaces({ role: 'user', masked: 'part' }), []);
 
 // People are told their conversations can be read, only where that is possible.
-const reading = /only if a different person approves/;
+const reading = /for a limited time if someone else approves/;
 assert.match(workspaceConversationNotice(on, 'group'), reading);
 assert.doesNotMatch(workspaceConversationNotice(listed, 'group'), reading);
 assert.doesNotMatch(workspaceConversationNotice(on, 'public'), reading);

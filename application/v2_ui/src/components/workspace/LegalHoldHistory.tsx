@@ -21,11 +21,11 @@ function describe(entry: HoldHistoryEntry): { title: string; detail: string } {
     if (entry.kind === 'placed') return { title: `Hold placed by ${by}`, detail: '' };
     const item = `\u201c${entry.item_title || `a ${entry.item_type || 'kept item'}`}\u201d`;
     const [done, asked] = entry.kind === 'release'
-        ? ['Hold released', 'Release of the hold'] : [`Deleted ${item}`, `Deleting ${item}`];
+        ? ['Hold released', 'Hold release'] : [`Deleted ${item}`, `Deleting ${item}`];
     const decided = entry.decided_by || 'someone';
     switch (entry.status) {
         case 'done': return { title: done, detail: `Asked by ${by}, approved by ${decided}` };
-        case 'waiting': return { title: `${asked} requested by ${by}`, detail: `Waiting for a different person, until ${day(entry.expires_at)}` };
+        case 'waiting': return { title: `${asked} requested by ${by}`, detail: `Waiting for approval until ${day(entry.expires_at)}` };
         case 'denied': return { title: `${asked} denied`, detail: `Asked by ${by}, denied by ${decided}` };
         case 'expired': return { title: `${asked} not approved in time`, detail: `Asked by ${by}` };
         default: return { title: `${asked} approved but not carried out`, detail: `Asked by ${by}, approved by ${decided}` };

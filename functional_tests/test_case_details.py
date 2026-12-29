@@ -309,7 +309,7 @@ def test_a_disposition_date_reminds_once_and_deletes_nothing(env, reminders):
     assert reminders.remind_due_dispositions_once() == 0
     sent, = env.notifications
     assert sent["assignment"] == {"user_ids": ["owner-1", "admin-1"]}
-    assert "Nothing has been deleted" in sent["message"]
+    assert "Review what should happen to its records" in sent["message"]
     after = env.stored_group("case-1")
     assert after["lifecycle"].pop("disposition_reminder")["date"] == "2026-12-01"
     assert {k: v for k, v in after.items() if k != "_etag"} == {k: v for k, v in before.items() if k != "_etag"}

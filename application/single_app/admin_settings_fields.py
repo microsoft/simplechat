@@ -4306,8 +4306,9 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Follow-ups",
             "help": (
                 "Gives each group a list of what it is still waiting on or looking for. Every member "
-                "can add one and write notes. The Owner, Admins and the person it is assigned to "
-                "close them. Follow-ups are closed, never deleted, and keep their history."
+                "can add a follow-up and write notes, and the Owner, Admins and the person it is "
+                "assigned to can close it. Follow-ups can't be deleted, so closed ones stay in the "
+                "group with their history."
             ),
             "default": False,
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
@@ -4319,9 +4320,9 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Workspace Monitoring",
             "help": (
                 "Lets a group's Owner schedule a run that compares new documents with the group's "
-                "follow-ups and earlier documents, and saves what it finds for a person to review. A run "
-                "changes nothing else. It uses the default model, runs as the group's current Owner, and "
-                "needs Follow-ups and group workflows."
+                "follow-ups and earlier documents. A run only saves findings for someone to review. It "
+                "uses the default model and the access of the group's current Owner. Needs Follow-ups "
+                "and group workflows."
             ),
             "default": False,
             "depends_on": [
@@ -4333,7 +4334,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_most_frequent",
             "type": "select",
             "label": "Most Frequent Monitoring Schedule",
-            "help": "The most often an Owner may have monitoring run.",
+            "help": "The most often an Owner can schedule monitoring to run.",
             "default": "daily",
             "options": [
                 {"value": "daily", "label": "Every day"},
@@ -4345,7 +4346,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_max_tokens_per_run",
             "type": "number",
             "label": "Monitoring Tokens per Run",
-            "help": "A run stops before this many model tokens, and the next run goes on from there. Owners can set less.",
+            "help": "A run stops before this many model tokens, and the next run continues from there. Owners can set a lower limit.",
             "default": 1000000,
             "min": 50000,
             "max": 10000000,
@@ -4355,7 +4356,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_max_documents_per_run",
             "type": "number",
             "label": "Monitoring Documents per Run",
-            "help": "The most new documents one run reads, oldest first. The rest wait for the next run. Owners can set less.",
+            "help": "The most new documents one run reads, starting with the oldest. The rest wait for the next run. Owners can set a lower limit.",
             "default": 25,
             "min": 1,
             "max": 500,
@@ -4365,11 +4366,40 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_max_run_minutes",
             "type": "number",
             "label": "Monitoring Minutes per Run",
-            "help": "A run starts no new work after this long, and the next run goes on from there. Owners can set less.",
+            "help": "After this long a run stops taking on new work, and the next run continues from there. Owners can set a lower limit.",
             "default": 30,
             "min": 5,
             "max": 240,
             "depends_on": {"key": "enable_workspace_monitoring", "equals": True},
+        },
+        {
+            "key": "enable_workspace_monitoring_outside_sources",
+            "type": "switch",
+            "label": "Monitoring May Search the Web",
+            "help": (
+                "Lets a group's Owner have monitoring search the web for follow-ups. It stays off in each "
+                "group until its Owner turns it on. A search uses only the follow-up's search terms, or its "
+                "title if there aren't any, and goes to the web search set up under Search. Every search is "
+                "recorded. Needs web search."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_workspace_monitoring", "equals": True},
+                {"key": "enable_web_search", "equals": True},
+            ],
+        },
+        {
+            "key": "workspace_monitoring_max_outside_checks_per_run",
+            "type": "number",
+            "label": "Monitoring Web Checks per Run",
+            "help": (
+                "The most follow-ups one run searches for on the web, starting with those that have waited "
+                "longest. Each one can use up to three searches. Owners can set a lower limit."
+            ),
+            "default": 25,
+            "min": 1,
+            "max": 200,
+            "depends_on": {"key": "enable_workspace_monitoring_outside_sources", "equals": True},
         },
         {
             "key": "enable_group_workspace_agreements",
@@ -4377,8 +4407,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Workspace agreements",
             "help": (
                 "A group's Owner can write an agreement that members accept before they use the "
-                "group. Changing the text asks everyone again. Turning this off stops asking and "
-                "keeps the texts and acceptances. Legal workspaces always have an agreement."
+                "group. If the text changes, everyone is asked to accept it again. Legal workspaces "
+                "always have an agreement."
             ),
             "default": False,
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
@@ -7716,14 +7746,14 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Record which conversations use workspace documents",
             "help": (
-                "Keeps a list, for each workspace, of the conversations that used its "
-                "documents: who, when, the conversation title and which documents. It never "
-                "holds what was said. An entry stays after its conversation is deleted."
+                "Keeps a list of the conversations that used each workspace's documents, with the "
+                "title, people, dates and documents. Conversations stay on the list after they're "
+                "deleted."
             ),
             "default": False,
             "notice": (
-                "Conversations from before this was turned on are added in the background, when "
-                "they saved which documents they used."
+                "Older conversations are added in the background if they saved which documents they "
+                "used."
             ),
             "notice_level": "info",
         },
@@ -7731,7 +7761,7 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "component",
             "component": "conversation-usage-backfill",
             "label": "Past conversations",
-            "help": "Progress of adding conversations from before recording was turned on.",
+            "help": "Shows the progress of adding older conversations to the list.",
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
         },
         {
@@ -7739,7 +7769,7 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "switch",
             "label": "Personal workspaces can list their conversations",
             "help": (
-                "People see the conversations that used documents in their personal workspace, "
+                "People can see which conversations used the documents in their personal workspace, "
                 "including other people's conversations that used a document they shared."
             ),
             "default": False,
@@ -7749,7 +7779,10 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "enable_group_workspace_conversation_visibility",
             "type": "switch",
             "label": "Group owners and admins can list conversations",
-            "help": "They see who used the group's documents, when, and the conversation title.",
+            "help": (
+                "They can see each conversation's title, who was in it and when it used the group's "
+                "documents."
+            ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
         },
@@ -7757,7 +7790,10 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "enable_public_workspace_conversation_visibility",
             "type": "switch",
             "label": "Public workspace owners and admins can list conversations",
-            "help": "They see who used the workspace's documents, when, and the conversation title.",
+            "help": (
+                "They can see each conversation's title, who was in it and when it used the "
+                "workspace's documents."
+            ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
         },
@@ -7768,12 +7804,15 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Legal hold on group workspaces",
             "help": (
                 "A group's Owner or Admin, or a Control Center administrator, can put the group on "
-                "hold. The group, its documents and prompts, and the conversations that used its "
-                "documents then can't be deleted."
+                "hold. This protects the group, its documents and prompts, and the conversations that "
+                "used its documents from being deleted."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
-            "notice": "This and conversation recording can't be turned off while a group is on hold.",
+            "notice": (
+                "While any group is on hold, you can't turn off this setting or conversation "
+                "recording."
+            ),
             "notice_level": "info",
         },
         {
@@ -7782,8 +7821,8 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Legal workspaces",
             "help": (
-                "People can create a group workspace for an investigation or a case. It is on legal "
-                "hold from the start. Turning this off stops new ones; existing ones stay legal and "
+                "People can create a group workspace for an investigation or a case, and it starts on "
+                "legal hold. If you turn this off, nobody can create new ones, but existing ones stay "
                 "on hold."
             ),
             "default": False,
@@ -7794,10 +7833,9 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "switch",
             "label": "Require CreateLegalWorkspaces App Role",
             "help": (
-                "Narrows creating legal workspaces to users holding the CreateLegalWorkspaces app "
-                "role. Assign the role in the Enterprise App before switching this on, or nobody "
-                "will be able to create one. Left off, anyone who can create a group can create a "
-                "legal workspace."
+                "Only people with the CreateLegalWorkspaces app role can create legal workspaces. "
+                "Assign the role in the Enterprise App before you turn this on. When this is off, "
+                "anyone who can create a group can create a legal workspace."
             ),
             "default": False,
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
@@ -7807,8 +7845,8 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "string_list",
             "label": "Case types",
             "help": (
-                "The types a case can be given in its case details. Removing one doesn't change the "
-                "cases that already have it."
+                "The case types people can choose from. If you remove one, cases that already use it "
+                "keep it."
             ),
             "default": [],
             "placeholder": "Civil",
@@ -7824,8 +7862,8 @@ ADMIN_SETTINGS_FIELDS = {
             "component": "case-custom-fields",
             "label": "Extra case fields",
             "help": (
-                "Fields every legal workspace gets in its case details, after the built-in ones. "
-                "Renaming a field keeps its values. Removing one hides its values and doesn't delete them."
+                "Extra fields to show in every legal workspace's case details. If you remove a field, "
+                "its values are hidden but still saved."
             ),
             "default": [],
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
@@ -7836,9 +7874,9 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Keep case conversations with the legal workspace",
             "help": (
-                "A legal workspace keeps its own copy of the conversations that use its documents. "
-                "Members can then remove a conversation without files from their own list, and the "
-                "copy stays. The copy alone lets nobody read more than before."
+                "Each legal workspace keeps its own copy of the conversations that use its documents. "
+                "Members can still remove a conversation from their own list if it has no files, and the "
+                "workspace keeps its copy."
             ),
             "default": False,
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
@@ -7863,15 +7901,17 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Archiving of group workspaces",
             "help": (
-                "A group's Owner or Admin, or a Control Center administrator, can ask to archive the "
-                "group. After a different person approves, the group becomes read-only and its "
-                "documents, prompts, agent memory, follow-ups and the conversations that used its "
-                "documents are copied into one package, with a hash of every file. Packages are kept in the backup "
-                "storage account set in Data Management."
+                "A group's Owner or Admin, or a Control Center administrator, can ask to archive the group. After someone else approves, the group becomes read- "
+                "only and everything in it is copied into one package, along with the conversations "
+                "that used its documents. Packages are saved in the backup storage account set in "
+                "Data Management."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
-            "notice": "This and conversation recording can't be turned off while a group is being archived.",
+            "notice": (
+                "While any group is being archived, you can't turn off this setting or conversation "
+                "recording."
+            ),
             "notice_level": "info",
         },
         {
@@ -7880,20 +7920,23 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Approved access to group conversations",
             "help": (
-                "A group's Owner or Admin can read a conversation that used the group's documents "
-                "after a different person approves it. Access is read-only, ends by itself and can "
-                "be revoked. Every conversation opened is recorded."
+                "A group's Owner or Admin can ask to read a conversation that used the group's "
+                "documents, and someone else has to approve it. Access is read-only and temporary, "
+                "and every conversation they open is recorded."
             ),
             "default": False,
             "depends_on": {"key": "enable_group_workspace_conversation_visibility", "equals": True},
-            "notice": "Turning this off stops all reading at once. Access that has not ended works again if you turn it back on.",
+            "notice": "If you turn this off, nobody can read these conversations until you turn it back on.",
             "notice_level": "info",
         },
         {
             "key": "conversation_access_max_days",
             "type": "number",
             "label": "Longest access (days)",
-            "help": "The most days one approval can last. Lowering it also shortens access already given.",
+            "help": (
+                "The longest an approval can last. If you lower this, access that's already approved "
+                "gets shorter too."
+            ),
             "default": 30,
             "min": 1,
             "max": 365,
@@ -7904,9 +7947,8 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "select",
             "label": "Who can approve",
             "help": (
-                "Always someone other than the person who asked, and never someone whose own "
-                "conversation is in the request. If nobody in the group can approve, a platform "
-                "administrator can."
+                "People can't approve their own request, or one that includes their own conversation. "
+                "If nobody in the group can approve it, a platform administrator can."
             ),
             "default": "either",
             "options": [
@@ -7920,7 +7962,10 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "conversation_access_notify_owner",
             "type": "select",
             "label": "Tell people their conversation can be read",
-            "help": "A notification to everyone in the conversation when access is approved. It does not name the reader.",
+            "help": (
+                "Sends a notification to everyone in the conversation when access is approved. The "
+                "reader's name isn't included."
+            ),
             "default": "approver_decides",
             "options": [
                 {"value": "approver_decides", "label": "The approver decides each time"},
@@ -7934,8 +7979,8 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "select",
             "label": "What approved readers see",
             "help": (
-                "A conversation can also use documents from other workspaces. Those documents are "
-                "never named, but an answer can still describe them."
+                "Conversations can also use documents from other workspaces. The names of those "
+                "documents are hidden, but answers may still describe what's in them."
             ),
             "default": "whole",
             "options": [
@@ -7950,12 +7995,11 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Hash each document version and show every version",
             "help": (
-                "Records the SHA-256 hash of each file as it arrives, with who brought it in, "
-                "when, and how: upload, file sync, chat, generated file or workflow. People can "
-                "open the list of a document's versions from the documents list."
+                "Saves a SHA-256 hash for each new file, along with who added it, when and how. "
+                "People can see all of a document's versions from the documents list."
             ),
             "default": False,
-            "notice": "Versions added while this is off have no hash, and none is added later.",
+            "notice": "Files added while this is off won't have a hash.",
             "notice_level": "info",
         },
     ],
@@ -10027,6 +10071,8 @@ V2_ONLY_FIELDS = {
     "workspace_monitoring_max_tokens_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_documents_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_run_minutes": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "enable_workspace_monitoring_outside_sources": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "workspace_monitoring_max_outside_checks_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "enable_workspace_follow_ups": "Added with Follow-ups, which the server-rendered pages do not have.",
     "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
     "enable_document_version_hashes": (

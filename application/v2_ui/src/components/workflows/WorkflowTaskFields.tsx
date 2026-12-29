@@ -1320,12 +1320,17 @@ function DocumentActionFields({
     options,
     loops = [],
     changedFileTargets = false,
+    workflowId,
+    insideLoop = false,
 }: {
     scope: WorkflowScope;
     task: WorkflowTask;
     onChange: (task: WorkflowTask) => void;
     options: WorkflowEditorOptions;
     loops?: WorkflowForEachNode[];
+    /** The saved workflow, whose last run decides which documents are new. */
+    workflowId?: string;
+    insideLoop?: boolean;
     /** File Sync supplies the changed files, so Analyze may run without selected evidence. */
     changedFileTargets?: boolean;
 }) {
@@ -1475,7 +1480,7 @@ function DocumentActionFields({
             const sources = task.document_action?.document_selection?.scopes ?? evidence;
             const kinds = new Set(sources.map((item) => item.scope_type));
             if (kinds.size > 1 && !kinds.has('personal')) {
-                setSourceError('All-files mode cannot combine only group and public workspaces. Keep recent criteria or selected documents; no sources were changed.');
+                setSourceError('You can’t use every file from group and public workspaces together unless My workspace is included. Choose a different source, or change the workspaces first.');
                 return;
             }
             if (sources.length) {
@@ -1540,7 +1545,7 @@ function DocumentActionFields({
                 Document source
                 <select aria-label="Document source" className={`${inputClass} mt-1`} value={sourceMode} onChange={(event) => selectSource(event.target.value)}>
                     <option value="selected">Selected documents</option>
-                    <option value="recent">Recent documents by criteria</option>
+                    <option value="recent">Documents that match when the task runs</option>
                     {concreteAction === 'search' ? <option value="relevance">Relevant content across authorized workspaces (no time filter)</option> : null}
                     {concreteAction === 'analyze' || concreteAction === 'merge' ? <option value="all">All matching files in scope</option> : null}
                     {concreteAction === 'analyze' && (loops.length || mode === 'current_item')
@@ -1550,7 +1555,7 @@ function DocumentActionFields({
                 </select>
             </label> : null}
             {!['none', 'preserve'].includes(concreteAction) ? <p className="text-xs text-text-3">
-                Changing the source mode replaces its document IDs or criteria. Compatible recent filters are retained when changing only the action.
+                If you change the source, you choose the documents again. Changing only the action keeps them.
             </p> : null}
             {sourceError ? <p role="alert" className="text-sm text-danger">{sourceError}</p> : null}
             {sourceMode === 'all' ? <p className="text-sm text-text-2">
@@ -1623,7 +1628,7 @@ function DocumentActionFields({
                 </label>
             ) : null}
             {concreteAction === 'analyze' && mode !== 'current_item' ? (
-                <label className="text-sm text-text-2">
+                <label className="block text-sm text-text-2">
                     Analysis mode
                     <select
                         className={`${inputClass} mt-1`}
@@ -1703,13 +1708,14 @@ function DocumentActionFields({
                     </p> : null}
                     {task.document_action.document_selection ? <WorkflowDocumentSelection
                         scope={scope} action={task.document_action} options={options}
+                        workflowId={workflowId} taskId={task.id} taskName={task.name} insideLoop={insideLoop}
                         onChange={(action) => onChange({ ...task, document_action: action })}
                     /> : <button type="button" className="text-sm text-accent underline"
                         onClick={() => onChange({ ...task, document_action: {
                             ...task.document_action, type: task.document_action?.type ?? 'analyze',
                             document_selection: newSelection(),
                         } })}>
-                        Add guided workspace and metadata filters
+                        Choose workspaces, tags and dates
                     </button>}
                 </>
             ) : null}
@@ -1931,6 +1937,8 @@ export function WorkflowTaskFields({
             {!task.publication ? <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'document_action')}>
                 <DocumentActionFields scope={scope} task={task} onChange={onChange} options={options}
                     changedFileTargets={workflowFileSyncProvidesAnalyzeTargets(workflow)}
+                    workflowId={workflow.id}
+                    insideLoop={Boolean(structuredNode && enclosingFlowLoopControls(workflow, structuredNode.id).length)}
                     loops={structuredNode ? enclosingFlowLoops(workflow, structuredNode.id).filter((loop) => loop.iterable.kind !== 'input') : []} />
             </WorkflowChangedField> : null}
             <details className="workflow-disclosure">
