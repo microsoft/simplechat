@@ -2,6 +2,28 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.496)**
+
+#### Bug Fixes
+
+*   **File Sync Keeps Tags It Didn't Add**
+    *   A sync used to set a document's tags to exactly the tags of its source, so tags that people had added were lost. Now it only adds and removes the source's own tags.
+    *   If you remove one of the source's tags from a document, later syncs leave it off.
+    *   For documents that were synced before this version, nothing says who added their tags. The first sync after the upgrade keeps every tag they have and adds any of the source's tags that are missing.
+    *   Two people who change a document's tags at the same moment no longer undo each other, in personal, group and public workspaces.
+    *   (Ref: `functions_document_tagging.py`, `functions_document_tag_sources.py`, `functions_file_sync.py`, `FILE_SYNC_KEEPS_OTHER_TAGS_FIX.md`, microsoft/simplechat#2040)
+
+### **(v1.0.494)**
+
+#### Bug Fixes
+
+*   **Orchestrate In A Locked Chat Records Its Workspaces**
+    *   In a chat that is locked to its workspaces, a message sent with Orchestrate that searches all documents now names those workspaces. It finds the same documents as before.
+    *   For a chat locked to a legal workspace, the Owner and Admins can now read these messages, as they can in regular chat. When the chat is also locked to the person's own documents, another group or another case, chat asks first.
+    *   People see the locked workspaces as the message's sources. A message that continues from it stays within them, even after the chat is unlocked.
+    *   This applies to every locked chat. Messages sent before this version keep the access they had.
+    *   (Ref: `Composer.tsx`, `scopeLock.ts`, `caseRecord.ts`, `functions_document_source_discovery.py`, `LEGAL_CASE_RECORDS.md`, `V2_CONVERSATION_SCOPE_LOCK.md`)
+
 ### **(v1.0.492)**
 
 #### New Features
@@ -267,6 +289,27 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Existing legal workspaces get their copies in the background after the setting is turned on. A copy that fails doesn't affect the answer and is tried again. Turning the setting off stops new copies and keeps the ones that exist.
     *   The copies are in a new Azure Cosmos DB container, `case_conversation_records`, which the Bicep and Terraform deployments create. They add writes for each turn in a legal workspace.
     *   (Ref: `functions_case_records.py`, `functions_case_record_policy.py`, `functions_workspace_conversation_usage.py`, `CaseRecordNotice.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+#### Bug Fixes
+
+*   **A Memory Offered Under An Answer Is Saved Only When You Choose Save**
+    *   The step that runs after an answer could save ordinary task wording as a standing memory, without asking. It now only offers a memory change under the answer, and makes it when you choose **Save** or **Forget**.
+    *   "Please remember that..." gives you the same offer, so it now takes one press.
+    *   With **Suggest Memories** off, no memory change is offered under answers. You can still add and change memories in your settings, and suggested questions can still draw on them.
+    *   A memory saved earlier still shows **Undo** under its answer. Agents that have the Fact Memory action still save memories themselves, as before.
+    *   (Ref: `functions_turn_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `MemoryChangeLines.tsx`, `test_turn_follow_through.py`, `MEMORY_SAVED_WITHOUT_BEING_ASKED_FIX.md`)
+
+*   **Suggested Questions Know What The Answer Contains**
+    *   Suggested questions could ask for the rest of an answer that was complete, for a file that was already attached, or for an approval that a card already offered. The step that writes them is now told when it sees only part of an answer, which files the answer has, and which cards still have a button.
+    *   (Ref: `functions_turn_follow_through.py`, `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflow_handoff_decisions.py`, `functions_msgraph_pending_actions.py`, `test_orchestration_follow_through_once.py`)
+
+#### User Interface Enhancements
+
+*   **Memory Offers Are Cards**
+    *   An offer to save, update or forget a memory is now a card under the answer, like the card for a proposed workflow. It shows the memory on its own line, and for an update the saved text next to the new one.
+    *   When a memory is for a whole group, the card says that every member who chats with the group's documents can use it.
+    *   After you save a memory on a phone, the tick stays beside the text.
+    *   (Ref: `MemoryChangeLines.tsx`, `ChatCard.tsx`, `test_v2_memory_offer.py`, `test_v2_memory_offer_card.py`)
 
 ### **(v1.0.424)**
 

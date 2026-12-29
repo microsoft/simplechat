@@ -1,7 +1,7 @@
 # test_v2_case_sources_question.py
 """
 Browser test for the question before a legal workspace is combined with other sources.
-Version: 1.0.492
+Version: 1.0.494
 Implemented in: 1.0.484
 
 This test ensures that pressing Send asks whether the case team can read a conversation that also uses
@@ -27,7 +27,9 @@ SCREENSHOTS = Path(__file__).resolve().parent / "artifacts" / "case_sources"
 CASE, SECOND, MINE = "Case 24-0117 \u00b7 Harbor Supply", "Case 24-0131 \u00b7 Northwind", "My workspace"
 MESSAGE = "Compare the March invoices with my interview notes."
 ONE, BOTH = "Can the case team read this conversation?", "Can both case teams read this conversation?"
-SCOPES = {MINE: ("personal", None, "personal"), CASE: ("group", "group-a", "group:group-a"), SECOND: ("group", "case-2", "group:case-2")}
+LIBRARY = "Reference library"
+SCOPES = {MINE: ("personal", None, "personal"), CASE: ("group", "group-a", "group:group-a"), SECOND: ("group", "case-2", "group:case-2"),
+          LIBRARY: ("public", "library", "public:library")}
 SAVE_FAILED = "Your answer couldn't be saved. Try again."
 
 
@@ -37,7 +39,7 @@ class CaseSourcesFixture(GroupSettingsFixture):
     def __init__(self, page, team_reads=True, plans=False):
         self.team_reads, self.plans = team_reads, plans
         self.searched = False
-        self.answers, self.log, self.saved = {}, [], []
+        self.answers, self.log, self.saved, self.planned = {}, [], [], []
         self.fail_saves = self.fail_reads = False
         self.hold_save, self.held = False, None
         super().__init__(page)
@@ -99,10 +101,13 @@ class CaseSourcesFixture(GroupSettingsFixture):
             ]
             chosen = parse_qs(url.query).get("workspace")
             route.fulfill(json={
-                "workspaces": scopes, "eligible_workspace_count": 3, "matching_workspace_count": 3, "workspace_next": None,
-                "documents": [], "tags": [], "source_total": 3, "source_next": None, "complete": True,
+                "workspaces": scopes, "eligible_workspace_count": 4, "matching_workspace_count": 4, "workspace_next": None,
+                "documents": [], "tags": [], "source_total": 4, "source_next": None, "complete": True,
                 "browsed_workspace": next((scope for scope in scopes if chosen == [scope["key"]]), None),
             })
+        elif url.path == "/api/v2/orchestration/plan" and method == "POST":
+            self.planned.append(route.request.post_data_json)
+            route.fulfill(status=503, json={"error": "Planning is not part of this test."})
         else:
             if url.path == "/api/create_conversation":
                 self.log.append("create")
@@ -226,13 +231,12 @@ def test_a_search_of_everything_locked_to_the_case_is_readable_and_the_line_says
 
 @pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
 def test_the_line_never_says_a_search_can_be_read_when_nothing_would_prove_it(page, theme, width, height):
-    """A planned turn searches again at each step, and its question doesn't say what that was held to."""
-    ui = CaseSourcesFixture(page, plans=True)
-    ui.use("existing-workspace-chat", CASE, locked=True)
+    """Beside a public workspace, a regular message saves its search as everything, which doesn't say what that was."""
+    ui = CaseSourcesFixture(page)
+    ui.use("existing-workspace-chat", CASE, LIBRARY, locked=True)
     ui.open("/chat", theme=theme)
     page.get_by_text("Existing conversation").first.click()
     expect(line(page)).to_contain_text("that its Owner and Admins can read")
-    page.get_by_role("button", name=re.compile("Manual controls")).first.click()
     search_everything(page)
     page.set_viewport_size({"width": width, "height": height})
     expect(line(page)).to_contain_text(BEFORE_SEARCHING)
@@ -240,6 +244,52 @@ def test_the_line_never_says_a_search_can_be_read_when_nothing_would_prove_it(pa
     # The header changes to its phone layout a moment after the window does.
     page.wait_for_function("document.documentElement.scrollWidth <= window.innerWidth", timeout=5000)
     picture(page, f"searched-line-{theme}-{width}")
+
+
+@pytest.mark.parametrize("names, question", [((CASE,), None), ((CASE, LIBRARY), None), ((CASE, MINE), ONE), ((SECOND, CASE), BOTH)])
+def test_a_planned_search_in_a_locked_chat_names_its_workspaces(page, names, question):
+    ui = CaseSourcesFixture(page, plans=True)
+    ui.use("existing-workspace-chat", *names, locked=True)
+    ui.open("/chat")
+    page.get_by_text("Existing conversation").first.click()
+    expect(line(page)).to_contain_text("can read")
+    page.get_by_role("button", name=re.compile("Manual controls")).first.click()
+    search_everything(page)
+    expect(line(page)).to_contain_text("can read")
+    assert "need approval" not in line(page).inner_text()
+    write(page)
+    press_send(page)
+    if question:
+        dialog = page.get_by_role("dialog", name=question)
+        expect(dialog).to_be_visible()
+        assert not ui.planned
+        dialog.get_by_role("button", name="Agree and send").click()
+    page.wait_for_function("() => true")
+    expect.poll(lambda: len(ui.planned)).to_be(1) if hasattr(expect, "poll") else page.wait_for_timeout(1500)
+    (sent,) = ui.planned
+    assert sent["sources_from_lock"] is True
+    assert sent["document_source_selection"] == {"version": 1, "mode": "selected", "sources": [
+        {"kind": "workspace", "scope": {"kind": SCOPES[name][0], **({"id": SCOPES[name][1]} if SCOPES[name][1] else {})}}
+        for name in names
+    ]}
+    # The answer is about what was named, and not about everything.
+    assert [saved["search_all"] for saved in ui.saved] == ([False] if question else [])
+
+
+def test_a_planned_search_in_a_chat_that_is_not_locked_is_unchanged(page):
+    ui = CaseSourcesFixture(page, plans=True)
+    ui.use("existing-workspace-chat", CASE, locked=False)
+    ui.open("/chat")
+    page.get_by_text("Existing conversation").first.click()
+    page.get_by_role("button", name=re.compile("Manual controls")).first.click()
+    search_everything(page)
+    write(page)
+    press_send(page)
+    page.get_by_role("dialog").get_by_role("button", name="Agree and send").click()
+    page.wait_for_timeout(1500)
+    (sent,) = ui.planned
+    assert sent["document_source_selection"] == {"version": 1, "mode": "all", "sources": []} and "sources_from_lock" not in sent
+    assert [saved["search_all"] for saved in ui.saved] == [True]
 
 
 def test_the_line_remembers_an_earlier_search_of_everything(page):

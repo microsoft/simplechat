@@ -164,6 +164,7 @@ import { VoiceReplyControl } from './VoiceReplyControl';
 import { WebSearchNotice } from './WebSearchNotice';
 import { ChatConversationNotice } from '../workspace/ConversationUsageNotice';
 import { caseRecordWorkspaces, searchesWithoutProof, type CaseRecordScope } from '../../lib/caseRecord';
+import { lockedSources } from '../../lib/scopeLock';
 import { caseCombination } from '../../lib/caseSources';
 import { CaseRecordNotice } from './CaseRecordNotice';
 import { useCaseSources } from './useCaseSources';
@@ -1453,10 +1454,17 @@ export function Composer({
             promptContext(), options, orchestrating,
         ]);
 
+    const ownMetadata = conversationMetadata?.conversation_id === activeConversationId ? conversationMetadata : null;
+    // A planned search of all documents in a locked conversation names the workspaces it is locked to.
+    const plannedSources = orchestrating && !shared && options.documentSearch
+        ? lockedSources(ownMetadata, {
+            groups: bootstrap?.scope?.groups ?? [], publicWorkspaces: bootstrap?.scope?.public_workspaces ?? [],
+        }) : [];
     const caseScope = (items: readonly ContextItem[]): CaseRecordScope => ({
-        searchAll: Boolean(options.documentSearch), contextItems: items, agentGroupId,
-        metadata: conversationMetadata?.conversation_id === activeConversationId ? conversationMetadata : null,
-        reachNotStored: orchestrating || Boolean(shared),
+        searchAll: Boolean(options.documentSearch) && !plannedSources.length,
+        contextItems: plannedSources.length ? plannedSources : items, agentGroupId,
+        metadata: ownMetadata,
+        reachNotStored: Boolean(shared),
     });
     /**
      * What a message combines with a legal workspace, when its Owner and Admins could read that.
@@ -1755,13 +1763,18 @@ export function Composer({
             seeds.document_filter_mode = filterMode;
         }
         const sourceSelection = !shared && !publicWorkspaceSelection
-            ? documentSourceSelection(options.documentSearch, turnContextItems) : undefined;
+            ? plannedSources.length
+                ? documentSourceSelection(false, plannedSources)
+                : documentSourceSelection(options.documentSearch, turnContextItems)
+            : undefined;
         if (!sourceSelection && !shared && !publicWorkspaceSelection && attachments.sourcesCleared) {
             // The person removed the chat's sources: say so, so they are not continued.
             seeds.source_scope = 'cleared';
         }
         if (sourceSelection) {
             seeds.document_source_selection = sourceSelection;
+            // Nobody picked these, so the server leaves out one the person can't use instead of refusing.
+            if (plannedSources.length) seeds.sources_from_lock = true;
             for (const field of ['doc_scope', 'selected_document_ids', 'tags', 'document_filter_mode',
                 'active_group_id', 'active_group_ids', 'active_public_workspace_id', 'active_public_workspace_ids']) {
                 delete seeds[field];

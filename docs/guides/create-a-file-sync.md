@@ -105,7 +105,7 @@ The source appears in the Sync list. Imported files later appear on the workspac
 You can add your own tags to a synced document, and later syncs keep them. If you
 remove one of the source's tags from a document, it stays removed. If you change
 the source's tags, the next sync replaces the ones it added. Tags that were on a
-document before version 1.0.492 stay until someone removes them.
+document before version 1.0.496 stay until someone removes them.
 
 ## Azure Files endpoint requirements
 
