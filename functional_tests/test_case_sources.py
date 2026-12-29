@@ -2,7 +2,7 @@
 # test_case_sources.py
 """
 Functional test for combining a legal workspace with other sources in a conversation.
-Version: 1.0.492
+Version: 1.0.494
 Implemented in: 1.0.484
 
 This test ensures that a turn which used something other than the case opens to the case team only when
@@ -262,6 +262,47 @@ def test_the_chat_routes_save_those_two_fields_and_a_retry_does_not():
     replay = source.split("def _build_replayed_document_context", 1)[1].split("\ndef ", 1)[0]
     dropped = replay.split("if context.get('document_source_selection') is not None:", 1)[1].split("context.pop", 1)[0]
     assert all(f"'{field}'" in dropped for field in ("doc_scope", "active_group_ids", "active_public_workspace_ids"))
+
+
+def planned(*scopes):
+    """A planned question in a locked conversation, which names the workspaces it was held to."""
+    search = selected(*scopes)["metadata"]["workspace_search"]
+    return {"metadata": {"workspace_search": {
+        **search, "source_scope": {"version": 1, "state": "stated", "origin": "request", "request": {
+            "document_source_selection": search["document_source_selection"],
+        }},
+    }}}
+
+
+@pytest.mark.parametrize("beside", [(), (("public", "library"),)])
+def test_a_planned_turn_that_names_the_locked_case_opens(case, beside):  # noqa: F811
+    lock(case, CASE)
+    turn(case, 2, question=planned(CASE, *beside))
+    # Continuing after it was unlocked stays within what the earlier question named.
+    lock(case, CASE, locked=False)
+    turn(case, 3, question={"metadata": {"workspace_search": {
+        "source_scope": {"version": 1, "state": "none", "origin": "continued", "continued_from": "q2"},
+    }}})
+    assert shown(case) == ["q1", "a1", "q2", "a2", "q3", "a3"]
+
+
+@pytest.mark.parametrize("other", [TEAM, SECOND, PERSONAL])
+def test_a_planned_turn_that_names_the_case_and_another_source_needs_the_answer(case, other):  # noqa: F811
+    lock(case, CASE, other)
+    turn(case, 2, question=planned(CASE, other))
+    assert shown(case) == [2]
+    # Naming the other source is enough. It isn't a search of everything any more.
+    answered(case, other, at="2026-12-21T09:30:00+00:00")
+    assert shown(case) == ["q1", "a1", "q2", "a2"]
+
+
+def test_a_retry_of_a_named_question_opens_and_one_sent_before_the_change_stays_closed(case):  # noqa: F811
+    """A retry keeps the selection and nothing else, so only a named one says what it reached."""
+    lock(case, CASE)
+    turn(case, 2, question=selected(CASE))
+    assert shown(case) == ["q1", "a1", "q2", "a2"]
+    turn(case, 3, question=searched_all("case", source_scope={"version": 1, "state": "stated"}))
+    assert shown(case) == ["q1", "a1", "q2", "a2", 1]
 
 
 def test_a_planned_turn_does_not_take_over_what_an_earlier_question_was_held_to(case):  # noqa: F811

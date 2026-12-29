@@ -17028,10 +17028,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8c33a865a4db7f036b29565b9af2b8535bec2009de2c0b08e4b0bc0df2852462"
+        "module_sha256": "edbaede0cf22e22d84a38ffc59ab7425a211ce1b1a40745f02747b727f4f7fd6"
       },
       "classification": "sdk-compatible",
-      "contract": "DAI-unavailable discovery reads scoped metadata from the matching source container using supported non-aggregate SQL. Query rows are plain dictionaries; common current-revision, approved-access and search shaping precedes pagination. Returned page metadata is refreshed through the source-authority owner before safe public projection. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements).",
+      "contract": "DAI-unavailable discovery reads scoped metadata from the matching source container using supported non-aggregate SQL. Query rows are plain dictionaries; common current-revision, approved-access and search shaping precedes pagination. Returned page metadata is refreshed through the source-authority owner before safe public projection. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.494: this owner's body and its Cosmos calls are unchanged; only the admission of sources in the module changed (workspaces named because of a lock can be left out).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_document_source_discovery_imports.py",
@@ -17050,10 +17050,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8c33a865a4db7f036b29565b9af2b8535bec2009de2c0b08e4b0bc0df2852462"
+        "module_sha256": "edbaede0cf22e22d84a38ffc59ab7425a211ce1b1a40745f02747b727f4f7fd6"
       },
       "classification": "sdk-compatible",
-      "contract": "Conversation ownership and scope-lock query rows are plain dictionaries. Only the authorized workspace identities are passed to the existing DAI read/cache owner or scoped source-container fallback; real configured discovery and DAI readiness execute with offline SDK-shaped point responses. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Reviewed at 1.0.440: groups whose agreement is not accepted are left out of the catalog. Its Cosmos calls and its use of each response are unchanged.",
+      "contract": "Conversation ownership and scope-lock query rows are plain dictionaries. Only the authorized workspace identities are passed to the existing DAI read/cache owner or scoped source-container fallback; real configured discovery and DAI readiness execute with offline SDK-shaped point responses. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Reviewed at 1.0.440: groups whose agreement is not accepted are left out of the catalog. Its Cosmos calls and its use of each response are unchanged. Re-review at 1.0.494: this owner's body and its Cosmos calls are unchanged; only the admission of sources in the module changed (workspaces named because of a lock can be left out).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_document_source_discovery_imports.py",

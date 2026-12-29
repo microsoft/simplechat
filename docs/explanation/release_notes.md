@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.494)**
+
+#### Bug Fixes
+
+*   **Orchestrate In A Locked Chat Records Its Workspaces**
+    *   In a chat that is locked to its workspaces, a message sent with Orchestrate that searches all documents now names those workspaces. It finds the same documents as before.
+    *   For a chat locked to a legal workspace, the Owner and Admins can now read these messages, as they can in regular chat. When the chat is also locked to the person's own documents, another group or another case, chat asks first.
+    *   People see the locked workspaces as the message's sources. A message that continues from it stays within them, even after the chat is unlocked.
+    *   This applies to every locked chat. Messages sent before this version keep the access they had.
+    *   (Ref: `Composer.tsx`, `scopeLock.ts`, `caseRecord.ts`, `functions_document_source_discovery.py`, `LEGAL_CASE_RECORDS.md`, `V2_CONVERSATION_SCOPE_LOCK.md`)
+
 ### **(v1.0.492)**
 
 #### New Features

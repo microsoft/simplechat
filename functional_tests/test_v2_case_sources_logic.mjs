@@ -1,5 +1,5 @@
 // test_v2_case_sources_logic.mjs
-// Version: 1.0.484
+// Version: 1.0.494
 // Implemented in: 1.0.484
 // The question before a legal workspace is combined with other sources: when it is asked, which answers
 // settle it, and that it names everything the answer will cover.
@@ -42,6 +42,15 @@ assert.deepEqual(combine([], { searchAll: true }), { cases: groups.slice(0, 2), 
 assert.equal(combine([], { searchAll: true, metadata: locked([['group', 'case'], ['public', 'library']]) }), null);
 const both = combine([], { searchAll: true, metadata: locked([['group', 'case'], ['personal', 'dana']]) });
 assert.deepEqual([both.searchAll, both.unnamed, both.others.length], [true, false, 1]);
+
+// A planned message in a locked conversation names those workspaces. The question names them, and not everything.
+const { lockedSources } = await import('../application/v2_ui/src/lib/scopeLock.ts');
+const directory = { groups, publicWorkspaces: [] };
+const plan = (entries) => combine(lockedSources(locked(entries), directory), { metadata: locked(entries) });
+assert.equal(plan([['group', 'case']]), null);
+assert.equal(plan([['group', 'case'], ['public', 'library']]), null);
+const held = plan([['group', 'case'], ['group', 'team']]);
+assert.deepEqual([held.searchAll, held.unnamed, held.others.map(({ name }) => name)], [false, false, ['Audit team']]);
 
 // What settles it. The server names the cases among the sources too.
 const answer = (agreed, keys, values = {}) => ({
