@@ -724,6 +724,45 @@ def test_an_expired_proposal_can_no_longer_be_decided(h):
     assert not h.workflows.items and decision(h) is None
 
 
+def told_after_the_answer(h):
+    """The kinds of card the step after an answer is told of, for the same record and requester."""
+    return h.proposals.open_proposal_kinds(
+        deepcopy(run(h)), deepcopy(h.conversations.items[(CONVERSATION, CONVERSATION)]),
+        identity={"user_id": OWNER, "roles": ["User"]}, settings=deepcopy(h.settings),
+    )
+
+
+@pytest.mark.parametrize("case", [
+    "pending", "no_expiry", "expired", "denied", "created", "deleted", "unavailable", "tampered",
+    "setting_off", "allowlist", "role", "shared",
+])
+def test_the_step_after_the_answer_is_told_of_a_card_exactly_while_it_has_a_button(h, case):
+    """From 1.0.425. The card is read through its own route, the step from the function it calls."""
+    changes = {
+        "no_expiry": {"expires_at": None}, "unavailable": {"status": "unavailable", "reason": "no_suitable_agent"},
+        "tampered": {"blueprint_digest": "0" * 64},
+    }.get(case)
+    seed_run(h, sidecar_changes=changes)
+    login(h)
+    if case == "expired":
+        h.clock.now = CREATED_AT + h.ow.WORKFLOW_PROPOSAL_TTL
+    elif case == "denied":
+        assert deny(h).status_code == 200
+    elif case in ("created", "deleted"):
+        assert accept(h, mode="paused").status_code == 201
+        if case == "deleted":
+            h.workflows.items.pop((OWNER, h.workflow_id))
+    else:
+        _close(h, case)
+    before = writes(h)
+    cards = listed(h)
+    assert told_after_the_answer(h) == {card["kind"] for card in cards if any(card["actions"].values())}
+    assert bool(told_after_the_answer(h)) is (
+        case in ("pending", "created", "deleted", "unavailable", "tampered")
+    ), case
+    assert writes(h) == before
+
+
 def test_a_deleted_workflow_comes_back_only_with_create_again(h):
     seed_run(h)
     login(h)

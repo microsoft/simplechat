@@ -10,6 +10,8 @@ filters instead; identity hydration belongs exclusively to execution.
 
 import base64
 import binascii
+import hashlib
+import json
 import re
 from collections.abc import Iterable
 from importlib import import_module
@@ -231,6 +233,22 @@ def _m365_allowed_functions(action, function_names):
     return set(enterprise.restrict_m365_functions(action.get("type"), function_names))
 
 
+def _organization_operations(action, capabilities):
+    """A Microsoft 365 action's saved operations within the organization's policy, for every reader.
+
+    ``operation_capabilities`` holds what the caller who reads the catalog may use, which the
+    M365User requirement can narrow for one reader and not for another. A saved run that names
+    the action holds what the action is, so its ``operations_digest`` covers these and nothing
+    about the caller, in a request, the scheduler and a workflow alike (from 1.0.423).
+    """
+    enterprise = import_module("functions_m365_enterprise")
+    allowed = set(enterprise.restrict_m365_functions(
+        action.get("type"), [entry["function_name"] for entry in capabilities],
+        policy=enterprise.get_m365_organization_policy(),
+    ))
+    return [entry for entry in capabilities if entry["function_name"] in allowed]
+
+
 def _is_m365_action(action):
     return action.get("type") == "msgraph" or action.get("type") in M365_ACTION_DEFINITIONS
 
@@ -318,8 +336,16 @@ def _descriptor(action, scope_type, scope_id, scope_label):
     }
     capabilities = orchestration_m365_capabilities(action)
     if capabilities:
-        allowed = _m365_allowed_functions(action, [entry["function_name"] for entry in capabilities])
-        capabilities = [entry for entry in capabilities if entry["function_name"] in allowed]
+        organization = _organization_operations(action, capabilities)
+        descriptor["operations_digest"] = hashlib.sha256(
+            json.dumps(organization, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        if import_module("functions_m365_enterprise").m365_caller_has_access():
+            # This caller may use what the organization allows, which was just read.
+            capabilities = organization
+        else:
+            allowed = _m365_allowed_functions(action, [entry["function_name"] for entry in capabilities])
+            capabilities = [entry for entry in capabilities if entry["function_name"] in allowed]
     if capabilities:
         descriptor["operation_capabilities"] = capabilities
     return descriptor

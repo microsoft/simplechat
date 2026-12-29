@@ -129,15 +129,24 @@ to the current request.
 
 This is a chat capability. It does not require agents or actions, and it does not
 depend on the Agents & Actions tab. Once it is on, standard chat and orchestration
-recall memories, and users manage their own entries from Profile > Fact Memory.
+recall memories, and users manage their own entries in their settings, under
+Fact Memory.
 
 After each answer in a private conversation, the assistant checks the exchange
-against the user's saved memories. When the user asked it to remember, change or
-forget something, the change is made at once and a line under the answer shows it,
-with **Undo**. With **Enable Memory Suggestions** on, it may also offer to save
-something the user did not ask about, such as a role or a project mentioned in
-passing. A suggestion is saved only if the user chooses **Save**, and **Edit** lets
-them change the wording first. Shared conversations never read or change memories.
+against the user's saved memories. With **Suggest Memories** on, it can offer
+to save, change or remove a memory, in a line under the answer. It does this when the
+user asks it to remember or forget something, and for details mentioned in passing,
+such as a role or a project. An offer is saved only if the user chooses **Save**, and
+**Edit** lets them change the wording first. Afterward the line offers **Undo**. When the
+answer worked in a group's scope, the memory is saved for the whole group, and the card
+in the modern UI says so. Shared
+conversations never read or change memories.
+
+An agent that has the [Fact Memory action]({{ '/reference/actions/fact-memory/' | relative_url }}) works
+differently: it saves and changes memories itself, as one of its tools.
+
+An answer uses the memories as they are when it is written. If someone saves or
+removes one while a longer request is still running, the request carries on.
 
 Enable it when users repeatedly restate the same context, or when you want
 response preferences such as tone, format, or naming to persist without a custom
@@ -164,7 +173,7 @@ data.
 | Enable Conversation Contents Drawer | Adds a drawer listing a conversation's prompts for navigation. | On | `enable_conversation_contents_drawer`; capability toggle |
 | Collaborative conversations | Enables shared conversation records and collaboration endpoints so permitted users can create and participate in collaborative conversations instead of only single-user conversation threads. | On | `enable_collaborative_conversations`; no visible field in `admin_settings.html` |
 | Enforce Workspace Scope Lock | Keeps a conversation bound to the workspaces that produced its first search results. | On | `enforce_workspace_scope_lock` |
-| Enable Fact Memory | Lets standard chat recall a user's saved instruction and fact memories, and lets the assistant save, change, or remove them when the user asks. Works without agents or actions. | On | `enable_fact_memory_plugin`; capability toggle |
+| Enable Fact Memory | Lets standard chat recall a user's saved instruction and fact memories. **Suggest Memories** adds offers to save, change, or remove them from chat. Works without agents or actions. | On | `enable_fact_memory_plugin`; capability toggle |
 
 In V2 orchestration, **Conversation History Limit** also bounds the recent messages
 used to interpret follow-ups before searching. Orchestration rounds the count up to an
@@ -187,20 +196,19 @@ so the questions can follow up on what the work found. The buttons disappear onc
 the user sends anything.
 
 Suggested questions and memory changes come from one extra model call after the
-answer, made with the same model. Turning off both **Enable Suggested Follow-up
-Questions** and **Enable Memory Suggestions** leaves that call only for explicit
-memory requests, and only while Fact Memory is on. Turning a feature off also hides
+answer, made with the same model. Turning off both **Suggest Follow-up
+Questions** and **Suggest Memories** removes that call. Turning a feature off also hides
 suggestions already shown under earlier answers. Users can turn either feature off
 for themselves from the chat, with **Turn off suggestions** beside the questions or
-**Don't suggest memories** beside an offer, or under Settings > Preferences > Memory and data (Profile > Chat Suggestions in the
+**Don't suggest memories** on an offer, or under User Settings > Preferences > Memory and data (Profile > Settings > Chat Suggestions in the
 classic interface). Shared conversations get no suggestions.
 
 #### Settings
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Enable Suggested Follow-up Questions | Shows up to four suggested next questions under the latest answer in private conversations. | On | `enable_suggested_follow_ups`; users can turn it off for themselves |
-| Enable Memory Suggestions | Lets the assistant offer to save facts and instructions the user did not ask it to remember. Nothing is saved until the user chooses **Save**. Needs Fact Memory. | On | `enable_memory_suggestions`; users can turn it off for themselves |
+| Suggest Follow-up Questions | Shows up to four suggested next questions under the latest answer in private conversations. | On | `enable_suggested_follow_ups`; users can turn it off for themselves |
+| Suggest Memories | Lets the assistant offer to save, change or remove a memory, on a card under its answer, including when the user asks it to remember something. The change is made only when the user chooses **Save** or **Forget**. When this is off, users manage memories in their own settings. Needs Fact Memory. | On | `enable_memory_suggestions`; users can turn it off for themselves |
 
 ## Feedback & Alerts {#feedback-alerts}
 

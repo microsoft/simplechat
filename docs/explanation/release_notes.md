@@ -118,6 +118,50 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Files No Longer Say They Are in a Graph That Is Off**
     *   Turning a graph off, by its owner or by an administrator, clears the graph status of the workspace's files. The graph itself is kept, so turning it on again reads only what changed.
     *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_queue.py`, `functions_knowledge_graph_jobs.py`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`)
+### **(v1.0.425)**
+
+#### Bug Fixes
+
+*   **A Memory Offered Under An Answer Is Saved Only When You Choose Save**
+    *   The step that runs after an answer could save ordinary task wording as a standing memory, without asking. It now only offers a memory change under the answer, and makes it when you choose **Save** or **Forget**.
+    *   "Please remember that..." gives you the same offer, so it now takes one press.
+    *   With **Suggest Memories** off, no memory change is offered under answers. You can still add and change memories in your settings, and suggested questions can still draw on them.
+    *   A memory saved earlier still shows **Undo** under its answer. Agents that have the Fact Memory action still save memories themselves, as before.
+    *   (Ref: `functions_turn_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `MemoryChangeLines.tsx`, `test_turn_follow_through.py`, `MEMORY_SAVED_WITHOUT_BEING_ASKED_FIX.md`)
+
+*   **Suggested Questions Know What The Answer Contains**
+    *   Suggested questions could ask for the rest of an answer that was complete, for a file that was already attached, or for an approval that a card already offered. The step that writes them is now told when it sees only part of an answer, which files the answer has, and which cards still have a button.
+    *   (Ref: `functions_turn_follow_through.py`, `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflow_handoff_decisions.py`, `functions_msgraph_pending_actions.py`, `test_orchestration_follow_through_once.py`)
+
+#### User Interface Enhancements
+
+*   **Memory Offers Are Cards**
+    *   An offer to save, update or forget a memory is now a card under the answer, like the card for a proposed workflow. It shows the memory on its own line, and for an update the saved text next to the new one.
+    *   When a memory is for a whole group, the card says that every member who chats with the group's documents can use it.
+    *   After you save a memory on a phone, the tick stays beside the text.
+    *   (Ref: `MemoryChangeLines.tsx`, `ChatCard.tsx`, `test_v2_memory_offer.py`, `test_v2_memory_offer_card.py`)
+
+### **(v1.0.424)**
+
+#### User Interface Enhancements
+
+*   **SimpleChat Says When The Modern UI Isn't Installed**
+    *   On a site deployed without the modern UI, **Switch to modern UI** in the account menu is now greyed out and says it is not installed. Administrators get a link to the setup steps, and other users are asked to contact their administrator.
+    *   The Appearance settings in Admin Settings show a warning with the same link and mark the modern choices as not installed. You can still change them, and they take effect once the modern UI is installed.
+    *   The manual deployment and upgrade guides now include the step that builds the modern UI before a native Python deployment. Container deployments build it automatically.
+    *   (Ref: `_ui_switch.html`, `branding.html`, `functions_v2_bundle.py`, `route_frontend_v2.py`, `test_modern_ui_not_installed.py`, `installing-and-deploying-application-code.md`)
+
+### **(v1.0.423)**
+
+#### Bug Fixes
+
+*   **Saving A Memory No Longer Stops A Run That Is Waiting**
+    *   A plan that waits for a workflow, a file or a form answer carries on when you save, change or remove a memory in another conversation. The answer uses your memories as they are when it is written.
+    *   The same goes for retries, and for agents and actions the plan doesn't use.
+    *   When a run does have to stop because its model, an agent, an action or the app's settings changed, it now says which one and what to do next. It doesn't offer a retry. Ask again to use things as they are now.
+    *   If a retry is refused, the page shows the reason once, and says to try again only when that can help.
+    *   Runs saved before this version keep the earlier check. An earlier version can't continue a run saved by this one, so update when few runs are waiting.
+    *   (Ref: `functions_orchestration_checkpoints.py`, `functions_orchestration_recovery.py`, `functions_orchestration_continuation.py`, `functions_orchestration_execution.py`, `functions_orchestration_failures.py`, `functions_task_completeness.py`, `functions_action_catalog.py`, `functions_agent_catalog.py`, `orchestrationController.ts`, `test_orchestration_waiting_run_holdings.py`, `ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md`)
 
 ### **(v1.0.419)**
 

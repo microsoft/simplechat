@@ -40,6 +40,10 @@ or let people choose. The restriction applies to administrators as well as users
 The default only applies when both interfaces are allowed and an account has not
 made its own choice. See [Interface selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/UI_INTERFACE_SELECTION.md).
 
+If the modern UI was not included in the deployment, everyone uses the classic UI and
+this section shows a notice. You can still change both interface settings, and they take
+effect once the modern UI is installed. See [Build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}).
+
 The Appearance section belongs to the Branding tab. Use it with the adjacent settings in this group so related rollout, access, and operational choices stay aligned.
 
 #### Settings
@@ -47,7 +51,7 @@ The Appearance section belongs to the Branding tab. Use it with the adjacent set
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Available interfaces | Restricts everyone, including admins, to modern, classic, or both. When both are allowed, the account menu can switch interfaces. | Classic and modern | `ui_mode_policy`; implemented in 0.261.449 |
-| Default interface | Chooses the initial interface for accounts without an explicit preference when both interfaces are allowed. Saved user choices take precedence. | Modern | `ui_default_mode`; a missing modern bundle temporarily falls back to classic with a server warning |
+| Default interface | Chooses the initial interface for accounts without an explicit preference when both interfaces are allowed. Saved user choices take precedence. | Modern | `ui_default_mode`; classic is used until the modern UI is installed |
 | Application Title | Provides displayed text that users see in the affected interface. | SimpleChat | `app_title` |
 | Show Logo | Defines behavior for the related admin workflow; verify the affected feature after saving. | Off | `show_logo` |
 | Hide Application Title | Provides displayed text that users see in the affected interface. | Off | `hide_app_title` |

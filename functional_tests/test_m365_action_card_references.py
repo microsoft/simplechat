@@ -102,6 +102,13 @@ def test_metadata_is_only_attached_to_its_producing_conversation_and_request(con
             {"conversation_id": context.conversation_id, "metadata": "legacy-invalid"},
         ]
         projected = [cards.attach_pending_action_references(message) for message in messages]
+        # The step after an answer is told of the cards the reply is saved with, by the same checks.
+        assert [cards.pending_action_ids_for_message(message) for message in messages] == [[], [], [], []]
+        own = {"conversation_id": context.conversation_id, "metadata": {"m365_request_id": context.request_id}}
+        assert cards.pending_action_ids_for_message(own) == ["pending-one"]
+        assert "m365_pending_action_ids" not in own["metadata"]
+        attached = cards.attach_pending_action_references(own)
+        assert attached["metadata"]["m365_pending_action_ids"] == ["pending-one"]
     assert projected == messages
     assert "m365_pending_action_ids" not in str(projected)
 
