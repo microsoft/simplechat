@@ -591,8 +591,8 @@ JSON, XML and YAML files are read the same way when their original file is store
 records become tables, and the **Spreadsheets** settings limit them too. The model reads only the
 passages with free text, not the whole file.
 
-Outlook emails (`.msg`) also give the graph their sender, recipients, thread and attachment names
-when their original file is stored, which needs enhanced citations at upload. Without it the graph
+Saved emails (`.msg` and `.eml`) also give the graph their sender, recipients, thread and
+attachment names when their original file is stored, which needs enhanced citations at upload. Without it the graph
 reads only the email's text.
 
 Once a workspace has a published graph, there is nothing more to choose. Every search of that

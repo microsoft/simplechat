@@ -9593,16 +9593,17 @@ def process_doc(document_id, user_id, temp_file_path, original_filename, enable_
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
 def process_msg(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True):
-    """Processes Outlook .msg files into searchable plain-text chunks."""
+    """Processes saved emails (.msg and .eml) into searchable plain-text chunks."""
     is_group = group_id is not None
     is_public_workspace = public_workspace_id is not None
 
-    update_callback(status="Processing Outlook MSG file...")
+    update_callback(status="Processing email file...")
     total_chunks_saved = 0
     total_embedding_tokens = 0
     embedding_model_name = None
     settings = get_settings()
     chunk_config = get_chunk_size_config(settings)
+    # One chunk size setting covers every email format.
     target_words_per_chunk = max(1, int(chunk_config.get('msg', {}).get('value', 400)))
 
     if enable_enhanced_citations:
@@ -9623,7 +9624,7 @@ def process_msg(document_id, user_id, temp_file_path, original_filename, enable_
 
     try:
         try:
-            text_content = extract_outlook_msg_text(temp_file_path)
+            text_content = extract_email_text(temp_file_path)
         except Exception as e:
             raise Exception(f"Error extracting text from {original_filename}: {e}")
 
@@ -9671,7 +9672,7 @@ def process_msg(document_id, user_id, temp_file_path, original_filename, enable_
                         embedding_model_name = token_usage.get('model_deployment_name')
 
     except Exception as e:
-        raise Exception(f"Failed processing Outlook MSG file {original_filename}: {e}")
+        raise Exception(f"Failed processing email file {original_filename}: {e}")
 
     enable_extract_meta_data = settings.get('enable_extract_meta_data', False)
     if auto_extract_metadata and enable_extract_meta_data and total_chunks_saved > 0:

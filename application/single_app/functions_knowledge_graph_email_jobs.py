@@ -12,7 +12,7 @@ import json
 import os
 
 from config import EMAIL_EXTENSIONS
-from functions_knowledge_graph_email import KnowledgeGraphEmailError, build_email_extraction, read_msg_message
+from functions_knowledge_graph_email import KnowledgeGraphEmailError, build_email_extraction, read_email_message
 from functions_knowledge_graph_extraction import CODE_EMAIL_UNREADABLE, KnowledgeGraphExtractionError
 from functions_knowledge_graph_stored_file import has_stored_file, local_copy, stored_file_identity
 
@@ -52,7 +52,7 @@ def read_email_document(document, text_units, named_entities, settings):
     """
     try:
         with local_copy(document, settings) as path:
-            message = read_msg_message(path)
+            message = read_email_message(path)
     except KnowledgeGraphEmailError as error:
         raise KnowledgeGraphExtractionError(CODE_EMAIL_UNREADABLE) from error
     return build_email_extraction(message, document["id"], text_units, named_entities)

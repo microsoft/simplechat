@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Outlook MSG file upload support.
-Version: 0.261.551
+Version: 1.0.488
 Implemented in: 0.242.063
 
 This test ensures Outlook .msg files are accepted for workspace and chat uploads,
@@ -168,7 +168,7 @@ def test_msg_extension_is_centrally_allowed():
         config_source,
         [
             "mimetypes.add_type('application/vnd.ms-outlook', '.msg')",
-            "EMAIL_EXTENSIONS = {'msg'}",
+            "EMAIL_EXTENSIONS = {'msg', 'eml'}",
             "extensions.update(EMAIL_EXTENSIONS)",
         ],
         "central .msg allowlist",
@@ -189,7 +189,7 @@ def test_msg_processor_and_chat_paths_are_wired():
         documents_source,
         [
             "def process_msg(",
-            "extract_outlook_msg_text(temp_file_path)",
+            "extract_email_text(temp_file_path)",
             "target_words_per_chunk = max(1, int(chunk_config.get('msg', {}).get('value', 400)))",
             "email_extensions = tuple('.' + ext for ext in EMAIL_EXTENSIONS)",
             "elif file_ext in email_extensions:",
@@ -201,8 +201,8 @@ def test_msg_processor_and_chat_paths_are_wired():
         chat_route_source,
         [
             "| EMAIL_EXTENSIONS",
-            "elif file_ext_nodot == 'msg':",
-            "extracted_content = extract_outlook_msg_text(temp_file_path)",
+            "elif file_ext_nodot in EMAIL_EXTENSIONS:",
+            "extracted_content = extract_email_text(temp_file_path)",
         ],
         "chat .msg handling",
     )

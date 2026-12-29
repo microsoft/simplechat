@@ -11,6 +11,7 @@ import pandas
 from bs4 import BeautifulSoup
 
 from functions_debug import debug_print
+from functions_email_eml import body_text, header_addresses, header_text, open_eml
 import base64
 import time
 import logging
@@ -49,7 +50,7 @@ __all__ = [
     "extract_content_with_extraction_engine",
     "extract_legacy_ppt_pages",
     "extract_markdown_file",
-    "extract_outlook_msg_text",
+    "extract_email_text",
     "extract_pdf_metadata",
     "extract_presentation_metadata",
     "extract_table_file",
@@ -1005,6 +1006,14 @@ def _extract_msg_first_string_property(ole, stream_map, property_ids):
     return ""
 
 
+def _email_html_to_text(html):
+    """Return the text of an email's HTML body, without scripts, styles and markup."""
+    soup = BeautifulSoup(html, "html.parser")
+    for unsafe_node in soup(["script", "style"]):
+        unsafe_node.decompose()
+    return _normalize_msg_text(soup.get_text(separator=" ", strip=True))
+
+
 def _decode_msg_html_bytes(html_bytes):
     """Decode and strip HTML body content from a MAPI HTML body stream."""
     if not html_bytes:
@@ -1028,20 +1037,14 @@ def _decode_msg_html_bytes(html_bytes):
     if not decoded_html:
         return ""
 
-    soup = BeautifulSoup(decoded_html, "html.parser")
-    for unsafe_node in soup(["script", "style"]):
-        unsafe_node.decompose()
-    return _normalize_msg_text(soup.get_text(separator=" ", strip=True))
+    return _email_html_to_text(decoded_html)
 
 
 def _extract_msg_html_body(ole, stream_map):
     """Extract plain text from the Outlook HTML body MAPI property."""
     html_string = _extract_msg_string_property(ole, stream_map, "1013")
     if html_string:
-        soup = BeautifulSoup(html_string, "html.parser")
-        for unsafe_node in soup(["script", "style"]):
-            unsafe_node.decompose()
-        return _normalize_msg_text(soup.get_text(separator=" ", strip=True))
+        return _email_html_to_text(html_string)
 
     stream_entry = stream_map.get("__SUBSTG1.0_10130102")
     if not stream_entry:
@@ -1106,6 +1109,31 @@ def extract_outlook_msg_text(file_path):
         return extracted_text
     finally:
         ole.close()
+
+
+def extract_eml_text(file_path):
+    """Extract searchable plain text from an .eml file, laid out like that of an Outlook message."""
+    message = open_eml(file_path)
+    header_lines = [("Subject", header_text(message, "Subject"))]
+    for label in ("From", "To", "Cc"):
+        correspondents = (_format_msg_sender(name, address) for name, address in header_addresses(message, label))
+        header_lines.append((label, "; ".join(correspondents)))
+    header_lines.append(("Message-Id", header_text(message, "Message-ID")))
+
+    plain_text, html = body_text(message)
+    body = _normalize_msg_text(plain_text) or (_email_html_to_text(html) if html else "")
+    message_parts = ["\n".join(f"{label}: {value}" for label, value in header_lines if value)]
+    if body:
+        message_parts.append(f"Body:\n{body}")
+    return _normalize_msg_text("\n\n".join(message_parts))
+
+
+def extract_email_text(file_path):
+    """Extract searchable plain text from a saved email, by what the file is and not by its name."""
+    if olefile.isOleFile(file_path):
+        return extract_outlook_msg_text(file_path)
+    return extract_eml_text(file_path)
+
 
 _SELECTION_MARK_PATTERN = re.compile(r'(\u2612|\u2610|:selected:|:unselected:)', re.IGNORECASE)
 
