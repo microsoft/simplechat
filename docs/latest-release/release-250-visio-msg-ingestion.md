@@ -28,7 +28,7 @@ This matters because architecture diagrams, process diagrams, and email files of
 ## How to Try It
 
 1. Upload `.vsdx` diagrams when shapes, pages, and connectors should become searchable.
-2. Upload `.msg` files when saved Outlook email needs to be processed as workspace knowledge.
+2. Upload `.msg` files when saved Outlook email needs to be processed as workspace knowledge. Version 1.0.488 and later also accept `.eml` files from other mail programs.
 3. Use enhanced citations to inspect previews or original files where supported.
 
 ## Notes

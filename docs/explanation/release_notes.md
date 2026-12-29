@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.488)**
+
+#### New Features
+
+*   **Emails Saved as `.eml`**
+    *   Workspaces and chat in the V2 interface now accept `.eml` files, the format that Outlook on the web, Outlook for Mac, Apple Mail, Thunderbird and Gmail save. They become searchable text like Outlook `.msg` files and use the same chunk size setting.
+    *   With the knowledge graph on and the original file stored, an `.eml` file gives its sender, recipients, thread and attachments, as a `.msg` file does. Emails of one conversation share a thread and mailboxes across the two formats.
+    *   Attached files are listed in the graph by name, type and size. Their content is not read, so upload an attachment separately to search it.
+    *   Stored `.msg` emails are not read again.
+    *   (Ref: microsoft/simplechat#2464, `functions_email_eml.py`, `functions_content.py`, `functions_knowledge_graph_email.py`, `chatUploads.ts`, `test_eml_file_upload_support.py`, `test_knowledge_graph_eml_structure.py`, `EML_FILE_INGESTION.md`)
+
 ### **(v1.0.476)**
 
 #### Bug Fixes

@@ -1,10 +1,10 @@
 # functions_knowledge_graph_email.py
 """Reads who wrote an email to whom, in which thread and with which attachments, from the file.
 
-The indexed text of an Outlook message is its header lines and body run together, so the model
-can only guess at this. The file itself says it exactly. Nothing here reads storage or calls a
-model: ``read_msg_message`` opens a local ``.msg`` file and ``build_email_extraction`` turns what
-it holds into entities and relationships for ``graph_extractions``.
+The indexed text of an email is its header lines and body run together, so the model can only
+guess at this. The file itself says it exactly. Nothing here reads storage or calls a model:
+``read_email_message`` opens a local ``.msg`` or ``.eml`` file and ``build_email_extraction``
+turns what it holds into entities and relationships for ``graph_extractions``.
 
 Every reader returns the same message record, so another email format only needs a reader::
 
@@ -18,6 +18,8 @@ alias of a person: aliases are shown to everyone who sees a node, and the person
 from documents whose readers cannot open this email.
 """
 
+import base64
+import binascii
 import email.parser
 import email.utils
 import re
@@ -26,6 +28,13 @@ from datetime import datetime, timedelta, timezone
 
 import olefile
 
+from functions_email_eml import (
+    EmailFileError,
+    attachments as read_attachments,
+    header_addresses,
+    header_text,
+    open_eml,
+)
 from functions_knowledge_graph_store import _normalize_name
 
 
@@ -71,6 +80,8 @@ _RECIPIENT_KINDS = {1: "to", 2: "cc", 3: "bcc"}
 _ATTACH_METHOD_EMBEDDED_MESSAGE = 5
 _FILETIME_EPOCH = datetime(1601, 1, 1, tzinfo=timezone.utc)
 _MESSAGE_ID = re.compile(r"<([^<>\s]+)>")
+# What mail programs put before the subject of a reply or a forwarded email, in several languages.
+_REPLY_PREFIXES = re.compile(r"^(?:(?:re|fwd?|aw|wg|sv|vs|tr|rv) ?(?:\[\d+\]|\(\d+\))? ?: ?)+", re.IGNORECASE)
 
 
 class KnowledgeGraphEmailError(Exception):
@@ -251,6 +262,61 @@ def read_msg_message(path):
 
 
 # ---------------------------------------------------------------------------
+# Internet message .eml
+# ---------------------------------------------------------------------------
+
+def _sent_at(message):
+    try:
+        return _iso(_header_date({"Date": header_text(message, "Date")}))
+    except OverflowError:
+        return None
+
+
+def _thread_index_root(message):
+    """The conversation id Outlook puts in ``Thread-Index``, the same bytes a ``.msg`` file holds."""
+    try:
+        conversation = base64.b64decode(header_text(message, "Thread-Index"))
+    except (binascii.Error, ValueError):
+        return ""
+    return conversation[6:22].hex() if len(conversation) >= 22 else ""
+
+
+def read_eml_message(path):
+    """Return the message record of an ``.eml`` file on local disk."""
+    try:
+        message = open_eml(path)
+        attached = read_attachments(message, MAX_ATTACHMENTS)
+    except EmailFileError as error:
+        raise KnowledgeGraphEmailError(str(error)) from error
+    written_from = header_addresses(message, "From") or header_addresses(message, "Sender")
+    recipients = [
+        {"name": name, "address": address.lower(), "directory_name": "", "kind": kind}
+        for kind in _RECIPIENT_RELATIONSHIPS for name, address in header_addresses(message, kind)
+    ]
+    own_ids = _message_ids(header_text(message, "Message-ID"))
+    replied_to = _message_ids(header_text(message, "In-Reply-To"))
+    subject = header_text(message, "Subject")
+    return {
+        "message_id": own_ids[0] if own_ids else "",
+        "subject": subject,
+        "topic": header_text(message, "Thread-Topic") or _REPLY_PREFIXES.sub("", " ".join(subject.split())) or subject,
+        "sent_at": _sent_at(message),
+        "in_reply_to": replied_to[0] if replied_to else "",
+        "references": _message_ids(header_text(message, "References")),
+        "conversation_root": _thread_index_root(message),
+        "sender": {
+            "name": written_from[0][0], "address": written_from[0][1].lower(), "directory_name": "",
+        } if written_from else None,
+        "recipients": recipients[:MAX_RECIPIENTS], "attachments": attached,
+    }
+
+
+def read_email_message(path):
+    """Return the message record of a saved email, by what the file is and not by its name."""
+    return read_msg_message(path) if olefile.isOleFile(path) else read_eml_message(path)
+
+
+# ---------------------------------------------------------------------------
 # From a message to entities and relationships
 # ---------------------------------------------------------------------------
 
@@ -350,5 +416,5 @@ def build_email_extraction(message, document_id, text_units, named_entities=()):
 __all__ = [
     "EMAIL_ENTITY_TYPES", "EMAIL_RELATIONSHIP_TYPES", "KnowledgeGraphEmailError", "RELATIONSHIP_HAS_MAILBOX",
     "TYPE_ATTACHMENT", "TYPE_MAILBOX", "TYPE_MESSAGE", "TYPE_THREAD", "build_email_extraction",
-    "read_message_from_ole", "read_msg_message", "thread_identity",
+    "read_email_message", "read_eml_message", "read_message_from_ole", "read_msg_message", "thread_identity",
 ]

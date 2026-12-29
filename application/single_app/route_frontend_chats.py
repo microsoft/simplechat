@@ -31,6 +31,7 @@ from werkzeug.utils import secure_filename
 from collaboration_models import is_shared_conversation_backing
 from functions_authentication import *
 from functions_content import *
+from functions_email_eml import EmailFileError
 from functions_settings import *
 from functions_document_readiness import documents_available, documents_unavailable_message
 from functions_chat_model_catalog import (
@@ -1579,9 +1580,12 @@ def register_route_frontend_chats(bp):
                 except Exception as e:
                     log_route_exception('upload_file', e)
                     return jsonify({'error': f'Error extracting text from {filename}.'}), 500
-            elif file_ext_nodot == 'msg':
+            elif file_ext_nodot in EMAIL_EXTENSIONS:
                 try:
-                    extracted_content = extract_outlook_msg_text(temp_file_path)
+                    extracted_content = extract_email_text(temp_file_path)
+                except EmailFileError as e:
+                    log_route_exception('upload_file', e)
+                    return jsonify({'error': f'{filename} is not a readable email message.'}), 400
                 except Exception as e:
                     log_route_exception('upload_file', e)
                     return jsonify({'error': f'Error extracting text from {filename}.'}), 500

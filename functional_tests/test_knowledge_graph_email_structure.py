@@ -2,7 +2,7 @@
 # test_knowledge_graph_email_structure.py
 """
 Functional test for emails read from their stored file in the knowledge graph.
-Version: 1.0.450
+Version: 1.0.488
 Implemented in: 1.0.450
 
 This test ensures that the sender, recipients, thread and attachments of an Outlook message are
@@ -291,7 +291,7 @@ def world(monkeypatch):
         world.upload(document_id, *chunks, file_name=file_name, blob_path=file_name, **fields)
 
     monkeypatch.setattr(stored_file, '_blob_client', blob_client)
-    monkeypatch.setattr(email_jobs, 'read_msg_message', read_stored)
+    monkeypatch.setattr(email_jobs, 'read_email_message', read_stored)
     world.upload_email = upload_email
     return world
 

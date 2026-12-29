@@ -284,7 +284,7 @@ _SUPPORT_RELEASE_250_FEATURE_CATALOG = [
         'Users can upload Visio `.vsdx` diagrams and Outlook `.msg` email files so more everyday work artifacts can become searchable knowledge.',
         'Visio ingestion indexes diagram pages and supports citation previews. Outlook MSG ingestion lets saved email files participate in the document processing pipeline so conversations can reason over email content and metadata.',
         'This matters because architecture diagrams, process diagrams, and email files often contain important context that should not be trapped outside workspace search.',
-        ['Upload `.vsdx` diagrams when shapes, pages, and connectors should become searchable.', 'Upload `.msg` files when saved Outlook email needs to be processed as workspace knowledge.', 'Use enhanced citations to inspect previews or original files where supported.'],
+        ['Upload `.vsdx` diagrams when shapes, pages, and connectors should become searchable.', 'Upload `.msg` files when saved Outlook email needs to be processed as workspace knowledge. Version 1.0.488 and later also accept `.eml` files from other mail programs.', 'Use enhanced citations to inspect previews or original files where supported.'],
         actions=[{'label': 'Open Workspace Documents', 'description': 'Upload Visio or Outlook MSG files to a workspace.', 'href': '/workspace#documents-tab', 'icon': 'bi-folder2-open', 'requires_settings': ['enable_user_workspace']}],
         image_label='Visio and MSG',
     ),

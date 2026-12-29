@@ -237,6 +237,7 @@
     "functions_docx_markdown": "base",
     "functions_editor_assist": "base",
     "functions_editor_assist_runtime": "services",
+    "functions_email_eml": "base",
     "functions_embedding_compatibility": "services",
     "functions_embedding_policy": "base",
     "functions_embedding_profile": "base",

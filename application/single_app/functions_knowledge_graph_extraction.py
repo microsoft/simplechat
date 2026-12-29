@@ -68,7 +68,7 @@ FAILURE_MESSAGES = {
     CODE_INVALID_ONTOLOGY: "The ontology needs at least one entity type and one relationship type.",
     CODE_NO_TEXT: "There is no text to read.",
     CODE_TABULAR_UNREADABLE: "This spreadsheet is damaged, protected or larger than the reader supports.",
-    CODE_EMAIL_UNREADABLE: "The stored file of this email is damaged or is not an Outlook message.",
+    CODE_EMAIL_UNREADABLE: "The stored file of this email is damaged or is not an email message.",
 }
 
 ONTOLOGY_INSTRUCTIONS = (

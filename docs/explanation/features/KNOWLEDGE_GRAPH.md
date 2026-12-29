@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.457 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes and their summaries, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.488 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes and their summaries, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -450,9 +450,9 @@ Reserved `relationship_type` values, all from an `XML schema` entity and with we
 
 An element or type is the same in two files when its namespace and its exact spelling are the same. A schema is identified by its path in the workspace.
 
-### Email sources (#2243)
+### Email sources (#2243, #2464)
 
-All additions. An Outlook message (`msg`) whose original file is stored is read twice: the model reads its indexed text, as before, and the file itself says who wrote to whom, in which thread and with which attachments. One extraction holds both.
+All additions. A saved email (`msg` or `eml`) whose original file is stored is read twice: the model reads its indexed text, as before, and the file itself says who wrote to whom, in which thread and with which attachments. One extraction holds both.
 
 - Entities read from the file carry `structural: true` and `identity`, as those of an XML schema do, and `aliases`. The build never asks the model about them.
 - **`text_revision`** on `graph_extractions` names the text the model read. When only the file or its reader changed, what the model found is taken from the stored extraction and no model call is made.
@@ -463,7 +463,7 @@ All additions. An Outlook message (`msg`) whose original file is stored is read 
 | Reserved `entity_type` | `identity` | Name |
 |---|---|---|
 | `Email message` | The message id; without one, the document | The subject |
-| `Email thread` | The first message of its references, else the message it replies to, else its own id; without any id, Outlook's conversation id | The subject without "RE:" and the like |
+| `Email thread` | The first message of its references, else the message it replies to, else its own id; without any id, Outlook's conversation id | The subject without "RE:" and the like. An `eml` file gives it in `Thread-Topic`, or the reader removes the prefixes |
 | `Mailbox` | The email address in lower case; without one, the directory's name for the mailbox, else the name shown | The address, else the name shown |
 | `Email attachment` | The message and the file name | The file name |
 
@@ -479,6 +479,13 @@ Reserved `relationship_type` values, with weight 1:
 **People.** A correspondent is one mailbox by address, in every email. `has_mailbox` links it to an entity the model found in the same email whose name is exactly the name the mailbox is shown under. That entity joins the same person from other documents by the usual rules. The address is never an alias of the person: aliases are shown to everyone who sees a node, and the person may be known from documents whose readers cannot open the email.
 
 **No link from a reply to the message it answers.** Its message may not be in the workspace, or not be readable by everyone who can read the reply. The thread and the sent dates give the order.
+
+**Two formats.** `read_email_message` opens a file by what it is, not by its name, and both readers return the same record. The same types, mailboxes and threads follow, so an `eml` reply joins the thread of a message saved as `msg`, and one email saved in both formats is one `Email message`. An email attached to an `eml` file is an attachment, and a picture shown inside the body is not. The two formats share one reader version.
+
+**Known limits between the formats:**
+
+- A `msg` file can hold only the directory's name for a mailbox, without an email address. That mailbox does not join the one an `eml` file names by address.
+- A `msg` file can lack an internet message id. An `eml` reply names the message it answers by that id, so it does not join that thread.
 
 ### JSON, XML and YAML sources (#2243)
 
@@ -598,7 +605,7 @@ A spreadsheet is read from its stored original. An email and a JSON, XML or YAML
 | Extensions | What the graph reads | How | Left out when |
 |---|---|---|---|
 | `txt`, `md`, `html`, `log`, `doc`, `docm`, `docx`, `dotx`, `pdf`, `ppt`, `pptx`, `potx` | The indexed text | Model | No text was indexed |
-| `msg` | The indexed text of the email. With the original stored also sender, recipients, date, thread and the names of attachments | Model for the text; the file itself for the rest | No text was indexed |
+| `msg`, `eml` | The indexed text of the email. With the original stored also sender, recipients, date, thread and the names of attachments | Model for the text; the file itself for the rest | No text was indexed |
 | `one`, `onepkg`, `vsdx` | The indexed text. OneNote gives typed text only | Model | No text was indexed |
 | `json`, `xml`, `yaml`, `yml` | The stored file: its records as tables and columns, and the names and links in them. The passages that hold prose. Without the original, the indexed text. See **Reading JSON, XML and YAML** below | Model for what each column holds and for the prose, then the file itself | It is over 50 MB, holds over a million values, or cannot be read as its format; without the original, when no text was indexed |
 | `jpg`, `jpeg`, `png`, `bmp`, `tiff`, `tif`, `heif`, `heic` | Text read from the image, and the description from vision analysis when an administrator has turned that on | Model | The image has no text and no description |
