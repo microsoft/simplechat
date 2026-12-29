@@ -60,8 +60,9 @@ _MISSING_BUNDLE_TEMPLATE = """<!doctype html>
     Build it from the root of the repository, then deploy
     <code>application/single_app</code> again:
 </p>
-<pre style="background:#f3f4f6;padding:1rem;border-radius:.5rem;overflow:auto;"><code>npm --prefix application/v2_ui ci
-npm --prefix application/v2_ui run build</code></pre>
+<pre style="background:#f3f4f6;padding:1rem;border-radius:.5rem;overflow:auto;"><code>cd application/v2_ui
+npm ci
+npm run build</code></pre>
 <p><a href="{{ setup_url }}" target="_blank" rel="noopener noreferrer">How to add the modern UI</a></p>
 <p><a href="/chats?ui=classic">Return to the classic UI</a></p>
 </body>
