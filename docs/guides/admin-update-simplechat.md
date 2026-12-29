@@ -52,7 +52,7 @@ Use the upgrade guide's split:
 
 ## Step 4: Run the update through the chosen path
 
-For container releases, use the smallest command that matches the change: application-only, infrastructure-only, or both. For native Python releases, deploy the `application/single_app` folder and verify dependency installation and startup behavior. For production, prefer deployment slots or image tags when your operating model supports staged validation and fast rollback.
+For container releases, use the smallest command that matches the change: application-only, infrastructure-only, or both. For native Python releases, [build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}), deploy the `application/single_app` folder and verify dependency installation and startup behavior. For production, prefer deployment slots or image tags when your operating model supports staged validation and fast rollback.
 
 ## Step 5: Validate after release
 
@@ -80,6 +80,7 @@ Use the rollback method that matches the rollout. Swap back if you used deployme
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | A native Python site fails after deployment | Startup command or deployment folder is wrong | Use the native Python startup command and deploy `application/single_app` as documented in [Manual deployment notes]({{ '/reference/deploy/manual_deploy/' | relative_url }}). |
+| **Switch to modern UI** says the modern UI isn't installed | The native Python package was made without building the modern UI | [Build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}) and deploy again. |
 | A container release was reprovisioned unnecessarily | `azd up` was used for a code-only change | Prefer `azd deploy` for application-only updates and use provisioning commands only when infrastructure changed. |
 | Post-upgrade document retrieval fails | Search, embedding, or extraction settings changed or a dependency is unhealthy | Check [AI Models settings]({{ '/admin/ai-models/' | relative_url }}), [Search and Extract settings]({{ '/admin/knowledge/' | relative_url }}), and related telemetry. |
 
