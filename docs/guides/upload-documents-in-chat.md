@@ -18,7 +18,7 @@ Use chat upload when you need to ask about a file in the moment: a PDF someone s
 
 - Admins must enable `enable_chat_file_uploads`; they may also require `require_member_of_chat_file_upload_user`; see [Workspaces settings]({{ '/admin/workspaces/' | relative_url }}).
 - The file type must be in the accept list shown by the **File** button tooltip.
-- The file must be within the limit for its type, set by an admin under [Maximum File Size]({{ '/admin/knowledge/#file-size-limit-section' | relative_url }}). A file over its limit is not sent, and the message says what the limit is.
+- The file must be within the limit for its type, set by an admin under [Maximum File Size]({{ '/admin/knowledge/#file-size-limit-section' | relative_url }}). A file over its limit is refused, and the message says what the limit is.
 
 ## Steps
 

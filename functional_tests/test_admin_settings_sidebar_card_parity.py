@@ -14,11 +14,13 @@ from collections import defaultdict
 from pathlib import Path
 
 from bs4 import BeautifulSoup
+from jinja2 import Environment
 
 from test_support.templates import (
     read_admin_settings_template,
     resolve_template_includes,
 )
+from test_support.app_stubs import import_app_module
 from test_support.nav import DECLARED_ADMIN_NAV, get_section_ids, iter_tabs
 from test_support.versioning import assert_app_version_at_least
 
@@ -116,6 +118,9 @@ def _navigation_contract():
     section_targets = defaultdict(list)
     for tab in declared_tabs:
         for section in tab["sections"]:
+            if section.get("v2_only"):
+                # The classic page has no card for it and its sidebar skips it.
+                continue
             section_targets[tab["id"]].append(
                 section_map.get(section["id"], section["id"])
             )
@@ -180,6 +185,39 @@ def test_every_top_level_card_has_sidebar_destination():
             )
 
     assert not errors, "\n".join(errors)
+
+
+def test_v2_only_sections_are_left_out_of_the_classic_page():
+    """A V2-only section is described for V2, has no classic card, and is skipped by the classic sidebar."""
+    contract = _navigation_contract()
+    sections = {
+        section["id"] for group in DECLARED_ADMIN_NAV for tab in group["tabs"]
+        for section in tab["sections"] if section.get("v2_only")
+    }
+    assert sections == {
+        "geospatial-card", "planetary-computer-card", "map-imagery-card", "azure-maps-lookups-card",
+    }
+    fields = import_app_module("admin_settings_fields")
+    for section_id in sections:
+        assert fields.ADMIN_SETTINGS_FIELDS[section_id], f"{section_id} has no V2 fields"
+        keys = {field["key"] for field in fields.ADMIN_SETTINGS_FIELDS[section_id]}
+        assert contract["admin_soup"].find(id=section_id) is None, f"{section_id} has a classic card"
+        for key in keys:
+            assert contract["admin_soup"].find(attrs={"name": key}) is None, f"classic has a control for {key}"
+
+    loop = re.search(
+        r"{% for admin_section in admin_tab\.sections.*?{% endfor %}", contract["sidebar_source"], re.DOTALL,
+    ).group(0)
+    drawn = Environment(autoescape=True).from_string(loop).render(
+        admin_tab={"id": "actions", "sections": [
+            section for group in DECLARED_ADMIN_NAV for tab in group["tabs"] if tab["id"] == "actions"
+            for section in tab["sections"]
+        ]},
+        app_settings={}, mcp_ui_enabled=False,
+    )
+    assert 'data-section="shared-map-server-card"' in drawn
+    for section_id in sections:
+        assert section_id not in drawn
 
 
 def test_every_static_sidebar_section_target_resolves():

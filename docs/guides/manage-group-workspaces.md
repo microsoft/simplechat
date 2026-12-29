@@ -146,7 +146,7 @@ Share a document with another group, withdraw a share, accept a document
 another group shared with yours, or remove your group's access from the same
 explorer (version **0.261.131**). A generated file that a member saves to
 the group waits for an Owner, Admin or Document Manager. From version
-**1.0.372** the waiting files are listed above the documents, grouped by the
+**1.0.372** the V2 interface lists the waiting files above the documents, grouped by the
 conversation they came from, and can be approved or rejected together. Files
 those three roles save themselves do not wait. See
 [Reuse a generated file]({{ '/guides/reuse-generated-files/' | relative_url }}). Group-specific saved views

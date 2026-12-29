@@ -8,7 +8,7 @@ audience: user
 
 <!-- action-slug: geospatial -->
 
-{% include media.html src="reference/actions-geospatial-configuration.png" alt="The Geospatial configuration step in the Add Action wizard. It says the action computes distances, areas, buffers and overlaps inside SimpleChat, with nothing to configure and no sign-in." title="Geospatial action configuration" capture="Capture the Geospatial action configuration step in the Add Action wizard." %}
+{% include media.html src="reference/actions-geospatial-configuration.png" alt="A new Geospatial action in the V2 interface. The action type is chosen, a description says what agents can do with it, and only a name and a description are filled in." title="Geospatial action configuration" capture="Capture the Identity and type section of a new Geospatial action in the V2 interface." %}
 
 ## What this action does
 
@@ -41,7 +41,8 @@ It measures straight over the ground. For a driving distance or a travel time, u
 
 ## Configuration overview
 
-There is nothing to configure and no sign-in. Give the action a name, save it, and add it to an agent.
+There is nothing to configure and no sign-in. In the V2 interface, give the action a name, save it, and add it to an
+agent. The classic interface doesn't offer this action type.
 
 Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 

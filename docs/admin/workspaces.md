@@ -48,7 +48,7 @@ already stored stay in place but become unreachable, so this retires the feature
 clearing it.
 
 A chart, diagram or generated image saved to a workspace keeps its earlier versions, so people can see who changed
-it and go back. **Versions Kept Per Saved Item** sets how many. It applies to personal and group
+it and go back. **Versions Kept Per Saved Item**, in the V2 admin settings, sets how many. It applies to personal and group
 workspaces. The first and the current version are always kept, and lowering the number trims each item
 when it is next changed.
 

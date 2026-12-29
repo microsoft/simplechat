@@ -17,8 +17,10 @@ generated Markdown file into a slide deck and downloads it.
 Charts, diagrams and generated images have **Save to workspace** too. A saved one can be shown and edited in
 several conversations, with one history.
 
-You choose whether files, charts, diagrams and images are saved always, when you ask, or never. Both interfaces
-follow the same choice.
+You choose whether files, charts, diagrams and images are saved always, when you ask, or never.
+
+These steps are for the modern interface. The classic interface has **Add to Workspace** on a generated file, which
+asks where to save it. It doesn't list saved charts, diagrams, images or maps.
 
 ## Why you would use this
 
@@ -42,9 +44,8 @@ copy it into slides yourself.
 
 ### Choose what happens to new files
 
-1. Open **User Settings**, then **Preferences**, and find **Files from conversations**. In the
-   classic interface, open **Profile** and choose **Settings**. The same choice is in the header of
-   **My workspace > Documents**.
+1. Open **User Settings**, then **Preferences**, and find **Files from conversations**.
+   The same choice is in the header of **My workspace > Documents**.
 2. Choose one:
 
 | Choice | What happens |
@@ -130,9 +131,6 @@ Look at their version, then save yours as the newest version or use theirs. Both
 if you save yours.
 
 An image has no draft, so nothing is saved. Look at their version, use it, then ask for your change again.
-
-The classic interface can save charts and diagrams. Editing one opens in the modern interface. To save an
-image, use the modern interface.
 
 ### Approve files members saved to your group
 

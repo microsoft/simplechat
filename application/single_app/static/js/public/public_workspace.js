@@ -1059,8 +1059,6 @@ function wirePublicFolderGeneratedArtifactApproveButtons(docs) {
   });
 }
 
-document.addEventListener('coordinate-system-chosen', () => loadActivePublicData());
-
 function loadActivePublicData(){
   const activeTab = document.querySelector('#publicWorkspaceTab .nav-link.active').dataset.bsTarget;
   if(activeTab==='#public-docs-tab') {
@@ -1092,12 +1090,6 @@ function getPublicDocumentIcon(fileName) {
     txt: 'bi-file-earmark-text',
     md: 'bi-file-earmark-text',
     json: 'bi-file-earmark-code',
-    geojson: 'bi-geo-alt',
-    kml: 'bi-geo-alt',
-    kmz: 'bi-geo-alt',
-    gpx: 'bi-geo-alt',
-    gpkg: 'bi-geo-alt',
-    zip: 'bi-geo-alt',
     html: 'bi-file-earmark-code',
   };
   return iconMap[extension] || 'bi-file-earmark-text';
@@ -1462,9 +1454,8 @@ function createPublicDocumentCard(doc) {
   statusWrap.className = 'document-item-card__status';
   const statusBadge = document.createElement('span');
   if (hasError) {
-    const waiting = window.DocumentStatus.needsInput(docStatus);
-    statusBadge.className = waiting ? 'badge bg-warning text-dark' : 'badge bg-danger';
-    statusBadge.textContent = waiting ? 'Coordinate system needed' : 'Error';
+    statusBadge.className = 'badge bg-danger';
+    statusBadge.textContent = window.DocumentStatus.stoppedLabel(docStatus);
   } else if (!isComplete) {
     statusBadge.className = 'badge bg-info text-dark';
     statusBadge.textContent = `Processing ${pct.toFixed(0)}%`;
@@ -1503,13 +1494,8 @@ function createPublicDocumentCard(doc) {
 
   const progress = document.createElement('div');
   if (hasError) {
-    const waitingNotice = window.DocumentCoordinateSystem?.notice(doc, 'public', activePublicId, canManage);
-    if (waitingNotice) {
-      progress.append(waitingNotice);
-    } else {
-      progress.className = 'alert alert-danger py-2 px-3 small mb-0';
-      progress.textContent = docStatus || 'Processing error';
-    }
+    progress.className = 'alert alert-danger py-2 px-3 small mb-0';
+    progress.textContent = window.DocumentStatus.stoppedText(docStatus || 'Processing error');
   } else if (!isComplete) {
     progress.className = 'document-item-card__progress';
     const progressBar = document.createElement('div');
@@ -1545,10 +1531,6 @@ function createPublicDocumentCard(doc) {
     if (canManage) {
       dropdownItems.push(createPublicDropdownItem('bi-pencil-fill', 'Edit Metadata', () => window.onEditPublicDocument(docId)));
       dropdownItems.push(createPublicDropdownItem('bi-magic', 'Extract Metadata', () => window.onExtractPublicMetadata(docId, null)));
-      const coordinateSystemItem = window.DocumentCoordinateSystem?.menuItem(doc, 'public', activePublicId);
-      if (coordinateSystemItem) {
-        dropdownItems.push(coordinateSystemItem);
-      }
       if (supportsPublicExtractionModeChange(doc)) {
         const extractionActionMode = getPublicDocumentTargetExtractionMode(doc);
         const extractionActionLabel = getPublicDocumentExtractionModeLabelFromMode(extractionActionMode);
@@ -1694,7 +1676,7 @@ function renderPublicDocumentRow(doc) {
         <button class="btn btn-link p-0" onclick="window.togglePublicDetails('${doc.id}')" title="Show/Hide Details"><span id="public-arrow-icon-${doc.id}" class="bi bi-chevron-right"></span></button>
       </span>`;
   } else if (hasError) {
-    firstTdHtml = `<span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span>`;
+    firstTdHtml = `<span class="text-danger" title="${escapeHtml(window.DocumentStatus.stoppedText(docStatus, 'Processing Error: '))}"><i class="bi bi-exclamation-triangle-fill"></i></span>`;
   } else {
     firstTdHtml = `<span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span>`;
   }
@@ -1740,7 +1722,6 @@ function renderPublicDocumentRow(doc) {
           <li><a class="dropdown-item" href="#" onclick="window.onExtractPublicMetadata('${doc.id}', event); return false;">
             <i class="bi bi-magic me-2"></i>Extract Metadata
           </a></li>
-          ${window.DocumentCoordinateSystem?.menuItemHtml(doc, 'public', activePublicId) || ''}
           ${supportsPublicExtractionModeChange(doc) ? `
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Change Extraction</h6></li>
@@ -1856,13 +1837,12 @@ function renderPublicDocumentRow(doc) {
     const statusRow = document.createElement("tr");
     statusRow.id = `public-status-row-${doc.id}`;
     if (hasError) {
-      // xss-check: ignore - text from the document is escaped, by escapeHtml() or by textContent in DocumentCoordinateSystem.
       statusRow.innerHTML = `
         <td colspan="4">
-          ${window.DocumentCoordinateSystem?.noticeHtml(doc, 'public', activePublicId, canManage) || `<div class="alert alert-danger alert-sm py-1 px-2 mb-0 small" role="alert">
+          <div class="alert alert-danger alert-sm py-1 px-2 mb-0 small" role="alert">
             <i class="bi bi-exclamation-triangle-fill me-1"></i>
-            ${escapeHtml(docStatus)}
-          </div>`}
+            ${escapeHtml(window.DocumentStatus.stoppedText(docStatus))}
+          </div>
         </td>`;
     } else if (pct < 100) {
       statusRow.innerHTML = `
@@ -1989,10 +1969,13 @@ async function onPublicUploadClick() {
   if (!files || !files.length) return showToast('Select files', 'warning');
   
   // Client-side file size validation
+  const maxFileSizeMB = window.max_file_size_mb || 16; // Default to 16MB if not set
+  const maxFileSizeBytes = maxFileSizeMB * 1024 * 1024;
+  
   for (const file of files) {
-      const refusal = window.uploadSizeRefusal(file);
-      if (refusal) {
-          showToast(refusal, 'warning');
+      if (file.size > maxFileSizeBytes) {
+          const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
+          showToast(`File "${file.name}" (${fileSizeMB} MB) exceeds the maximum allowed size of ${maxFileSizeMB} MB. Please select a smaller file.`, 'warning');
           return;
       }
   }
@@ -3409,7 +3392,6 @@ function buildPublicFolderDocumentsTable(docs) {
         const extractionActionTooltip = getPublicDocumentExtractionChangeTooltip(extractionActionMode, getPublicDocumentExtractionEngine(doc));
         actionsHtml += `<li><a class="dropdown-item" href="#" onclick="window.onEditPublicDocument('${doc.id}'); return false;"><i class="bi bi-pencil-fill me-2"></i>Edit Metadata</a></li>
             <li><a class="dropdown-item" href="#" onclick="window.onExtractPublicMetadata('${doc.id}', event); return false;"><i class="bi bi-magic me-2"></i>Extract Metadata</a></li>
-        ${window.DocumentCoordinateSystem?.menuItemHtml(doc, 'public', activePublicId) || ''}
         ${supportsPublicExtractionModeChange(doc) ? `<li><hr class="dropdown-divider"></li>
         <li><h6 class="dropdown-header">Change Extraction</h6></li>
         <li><a class="dropdown-item" href="#" title="${escapeHtml(extractionActionTooltip)}" onclick="window.reprocessPublicDocumentExtraction('${reprocessDocId}', '${extractionActionMode}', event); return false;"><i class="bi ${extractionActionIcon} me-2"></i>Change to ${extractionActionLabel}</a></li>` : ''}
@@ -3418,8 +3400,7 @@ function buildPublicFolderDocumentsTable(docs) {
       }
       actionsHtml += '</ul></div>';
     } else if (hasError) {
-      actionsHtml = window.DocumentCoordinateSystem?.buttonHtml(doc, 'public', activePublicId, canManage)
-        || `<span class="text-danger small">${escapeHtml(docStatus || 'Processing error')}</span>`;
+      actionsHtml = `<span class="text-danger small">${escapeHtml(window.DocumentStatus.stoppedText(docStatus || 'Processing error'))}</span>`;
     } else {
       actionsHtml = `<span class="text-muted small">${escapeHtml(docStatus || 'Pending approval')}</span>`;
     }

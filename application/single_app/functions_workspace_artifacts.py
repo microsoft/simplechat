@@ -82,6 +82,11 @@ def without_artifacts(documents):
     return [document for document in documents if not is_artifact_document(document)]
 
 
+def without_saved_items_if_asked(documents, query_args):
+    """Leave saved items out of a list whose caller can't open them: the classic lists send saved_items=exclude."""
+    return without_artifacts(documents) if query_args.get("saved_items") == "exclude" else documents
+
+
 def build_artifact_file_name(title, uploadable_extensions, type_label="map"):
     """The title, kept apart from any name an uploaded file can have."""
     name = str(title or "").strip() or "Untitled"

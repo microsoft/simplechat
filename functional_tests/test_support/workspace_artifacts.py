@@ -14,7 +14,7 @@ APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"
 NAMES = (
     "ArtifactOperationError", "apply_system_tags", "artifact_not_a_file_message", "check_artifact_update",
     "delete_artifact_source", "document_name_identity", "is_artifact_document", "is_system_tag",
-    "rename_artifact_source", "without_artifacts",
+    "rename_artifact_source", "without_artifacts", "without_saved_items_if_asked",
 )
 
 

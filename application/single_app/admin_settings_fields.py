@@ -10132,10 +10132,41 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
     ),
 }
 
+# Map, saved-item and per-type upload settings are edited in V2 only. The classic save handler
+# doesn't name these keys, so a classic save keeps the stored values.
+_GEOSPATIAL_V2_ONLY_REASON = (
+    "New work is V2 only, so classic has no control. Its save leaves the key alone, so the choice made in V2 stays."
+)
+
 # Settings the schema declares that the server-rendered page has no control for,
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    **dict.fromkeys((
+        "enable_geospatial_action",
+        "geospatial_max_vertices",
+        "geospatial_max_features_returned",
+        "enable_planetary_computer_action",
+        "planetary_computer_max_scenes_per_search",
+        "enable_map_raster_layers",
+        "map_layer_tile_limit_per_user",
+        "map_layer_tile_limit_window_seconds",
+        "enable_map_ask_ai",
+        "enable_map_restore",
+        "enable_azure_maps_lookups",
+        "enable_geotiff_processing",
+        "azure_maps_lookup_limit_per_conversation",
+        "azure_maps_lookup_limit_per_user",
+        "azure_maps_lookup_limit_window_seconds",
+        "artifact_revision_limit",
+        "upload_limit_audio_mb",
+        "upload_limit_extraction_mb",
+        "upload_limit_geospatial_mb",
+        "upload_limit_picture_mb",
+        "upload_limit_raster_mb",
+        "upload_limit_tabular_mb",
+        "upload_limit_video_mb",
+    ), _GEOSPATIAL_V2_ONLY_REASON),
     "artifact_search_types": (
         "Classic isn't extended for saved items. Its save leaves the key alone, so the choice made in V2 stays."
     ),

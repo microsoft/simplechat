@@ -154,16 +154,8 @@ def test_the_limit_refuses_anything_else(modules, value):
     assert modules.artifact_revision_limit.get_artifact_revision_limit({"artifact_revision_limit": value}) == 30
 
 
-@pytest.mark.parametrize("value, held", [("5", 20), ("400", 50), ("42", 42), ("", 25), ("abc", 25)])
-def test_the_classic_form_holds_the_value_to_the_range(modules, value, held):
-    assert modules.artifact_revision_limit.clamp_artifact_revision_limit(value, {"artifact_revision_limit": 25}) == held
-
-
-def test_both_admin_pages_offer_the_same_range():
+def test_the_admin_page_offers_the_same_range():
     app = ROOT / "application" / "single_app"
-    pane = (app / "templates" / "admin" / "_panes" / "workspace-types.html").read_text(encoding="utf-8")
-    field = re.search(r'<input[^>]*id="artifact_revision_limit"[^>]*>', pane).group(0)
-    assert 'min="20"' in field and 'max="50"' in field and 'name="artifact_revision_limit"' in field
     fields = (app / "admin_settings_fields.py").read_text(encoding="utf-8")
     entry = fields[fields.index('"key": "artifact_revision_limit"'):][:900]
     assert '"min": ARTIFACT_REVISION_LIMIT_MIN' in entry and '"max": ARTIFACT_REVISION_LIMIT_MAX' in entry

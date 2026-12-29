@@ -522,7 +522,7 @@
 - page: /reference/actions/geospatial/
   source: docs/reference/actions/geospatial.md
   file: reference/actions-geospatial-configuration.png
-  shows: Capture the Geospatial action configuration step in the Add Action wizard.
+  shows: Capture the Identity and type section of a new Geospatial action in the V2 interface.
 - page: /reference/actions/log-analytics/
   source: docs/reference/actions/log-analytics.md
   file: reference/actions-log-analytics-configuration.png
@@ -546,7 +546,7 @@
 - page: /reference/actions/planetary-computer/
   source: docs/reference/actions/planetary-computer.md
   file: reference/actions-planetary-computer-configuration.png
-  shows: Capture the Planetary Computer action configuration step with the public data catalog selected and one allowed collection entered.
+  shows: Capture the Configuration section of a Planetary Computer action in the V2 interface with the public data catalog selected and one allowed collection entered.
 - page: /reference/actions/planetary-computer/
   source: docs/reference/actions/planetary-computer.md
   file: reference/actions-planetary-computer-scenes.png

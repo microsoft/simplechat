@@ -98,8 +98,8 @@ off by default, because what is on the map goes to a model. Finding places by na
 
 A shared map's side panel has a **History** tab. It lists every change, newest first: what it did in
 words, who made it, when, in which phase, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as
-it was after that change on screen. Everyone who can open the map sees this, in the chat's map panel, in the View dialog in
-Documents, and in the classic viewer.
+it was after that change on screen. Everyone who can open the map sees this, in the chat's map panel and in the View dialog in
+Documents.
 
 ![The History tab beside a shared map, with four changes and the Undo and Restore controls](../../images/map-history/history-tab.png)
 
@@ -164,8 +164,6 @@ stateDiagram-v2
 
 What is left to do is always worked out from the map itself. If a restore stops part way, the map says so, and **Carry on**
 in History finishes it.
-
-![The classic viewer with its History list](../../images/map-history/classic.png)
 
 ## How a change is applied
 
@@ -312,7 +310,6 @@ All three take the same `conversation_id`, or `document_id` and `workspace`, as 
 | `application/single_app/map_assist_geometry.py` | Where a position may come from. |
 | `application/v2_ui/src/components/chat/MapAssistPanel.tsx`, `src/lib/sharedMapAssist.ts` | The Ask AI tab. |
 | `application/v2_ui/src/components/chat/MapHistoryPanel.tsx`, `src/lib/sharedMapHistory.ts` | The History tab. |
-| `application/single_app/static/js/shared-map-history.js` | History in the classic viewer. |
 | `application/single_app/functions_shared_maps.py` | `MapServerClient.apply_operations`. It checks a list before it sends it. |
 
 ## Testing and validation
@@ -331,8 +328,7 @@ All three take the same `conversation_id`, or `document_id` and `workspace`, as 
   and limits, and restores in several parts that stop and carry on.
 - `functional_tests/test_map_history_access.py`: the table above through the real routes, by conversation and by document,
   and the map server's own check.
-- `functional_tests/test_v2_shared_map_history_logic.mjs`, `ui_tests/test_v2_shared_map_history.py` and
-  `ui_tests/test_shared_map_viewer_history.py`: the History tab and the classic list.
+- `functional_tests/test_v2_shared_map_history_logic.mjs` and `ui_tests/test_v2_shared_map_history.py`: the History tab.
 - `functional_tests/test_map_server_api.py` and `test_map_server_layers.py`: the single-change calls behave as before.
 
 ## Known limitations
@@ -341,6 +337,5 @@ All three take the same `conversation_id`, or `document_id` and `workspace`, as 
   shows today's.
 - History names the agent and the person, not the message a change was made in.
 - A shared map has no stored view. When Ask AI moves the view, it moves only for the person who asked.
-- Ask AI is in the new interface only. The classic viewer has History, and the classic chat shows the kept version of a map
-  in an answer.
+- Ask AI and History are in the V2 interface only. The classic pages show the current version of a map.
 - A map in an answer can be edited once the answer is saved, and its popup has no **Ask AI about this**.

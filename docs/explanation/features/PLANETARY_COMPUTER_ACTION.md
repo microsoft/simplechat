@@ -40,7 +40,7 @@ flowchart LR
 | `static/json/schemas/planetary_computer.definition.json`, `planetary_computer_plugin.additional_settings.schema.json` | Sign-in types and additional fields |
 | `route_backend_plugins.py` | Defaults on save, the switch and scope checks, `POST /api/plugins/test-planetary-computer-connection` |
 | `functions_action_catalog.py`, `semantic_kernel_loader.py` | A turned-off action is neither offered to a plan nor loaded |
-| `static/js/chat/chat-scene-results.js`, `SceneResultsCard.tsx`, `sceneResults.ts` | The scene list, classic and V2 |
+| `SceneResultsCard.tsx`, `sceneResults.ts` | The scene list in the V2 chat |
 
 ### Requests
 
@@ -105,10 +105,11 @@ See the [action reference](../../reference/actions/planetary-computer.md) and
   replies, hosts, tokens, presets, logging.
 - `functional_tests/test_planetary_computer_connection.py`, `test_planetary_computer_admin_switch.py`,
   `test_planetary_computer_search_logging.py`, `test_v2_scene_results_logic.mjs`.
-- `ui_tests/test_workspace_planetary_computer_action_modal.py`.
+- `ui_tests/test_classic_modern_only_actions.py`: the classic wizard leaves the action to the V2 interface.
 
 ### Known limitations
 
+- The action is set up and changed in the V2 interface only, and so are its admin settings. The scene list shows there too.
 - The automated tests use recorded replies. Requests to a live GeoCatalog were checked by hand in the commercial cloud
   only, with a signed-in person's access rather than SimpleChat's managed identity.
 - The catalog publishes no request limit. A 429 reply is reported to the agent and not retried.

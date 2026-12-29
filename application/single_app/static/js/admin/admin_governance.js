@@ -120,8 +120,6 @@ const GOVERNANCE_ACTION_TYPE_ALIASES = {
     blob_storage: 'blob_storage',
     document_search: 'document_search',
     search: 'document_search',
-    planetary_computer: 'planetary_computer',
-    geospatial: 'geospatial',
     control_center: 'control_center',
 };
 
@@ -142,8 +140,6 @@ const GOVERNANCE_ACTION_TYPE_LABELS = {
     azure_maps: 'Azure Maps',
     blob_storage: 'Blob Storage',
     document_search: 'Document Search',
-    planetary_computer: 'Planetary Computer',
-    geospatial: 'Geospatial',
     control_center: 'Control Center',
 };
 

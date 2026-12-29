@@ -264,10 +264,6 @@ class GeoJsonListAgreementTests(unittest.TestCase):
             v2_root / "lib" / "chatUploads.ts": r"CHAT_UPLOAD_ACCEPT = \[[^\]]*'geojson'",
             v2_root / "lib" / "workflowDocumentSelection.ts": r"DOCUMENT_FILE_TYPES = \[[^\]]*'geojson'",
             v2_root / "components" / "documents" / "documentPresentation.tsx": r"\bgeojson: MapPin\b",
-            APP_ROOT / "templates" / "chats.html": r'id="file-input" accept="[^"]*\.geojson,',
-            APP_ROOT / "templates" / "group_workspaces.html": r"\bgeojson: 'bi-geo-alt'",
-            APP_ROOT / "static" / "js" / "workspace" / "workspace-documents.js": r"\bgeojson: 'bi-geo-alt'",
-            APP_ROOT / "static" / "js" / "public" / "public_workspace.js": r"\bgeojson: 'bi-geo-alt'",
         }
         for path, pattern in expected.items():
             with self.subTest(file=path.name):
@@ -299,14 +295,9 @@ class MapFormatListAgreementTests(unittest.TestCase):
 
     def test_browser_lists(self):
         v2_root = REPO_ROOT / "application" / "v2_ui" / "src"
-        icon = r"(?m)^\s+{}: 'bi-geo-alt'"
         files = {
             v2_root / "lib" / "chatUploads.ts": r"CHAT_UPLOAD_ACCEPT = \[[^\]]*'{}'",
             v2_root / "components" / "documents" / "documentPresentation.tsx": r"(?m)^\s+{}: (?:MapPin|FileArchive)",
-            APP_ROOT / "templates" / "chats.html": r'id="file-input" accept="[^"]*\.{},',
-            APP_ROOT / "templates" / "group_workspaces.html": icon,
-            APP_ROOT / "static" / "js" / "workspace" / "workspace-documents.js": icon,
-            APP_ROOT / "static" / "js" / "public" / "public_workspace.js": icon,
         }
         for path, pattern in files.items():
             text = path.read_text(encoding="utf-8")
@@ -355,8 +346,6 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         self.assertIn("render_geojson_text(", branch)
         self.assertIn("public_error_message(e,", branch)
         self.assertIn("400", branch)
-        chats_template = (APP_ROOT / "templates" / "chats.html").read_text(encoding="utf-8")
-        self.assertIn(".json,.geojson,", chats_template)
         v2_uploads = (REPO_ROOT / "application" / "v2_ui" / "src" / "lib" / "chatUploads.ts").read_text(encoding="utf-8")
         self.assertIn("'json', 'geojson',", v2_uploads)
         self.assertIn("['application/geo+json', 'geojson']", v2_uploads)

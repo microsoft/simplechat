@@ -2055,7 +2055,7 @@ export async function fetchDocumentMetadata(docId) {
 --------------------------------------------------------------------------- */
 export function loadPersonalDocs() {
   // Use a large page_size to load all documents at once, without pagination
-  return fetch("/api/documents?page_size=1000")
+  return fetch("/api/documents?page_size=1000&saved_items=exclude")
     .then((r) => r.json())
     .then((data) => {
       if (data.error) {
@@ -2080,7 +2080,7 @@ export function loadGroupDocs(groupIds) {
     return Promise.resolve();
   }
   const idsParam = ids.join(',');
-  return fetch(`/api/group_documents?group_ids=${encodeURIComponent(idsParam)}&page_size=1000`)
+  return fetch(`/api/group_documents?group_ids=${encodeURIComponent(idsParam)}&page_size=1000&saved_items=exclude`)
     .then((r) => {
       if (!r.ok) {
         // Handle 400 errors gracefully (e.g., no active group selected)

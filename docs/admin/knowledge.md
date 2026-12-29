@@ -247,8 +247,9 @@ attached to a chat message. A new deployment starts at 5000 MB, which is also th
 application accepts in one request. A deployment that already has a saved limit keeps it.
 
 Some file types have a lower limit of their own, because the service that reads them does. The
-lower of the two applies. A file over its limit is refused in the browser before it is sent, and
-again on the server, with a message that gives the limit and the reason.
+lower of the two applies. A file over its limit is refused with a message that gives the limit and
+the reason; the V2 interface says so before it sends the file. The limits per file type are in the V2
+admin settings, and the classic page has the general limit.
 
 | File types | Default | When to change it |
 | --- | --- | --- |
@@ -260,7 +261,7 @@ again on the server, with a message that gives the limit and the reason.
 | Video | 2000 MB | Lower it to limit Video Indexer use. 2000 is the most Video Indexer accepts from an upload. |
 | OneNote | 128 MB | Not adjustable. |
 
-**Read GeoTIFF Files as Map Data** is on by default. A TIFF that carries map coordinates is indexed by
+**Read GeoTIFF Files as Map Data**, in the V2 admin settings, is on by default. A TIFF that carries map coordinates is indexed by
 where it is, its resolution and its bands, and text extraction is skipped for it. With the setting off,
 every TIFF is a picture. See [GeoTIFF support](../explanation/features/GEOTIFF_SUPPORT.md).
 

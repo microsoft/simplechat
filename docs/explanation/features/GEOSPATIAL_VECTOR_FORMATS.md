@@ -194,7 +194,8 @@ No setting turns this on. Admins can change the size limit under
   content, damaged files and the limits
 - `functional_tests/test_geospatial_coordinate_system_choice.py`: the hold, the catalogue, placement, who may choose,
   the background job and the routes
-- `ui_tests/test_v2_coordinate_system_choice.py` and `ui_tests/test_classic_coordinate_system_choice.py`: the pickers
+- `ui_tests/test_v2_coordinate_system_choice.py`: the picker
+- `functional_tests/test_classic_pages_without_geospatial.py`: how the classic lists show a waiting file
 - `functional_tests/test_geojson_upload_support.py`: every server and browser file-type list, and the shared processor
 
 ### Limitations
@@ -207,4 +208,4 @@ No setting turns this on. Admins can change the size limit under
   `.zip` fails with a message that says so.
 - With Enhanced Citations, the original file is stored and, from 1.0.387, so are its converted features, for the
   [Geospatial action](GEOSPATIAL_CALCULATIONS_AND_EXPORT.md). Without it, neither is.
-- The classic interface shows the choice, but not the coordinate system of a finished document.
+- The choice is made in the V2 interface only. The classic lists show a waiting file as stopped, with the reason.

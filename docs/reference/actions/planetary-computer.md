@@ -8,7 +8,7 @@ audience: user
 
 <!-- action-slug: planetary-computer -->
 
-{% include media.html src="reference/actions-planetary-computer-configuration.png" alt="The Planetary Computer configuration in the Add Action wizard, showing the catalog source set to the public data catalog, the allowed collections and render presets fields, the most scenes per search, and a Test Connection button." title="Planetary Computer action configuration" capture="Capture the Planetary Computer action configuration step with the public data catalog selected and one allowed collection entered." %}
+{% include media.html src="reference/actions-planetary-computer-configuration.png" alt="The Configuration section of a Planetary Computer action in the V2 interface, with the public data catalog as the source, two allowed collections, an empty list of render presets, and 50 as the most scenes per search." title="Planetary Computer action configuration" capture="Capture the Configuration section of a Planetary Computer action in the V2 interface with the public data catalog selected and one allowed collection entered." %}
 
 ## What this action does
 
@@ -46,6 +46,8 @@ and it does not draw scenes on a map.
 | Allowed render presets | Preset names the action offers, one per line. Empty offers every preset a collection has. |
 | Most scenes per search | From 1 to 50. A search returns 10 unless the agent asks for more. An admin can set a lower limit for every action. |
 
+Add and change this action in the V2 interface. The classic interface doesn't offer this action type.
+
 Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 
 ## What the agent can do
@@ -80,7 +82,7 @@ A GeoCatalog collection offers the render options configured on it there, under 
 
 {% include media.html src="reference/actions-planetary-computer-scenes.png" alt="A scene list under a reply, titled Sentinel-2 Level-2A, with four scenes. Each row shows the date, cloud cover, extent and scene id, and a line below names the data providers and licence." title="Scenes found by a search" capture="Capture a scene list card under a chat reply, with several low-cloud scenes listed." %}
 
-A search adds a card under the reply with each scene's date, cloud cover, extent and id, and the data's providers and
+In the V2 interface, a search adds a card under the reply with each scene's date, cloud cover, extent and id, and the data's providers and
 licence. The card says when the catalog has more scenes than it shows.
 
 ## Troubleshoot the connection check

@@ -64,7 +64,6 @@ from functions_upload_limits import (
     UPLOAD_SETTINGS_EXTENSION,
     UploadLimitedRequest,
     build_too_large_payload,
-    build_upload_size_limits,
 )
 from functions_ui_pages import V2_HOME_PATH, has_app_user_role, is_modern_ui_available, render_page
 from functions_ui_redirect import has_classic_escape, redirect_classic_page_to_modern_ui
@@ -676,7 +675,6 @@ def inject_settings():
         ui_policy=ui_policy,
         modern_ui_switch_path=ui_target["path"] if ui_target else "/v2",
         app_settings=public_settings,
-        upload_size_limits=build_upload_size_limits(settings),
         user_settings=user_settings,
         custom_pages_nav=custom_pages_nav,
         admin_nav=ADMIN_NAV,

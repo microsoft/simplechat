@@ -956,7 +956,7 @@ for recorded context and associated documents.
 
 ## Generated file actions (V2 interface)
 
-These controls exist only in the V2 interface, so they are not part of the generated inventory above, which is taken from the classic chat page. They sit on a generated-file card in the thread, beside **Download** and **View**, and carry over the classic card's workspace and **Create PowerPoint** buttons. From **1.0.372** the first is **Save to workspace**, the same in both interfaces, and orchestrated files have it too. Implemented in version **0.261.448** (`application/single_app/config.py`). The rules behind each control are written up in `docs/explanation/features/V2_GENERATED_ARTIFACT_ACTIONS.md`.
+These controls exist only in the V2 interface, so they are not part of the generated inventory above, which is taken from the classic chat page. They sit on a generated-file card in the thread, beside **Download** and **View**, and carry over the classic card's workspace and **Create PowerPoint** buttons. From **1.0.372** the first is **Save to workspace**, and orchestrated files have it too. Implemented in version **0.261.448** (`application/single_app/config.py`). The rules behind each control are written up in `docs/explanation/features/V2_GENERATED_ARTIFACT_ACTIONS.md`.
 
 | Control | What it does | Why you would use it | Enabled by |
 | --- | --- | --- | --- |

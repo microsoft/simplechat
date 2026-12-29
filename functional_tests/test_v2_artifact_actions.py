@@ -145,9 +145,8 @@ def test_the_v2_rules_are_the_classic_cards_rules():
 
     classic = _read(CLASSIC_MESSAGES)
 
-    # The save control: any finished file, after the early returns for an approval-blocked file and
-    # for a background export. The control itself leaves out a file with no message of its own.
-    assert "const saveControl = createWorkspaceSaveControl(outputMetadata, fileName" in classic
+    # Add to Workspace: any finished file, after the early returns for an approval-blocked file and
+    # for a background export.
     assert "if (generatedFileApprovalBlocksDownload(outputMetadata)) {\n      return card;" in classic
     assert "if (outputMetadata?.background_export) {" in classic
 
@@ -156,12 +155,15 @@ def test_the_v2_rules_are_the_classic_cards_rules():
         "Classic offers Create PowerPoint for Markdown files that are not completed tabular exports"
     )
 
-    save = _read(CLASSIC_MESSAGES.with_name("chat-workspace-save.js"))
+    promote_body = re.search(r"const requestPayload = \{(?P<body>.*?)\};", classic, re.S)
+    assert promote_body, "Could not find classic's promote request body"
     for field in ("conversation_id:", "message_id:", "workspace_scope:"):
-        assert field in save
-    assert "target.group_id = destination.group_id;" in save
-    assert "target.public_workspace_id = destination.public_workspace_id;" in save
-    assert "request_id" not in save, "Classic sends no request_id either"
+        assert field in promote_body.group("body")
+    assert "requestPayload.group_id = target.group_id;" in classic
+    assert "requestPayload.public_workspace_id = target.public_workspace_id;" in classic
+    assert "request_id" not in classic[classic.index("const requestPayload"):classic.index("fetch('/api/chat_artifacts/promote'")], (
+        "Classic sends no request_id either"
+    )
 
     export = _read(CLASSIC_EXPORT)
     assert "requestBody.artifact_message_id = preferredArtifactSource.artifactMessageId;" in export
@@ -169,13 +171,13 @@ def test_the_v2_rules_are_the_classic_cards_rules():
         "Classic drops the reply's text override when it builds a deck from a file"
     )
 
-    # And the V2 rules say the same things in the same words.
+    # And the V2 rules cover the same files.
     rules = _read(V2_SRC / "lib" / "generatedArtifactActions.ts")
     assert "isMarkdownArtifact(artifact)" in rules and "!isCompletedTabularArtifact(artifact)" in rules
     assert "approvalBlocksDownload(artifact)" in rules and "artifact.background_export" in rules
     states = _read(V2_SRC / "lib" / "workspaceSaves.ts")
     for words in ("Save to workspace", "Waiting for approval", "Not approved", "No longer in the workspace", "Check again"):
-        assert words in states and words in save, f"Both interfaces say {words!r}"
+        assert words in states, f"V2 says {words!r}"
 
     print("  ok  the V2 rules match what the classic card does")
 
