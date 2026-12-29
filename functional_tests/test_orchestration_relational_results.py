@@ -108,6 +108,8 @@ def test_legacy_native_fingerprint_keeps_the_recorded_capability_projection(monk
     checkpoints = importlib.import_module("functions_orchestration_checkpoints")
     with bridge_runtime(monkeypatch) as runtime:
         prepare(runtime)
+        # A run saved before 1.0.423 is compared as it was saved.
+        runtime.context.binding_contract = 1
         actual = checkpoints.step_input_fingerprint(
             runtime.step, runtime.context, "coordinator-recorded-legacy-recovery",
             settings=runtime.native.settings,

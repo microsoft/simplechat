@@ -65,6 +65,13 @@ links back to classic; V2-only destinations return to classic chat.
 falls back to classic, even under modern-only, and emits a throttled `[UI_MODE]`
 warning. Build or redeploy the V2 bundle to restore modern routing.
 
+Since **1.0.424** the classic pages explain this. **Switch to modern UI** is greyed out in the
+account menu with a note that it is not installed: administrators get a link to the setup
+steps, and other users are asked to contact their administrator. The Appearance settings show
+a warning and mark the modern choices as not installed. They stay editable and take effect
+once the bundle is deployed. `functions_v2_bundle.get_modern_ui_install_context()` supplies
+the install state and the link to the templates.
+
 The registered signed-in core pages have modern counterparts. Pre-sign-in Terms
 of Use now uses a modern standalone template when modern is selected. Public
 landing/policy pages and authentication flows can remain server-rendered without

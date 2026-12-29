@@ -54,6 +54,7 @@ M365_SOURCE_LABELS = {
 M365_DELIVERY_MODES = ("draft_manual", "draft_delayed", "auto_send")
 ENTERPRISE_CONNECTION_MANAGER = "enterprise_connections"
 _POLICY_CACHE_ATTRIBUTE = "_m365_enterprise_source_policy"
+_ORGANIZATION_POLICY_CACHE_ATTRIBUTE = "_m365_enterprise_organization_policy"
 
 
 # Why a switch change was refused, by code. Routes answer with these fixed texts, never
@@ -172,6 +173,22 @@ def _read_source_policy():
     return m365_source_policy_from_actions(get_global_actions())
 
 
+def get_m365_organization_policy():
+    """The Microsoft 365 operations the organization allows, whoever asks. Read once per request.
+
+    It says what an action is here, never what a caller may use: that is
+    ``get_m365_source_policy`` (from 1.0.423).
+    """
+    if has_request_context():
+        cached = getattr(g, _ORGANIZATION_POLICY_CACHE_ATTRIBUTE, None)
+        if cached is not None:
+            return cached
+    policy = _read_source_policy()
+    if has_request_context():
+        setattr(g, _ORGANIZATION_POLICY_CACHE_ATTRIBUTE, policy)
+    return policy
+
+
 def get_m365_source_policy():
     """The Microsoft 365 operations this caller may use, read once per request.
 
@@ -181,16 +198,19 @@ def get_m365_source_policy():
         cached = getattr(g, _POLICY_CACHE_ATTRIBUTE, None)
         if cached is not None:
             return cached
-    policy = _read_source_policy() if m365_caller_has_access() else {}
+    policy = get_m365_organization_policy() if m365_caller_has_access() else {}
     if has_request_context():
         setattr(g, _POLICY_CACHE_ATTRIBUTE, policy)
     return policy
 
 
 def forget_m365_source_policy():
-    """Drop this request's cached bound after an administrator changes it."""
-    if has_request_context() and hasattr(g, _POLICY_CACHE_ATTRIBUTE):
-        delattr(g, _POLICY_CACHE_ATTRIBUTE)
+    """Drop this request's cached bounds after an administrator changes them."""
+    if not has_request_context():
+        return
+    for attribute in (_POLICY_CACHE_ATTRIBUTE, _ORGANIZATION_POLICY_CACHE_ATTRIBUTE):
+        if hasattr(g, attribute):
+            delattr(g, attribute)
 
 
 def m365_enabled_sources(policy=None):

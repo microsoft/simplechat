@@ -28,7 +28,7 @@ from flask import Response, render_template_string
 from functions_appinsights import log_event
 from functions_authentication import login_required, user_required
 from functions_branding_urls import FAVICON_STATIC_URL, build_favicon_url
-from functions_v2_bundle import get_v2_index_path, is_v2_bundle_available
+from functions_v2_bundle import MODERN_UI_SETUP_URL, get_v2_index_path, is_v2_bundle_available
 from swagger_wrapper import get_auth_security, swagger_route
 
 
@@ -51,23 +51,20 @@ _MISSING_BUNDLE_TEMPLATE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SimpleChat V2 UI is not built</title>
+<title>The modern UI isn't installed</title>
 </head>
 <body style="font-family: system-ui, sans-serif; max-width: 42rem; margin: 4rem auto; padding: 0 1.5rem; line-height: 1.6;">
-<h1>The V2 UI bundle has not been built</h1>
+<h1>The modern UI isn't installed</h1>
 <p>
-    The React V2 interface compiles into
-    <code>application/single_app/static/v2</code>, which is not committed to the
-    repository. Build it once and this page will be replaced by the application:
+    The modern UI is built separately and has to be included when SimpleChat is deployed.
+    Build it from the root of the repository, then deploy
+    <code>application/single_app</code> again:
 </p>
 <pre style="background:#f3f4f6;padding:1rem;border-radius:.5rem;overflow:auto;"><code>cd application/v2_ui
-npm install
+npm ci
 npm run build</code></pre>
-<p>
-    Container images build this automatically, so this message only appears for local
-    development checkouts.
-</p>
-<p><a href="/chats?ui=classic">Return to the current SimpleChat interface</a></p>
+<p><a href="{{ setup_url }}" target="_blank" rel="noopener noreferrer">How to add the modern UI</a></p>
+<p><a href="/chats?ui=classic">Return to the classic UI</a></p>
 </body>
 </html>
 """
@@ -132,7 +129,7 @@ def _serve_v2_shell():
             level=logging.WARNING,
         )
         return Response(
-            render_template_string(_MISSING_BUNDLE_TEMPLATE),
+            render_template_string(_MISSING_BUNDLE_TEMPLATE, setup_url=MODERN_UI_SETUP_URL),
             status=503,
             mimetype="text/html",
         )

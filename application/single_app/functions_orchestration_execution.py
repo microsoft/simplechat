@@ -2992,6 +2992,16 @@ class HarnessExecution:
             try:
                 with ledger_scope(turn_ledger, run_id=self.record["id"]):
                     self._validate_capabilities()
+                    if self.record.get("execution_binding"):
+                        # Before the plan is validated against what is offered now: a removed
+                        # agent or action ends the run by that name (from 1.0.423). Imported here
+                        # because recovery needs the initialized application containers.
+                        from functions_orchestration_recovery import checked_run_binding
+
+                        checked_run_binding(
+                            self.record, self.context, self.record["plan"], self.settings,
+                            stage="execution_binding",
+                        )
                     self._mark_output_check_pending()
                     self._bind_field_requests()
                     adjustments = self._reasoning()["reasoning_adjustments"]
