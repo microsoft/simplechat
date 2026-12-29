@@ -92,6 +92,14 @@ class _FakeStore:
         return self.items.pop(fact_id, None) is not None
 
 
+def _counted_write(name):
+    """The fake store's write of that name, counted before it runs."""
+    def attempt(self, *args, **kwargs):
+        self.write_attempts.append(name)
+        return getattr(_FakeStore, name)(self, *args, **kwargs)
+    return attempt
+
+
 class _CountingStore(_FakeStore):
     """A store that counts every write attempt, so one whose error is caught still counts."""
 
@@ -99,13 +107,9 @@ class _CountingStore(_FakeStore):
         super().__init__(items)
         self.write_attempts = []
 
-    def _attempt(name):
-        def attempt(self, *args, **kwargs):
-            self.write_attempts.append(name)
-            return getattr(_FakeStore, name)(self, *args, **kwargs)
-        return attempt
-
-    set_fact, update_fact, delete_fact = map(_attempt, ("set_fact", "update_fact", "delete_fact"))
+    set_fact = _counted_write("set_fact")
+    update_fact = _counted_write("update_fact")
+    delete_fact = _counted_write("delete_fact")
 
 
 ALL_ON = ft.FollowThroughOptions(follow_ups=True, memory_suggestions=True)
