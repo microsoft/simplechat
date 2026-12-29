@@ -24,6 +24,29 @@ Deploy the application code from your local repository to the Azure App Service.
 
 
 
+### Build the modern UI
+
+The modern UI is a React app in `application/v2_ui`. Build it before every native Python deployment, including upgrades. The build writes its files to `application/single_app/static/v2`, so they are deployed together with the rest of `application/single_app`. The build output is not stored in the repository.
+
+Container deployments (`azd`, Bicep, Terraform and the Azure CLI deployer) build the modern UI as part of the image, so they do not need this step.
+
+1. Install [Node.js](https://nodejs.org/) on the computer you deploy from. The container image builds with Node.js 24, so use that version if you can.
+
+2. From the root of the repository, install the packages and build:
+
+   ```bash
+   npm --prefix application/v2_ui ci
+   npm --prefix application/v2_ui run build
+   ```
+
+3. Check that `application/single_app/static/v2/index.html` exists.
+
+4. Deploy `application/single_app` with one of the methods below.
+
+After the deployment, open the account menu and select **Switch to modern UI** to confirm that it opens. Administrators choose which interfaces are available in Admin Settings, under **Appearance**.
+
+
+
 ### Deploying via VS Code (Recommended for Simplicity)
 
 
@@ -74,7 +97,7 @@ This method involves creating a zip file of the application code and uploading i
 
    - **Include**:
 
-     - static/ folder
+     - static/ folder, including the `static/v2` folder created when you [build the modern UI](#build-the-modern-ui)
 
      - templates/ folder
 

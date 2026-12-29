@@ -348,7 +348,7 @@ three records are warnings and none changes the page the visitor receives:
   is not built, so classic pages are being served instead.` The V2 bundle is missing,
   so `/v2` would answer 503 and every classic page is served as it is. It is written
   once per process and then at most once an hour, never once per request. Build the
-  bundle with `npm install` and `npm run build` in `application/v2_ui`; container images
+  bundle with `npm ci` and `npm run build` in `application/v2_ui`; container images
   do this automatically.
 - `[UI_MODE] Could not check custom page '<slug>' for the modern interface: ...` The
   custom page lookup failed, so that page is served classic.
