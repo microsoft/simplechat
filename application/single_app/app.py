@@ -626,6 +626,7 @@ def get_request_settings():
 @app.context_processor
 def inject_settings():
     from functions_ui_mode import get_ui_policy
+    from functions_v2_bundle import get_modern_ui_install_context
     from ui_routing import resolve_v2_target
 
     settings = get_request_settings()
@@ -657,9 +658,12 @@ def inject_settings():
         latest_features_nav_hidden = IS_DEVELOPMENT
     ui_policy = get_ui_policy(settings, user_settings)
     ui_target = resolve_v2_target(request.path, request.query_string)
+    modern_ui = get_modern_ui_install_context()
     return dict(
         ui_policy=ui_policy,
         modern_ui_switch_path=ui_target["path"] if ui_target else "/v2",
+        modern_ui_installed=modern_ui["modern_ui_installed"],
+        modern_ui_setup_url=modern_ui["modern_ui_setup_url"],
         app_settings=public_settings,
         user_settings=user_settings,
         custom_pages_nav=custom_pages_nav,

@@ -45,6 +45,10 @@ python -m gunicorn -c gunicorn.conf.py app:app
 
 
 
+Build the modern UI from the new version before you deploy it. See [Build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}).
+
+
+
 Live dictation streams the microphone to SimpleChat over a WebSocket. App Service on Linux always accepts WebSockets, so there is no App Service setting to change. If SimpleChat is behind Application Gateway, Front Door or API Management, allow WebSockets there (API Management needs a WebSocket API; Application Gateway supports WebSockets by default); otherwise voice input records and uploads each clip instead. After the upgrade, select **Test live dictation** in the Voice section of Admin Settings to confirm.
 
 
@@ -187,7 +191,7 @@ For mature development practices, set up a Continuous Integration/Continuous Dep
 
 1. Trigger on code commits/merges to specific branches (e.g., main, release/*).
 
-2. Build the application artifact (e.g., create the zip file).
+2. Build the modern UI, then build the application artifact (e.g., create the zip file).
 
 3. Deploy the artifact to the staging slot.
 
