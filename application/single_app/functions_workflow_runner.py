@@ -282,7 +282,7 @@ from functions_workflow_validation import (
     workflow_run_outcome,
 )
 from functions_workflow_document_selection import (
-    collect_selection_marks, resolve_document_selection, selection_marks_to_save,
+    collect_selection_marks, resolve_document_selection, selection_mark_key, selection_marks_to_save,
 )
 from functions_workflow_execution import (
     WorkflowWaitEnded,
@@ -395,6 +395,12 @@ from functions_provider_conditions import TurnProviderWait
 from functions_workspace_monitoring_agents import ask_group_agent
 from functions_workspace_monitoring_outside import passages_of_search
 from functions_workspace_monitoring_policy import is_monitor_workflow
+from functions_workflow_tagging import ModelUnavailable, TaggingBlocked, TaggingServices, run_tagging_task, tagging_reply
+from functions_workflow_tagging_access import (
+    add_document_tags, blocked_reason_is_gone, existing_tags, read_for_tagging, report_blocked, tagging_refusal,
+    workflow_tags_documents,
+)
+from functions_workflow_tagging_policy import FAIL_MESSAGES, SKIP_MESSAGES, documents_per_run
 from functions_workspace_monitoring_run import MonitorServices, run_workspace_monitor
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
 from semantic_kernel_loader import (
@@ -7828,7 +7834,7 @@ def _get_document_action_config(workflow):
             DOCUMENT_ACTION_CONTEXT_WORKFLOW,
             settings=settings,
         ),
-        allowed_action_types=get_enabled_document_action_types(settings=settings, include_merge=True),
+        allowed_action_types=get_enabled_document_action_types(settings=settings, include_merge=True, include_tag=True),
         allow_runtime_choice=True,
     )
 
@@ -7962,6 +7968,8 @@ def _get_workflow_search_max_documents(settings):
 
 
 def _get_recent_workflow_document_limit(action_type, settings):
+    if action_type == 'tag':
+        return documents_per_run(settings)
     if action_type == 'choose':
         # Shared with the advisory preview, loaded only when runtime choice is selected.
         from functions_document_actions import get_workflow_document_selection_limit
@@ -8256,7 +8264,8 @@ def _new_document_selection_empty(workflow, settings, run_id):
                     'failure_code': getattr(error, 'code', type(error).__name__),
                 })
                 return {'marks': None}
-            if selected['count']:
+            stored = (workflow.get('selection_watermarks') or {}).get(key) or {}
+            if selected['count'] or (action.get('type') == 'tag' and stored.get('retry')):
                 return {'marks': None}
             marks.update(collect_selection_marks({'selection_summary': selected}))
         return {'marks': marks}
@@ -9207,7 +9216,8 @@ def _document_label_from_file_sync(file_sync_result, document_id):
     return str(document_details.get('relative_path') or document_details.get('file_name') or document_id).strip()
 
 
-def _save_document_run_item(workflow, run_id, document_id, status, *, file_sync_result=None, error='', output_summary=''):
+def _save_document_run_item(workflow, run_id, document_id, status, *, file_sync_result=None, error='', output_summary='',
+                            details=None):
     user_id = str(workflow.get('user_id') or '').strip()
     document_id = str(document_id or '').strip()
     if not user_id or not run_id or not document_id:
@@ -9255,6 +9265,7 @@ def _save_document_run_item(workflow, run_id, document_id, status, *, file_sync_
         'output_summary': str(output_summary or '')[:4000],
         'updated_at': now_iso,
     }
+    item.update(details or {})
     if status == 'queued':
         item['created_at'] = now_iso
     if status == 'running':
@@ -12250,7 +12261,8 @@ def _save_workflow_task_run_item(
 # Written as literals (the document action type names) so the tests that load this module's
 # functions from source read them as they read its other constants.
 WORKFLOW_EFFECT_FREE_DOCUMENT_ACTIONS = (None, 'none', 'analyze', 'comparison')
-WORKFLOW_EFFECT_FREE_ANY_RUNNER_ACTIONS = ('merge', 'choose')
+# Tagging only adds tags, and adding one again changes nothing.
+WORKFLOW_EFFECT_FREE_ANY_RUNNER_ACTIONS = ('merge', 'choose', 'tag')
 
 
 def _chat_task_tries_used(task_workflow, unit, retry_count):
@@ -12308,6 +12320,168 @@ def _queue_tabular_output_as_workflow_effect(plan, *args, **kwargs):
     return _shared_queue_direct_tabular_generated_output_from_plan(plan, *args, **kwargs)
 
 
+def _save_tagging_fields(workflow, fields):
+    from functions_group_workflows import update_group_workflow_runtime_fields
+    from functions_personal_workflows import update_personal_workflow_runtime_fields
+
+    assert_workflow_execution_owned()
+    group_id = _get_workflow_group_id(workflow)
+    if group_id:
+        update_group_workflow_runtime_fields(group_id, workflow['id'], fields)
+    else:
+        update_personal_workflow_runtime_fields(str(workflow.get('user_id') or '').strip(), workflow['id'], fields)
+
+
+def _forget_tagging_stop(workflow):
+    """Forget a stop that is over. Done as a run starts, because a run with nothing to tag ends early."""
+    if not workflow_tags_documents(workflow):
+        return
+    told = (_get_current_workflow_runtime(workflow) or {}).get('tagging_blocked')
+    if told and blocked_reason_is_gone(workflow, told):
+        _save_tagging_fields(workflow, {'tagging_blocked': ''})
+
+
+def _tagging_services(workflow, action, settings, run_id):
+    """What a tagging task needs from the engine. It reads and tags only this workflow's workspace."""
+    from functions_group_workflows import get_group_workflow_run_item
+    from functions_personal_workflows import get_personal_workflow_run_item
+    # The cloud-backed reader loads only for a workflow that chooses documents.
+    from functions_workflow_loop_inputs import iter_workflow_loop_documents
+
+    user_id = str(workflow.get('user_id') or '').strip()
+    group_id = _get_workflow_group_id(workflow)
+    task_id = str(_get_workflow_active_task(workflow).get('id') or '').strip()
+    mark_key = selection_mark_key(task_id)
+    unit_prefix = task_id or 'task'
+    client_binding = []
+
+    def check():
+        _raise_if_workflow_run_cancelled(workflow, run_id)
+
+    def stored_mark():
+        current = _get_current_workflow_runtime(workflow) or {}
+        return (current.get('selection_watermarks') or {}).get(mark_key)
+
+    def select(limit):
+        details = {}
+        found = resolve_document_selection(
+            {**workflow, 'selection_watermarks': {mark_key: stored_mark()}}, action, settings, actor_user_id=user_id,
+            limit=limit, iter_documents=iter_workflow_loop_documents, check=check, run_id=run_id, mark_key=mark_key,
+            details=details,
+        )
+        documents = [entry['document'] for entry in reversed(found['entries'])]
+        return {
+            'documents': [{
+                'id': document['document_id'], 'time': details[document['document_id']]['time'],
+                'file_name': document.get('file_name') or '',
+            } for document in documents],
+            'window': found['window'], 'mark': found['mark'],
+        }
+
+    def complete(messages, schema):
+        if not client_binding:
+            client_binding.extend(_resolve_model_workflow_client(workflow, settings))
+        client, deployment, _provider = client_binding
+        try:
+            completion = create_completion_with_response_format(
+                client.chat.completions.create,
+                {'model': deployment, 'messages': messages, 'timeout': resolve_model_stream_read_timeout_seconds(settings)},
+                response_format={'type': 'json_schema', 'json_schema': {
+                    'name': 'document_tags', 'strict': True, 'schema': schema,
+                }},
+                capabilities=(getattr(client, '_simplechat_route_policy', None) or {}).get('capabilities'),
+            )
+        except (WorkflowRunCancelledError, WorkflowRuntimeConflict):
+            raise
+        except Exception as error:
+            log_event('[WORKFLOW_TAGGING] The model did not answer', extra={
+                'workflow_id': workflow.get('id'), 'run_id': run_id, 'error_type': type(error).__name__,
+            }, level=logging.WARNING, exceptionTraceback=True)
+            raise ModelUnavailable(type(error).__name__) from error
+        usage = _extract_token_usage(completion) or {}
+        if usage:
+            log_token_usage(
+                user_id=user_id, token_type='chat', total_tokens=usage['total_tokens'], model=deployment,
+                workspace_type='group' if group_id else 'personal', prompt_tokens=usage['prompt_tokens'],
+                completion_tokens=usage['completion_tokens'], group_id=group_id or None,
+                additional_context={'workflow_id': workflow['id'], 'run_id': run_id, 'source': 'workflow_tagging'},
+            )
+        return _extract_message_text(completion.choices[0].message.content) if completion.choices else '', usage
+
+    def saved_outcome(document_id):
+        item_id = _document_run_item_id(run_id, document_id, task_id=task_id)
+        item = (
+            get_group_workflow_run_item(run_id, item_id) if group_id else get_personal_workflow_run_item(run_id, item_id)
+        ) or {}
+        return item.get('tagging') if item.get('status') in {'succeeded', 'failed', 'skipped'} else None
+
+    def save_outcome(outcome):
+        message = {**SKIP_MESSAGES, **FAIL_MESSAGES}.get(outcome['code'], '')
+        _save_document_run_item(
+            workflow, run_id, outcome['document_id'],
+            {'skipped': 'skipped', 'failed': 'failed'}.get(outcome['state'], 'succeeded'),
+            error=message if outcome['state'] == 'failed' else '',
+            output_summary=message or (
+                f'Tagged {", ".join(outcome["tags"])}. {outcome["why"]}' if outcome['tags'] else f'No tags added. {outcome["why"]}'
+            ),
+            details={
+                'label': outcome['file_name'] or outcome['document_id'], 'file_name': outcome['file_name'] or None,
+                'tagging': outcome,
+            },
+        )
+
+    return TaggingServices(
+        unit=lambda key, operation, inputs: workflow_unit(
+            f'{key}:{unit_prefix}', operation, inputs=inputs, replay_safe=True,
+        ),
+        check=check, refusal=lambda: tagging_refusal(workflow), select=select, stored_mark=stored_mark,
+        existing_tags=lambda names: existing_tags(workflow, names),
+        save_mark=lambda mark: _save_tagging_fields(workflow, {
+            'selection_watermarks': {mark_key: {name: value for name, value in mark.items() if name != 'key'}},
+        }),
+        read=lambda document_id: read_for_tagging(workflow, document_id), complete=complete,
+        add_tags=lambda document_id, tags, why: add_document_tags(
+            workflow, document_id, tags, why, task_id=task_id or None, run_id=run_id,
+        ),
+        saved_outcome=saved_outcome, save_outcome=save_outcome,
+    )
+
+
+def _execute_document_tagging(workflow, action, settings, run_id, thought_tracker=None):
+    """Run a task that tags documents, and answer with what it did."""
+    services = _tagging_services(workflow, action, settings, run_id)
+    try:
+        result = run_tagging_task(services, action['tagging'], limit=documents_per_run(settings))
+    except TaggingBlocked as blocked:
+        current = _get_current_workflow_runtime(workflow) or {}
+        report_blocked(workflow, blocked.code, stored_code=current.get('tagging_blocked'), run_id=run_id)
+        _save_tagging_fields(workflow, {'tagging_blocked': blocked.code})
+        raise WorkflowTaskPolicyError(blocked.code, blocked.public_message, effect_certainty='none') from blocked
+    except ModelUnavailable as error:
+        raise WorkflowStatedFailure(
+            'The model did not answer, so no documents were tagged. The next run will try again.',
+            code='tagging_model_unavailable',
+        ) from error
+    if not result['matched'] and not result['stopped_by'] and action['document_selection']['on_empty'] == 'error':
+        raise WorkflowInputError('No documents matched. Review the dates and filters this task uses.')
+    summary = {name: value for name, value in result.items() if name not in ('mark', 'usage', 'outcomes', 'window')}
+    if thought_tracker and run_id:
+        task_id = _get_workflow_active_task(workflow).get('id') or 'task'
+        _add_workflow_activity_thought(
+            thought_tracker, workflow, run_id, step_type='workflow', content=f"Documents tagged: {result['updated']}",
+            detail=tagging_reply({**result, 'outcomes': []}), activity_key=f'tagging:{run_id}:{task_id}',
+            kind='workflow_task', title='Tagging', status='completed',
+        )
+    return {
+        'reply': tagging_reply(result), 'token_usage': result['usage'], 'model_deployment_name': None, 'provider': None,
+        'selection_summary': {
+            'status': 'matched' if result['matched'] else 'no_matches', 'count': result['matched'],
+            'window': result['window'], 'tagging': summary, **({'mark': result['mark']} if result['mark'] else {}),
+        },
+        'generated_analysis_artifacts': [], 'generated_tabular_outputs': [],
+    }
+
+
 def _execute_workflow_dispatch(
     execution_workflow,
     settings,
@@ -12331,6 +12505,13 @@ def _execute_workflow_dispatch(
                 cancel_requested=lambda: _is_workflow_run_cancellation_requested(execution_workflow, run_id),
             )
     document_action = _get_document_action_config(execution_workflow)
+    if document_action.get('type') == 'tag':
+        # It answers for its documents itself: no agent, chat capability or conversation takes part.
+        tagging_result = _execute_document_tagging(execution_workflow, document_action, settings, run_id, thought_tracker)
+        if current_workflow_execution() is not None:
+            tagging_result['_durable_context_budget'] = {}
+            tagging_result['agent_alert_signals'] = []
+        return tagging_result
     chat_execution = execution_workflow.get('chat_execution')
     use_chat_execution = (
         isinstance(chat_execution, dict) and chat_execution.get('mode') in {'orchestration', 'selected'}
@@ -14476,6 +14657,7 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
         file_sync_result = None
         try:
             _raise_if_workflow_run_cancelled(workflow, run_id)
+            _forget_tagging_stop(workflow)
             if is_monitor_workflow(workflow):
                 outcome = run_workspace_monitor(
                     _workspace_monitor_services(workflow, run_id, run_record['triggered_by'], settings),

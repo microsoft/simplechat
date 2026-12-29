@@ -59,6 +59,7 @@ EXPECTED_DEPENDENCIES = {
     "enable_chat_workflow_results": "allow_user_workflows",
     "require_group_assignment_for_group_workflows": "allow_group_workflows",
     "group_workflow_allowed_group_ids": "require_group_assignment_for_group_workflows",
+    "workflow_tagging_max_documents_per_run": "enable_workflow_tagging",
 }
 
 UNGATED_KEYS = (
@@ -176,7 +177,8 @@ def test_schema_does_not_invent_workflow_fields():
     invented = []
     for field in workflow_fields():
         key = field.get("key")
-        if not key:
+        # A setting that only the React interface has is recorded there with its reason.
+        if not key or key in fields_module.V2_ONLY_FIELDS:
             continue
         legacy = fields_module.LEGACY_FIELD_NAMES.get(key, [key])
         if not any(name in v1_names for name in legacy):

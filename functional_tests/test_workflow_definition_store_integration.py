@@ -107,7 +107,7 @@ def load_group_store():
         "WORKFLOW_TASK_RUNNER_TYPES": {"inherit", "agent", "model"},
         "WORKFLOW_ERROR_STRATEGIES": {"halt", "continue"},
         "normalize_workflow_definition": normalize_workflow_definition,
-        "normalize_workflow_run_as": normalize_workflow_run_as,
+        "normalize_workflow_run_as": normalize_workflow_run_as, "tagging_tasks": __import__("functions_workflow_tagging_policy").tagging_tasks,
         "sanitize_workflow_alert_record": sanitize_workflow_alert_record,
         "workflow_definition_for_editor": workflow_definition_for_editor,
         "save_workflow_definition_record": save_workflow_definition_record,

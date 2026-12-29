@@ -25,6 +25,9 @@ from functions_document_action_defaults import (
 from functions_document_analysis import normalize_document_analysis_targets
 from functions_document_analysis_results import normalize_analysis_options
 from search_scope_utils import normalize_search_id_list
+from functions_workflow_tagging_policy import (
+    TaggingContractError, documents_per_run, normalize_tagging, tagging_enabled,
+)
 from functions_workflow_document_selection import (
     MAX_RECENT_WINDOW_MINUTES, WINDOW_ROLLING, normalize_document_selection, selection_window_minutes,
 )
@@ -49,6 +52,7 @@ __all__ = [
     "DOCUMENT_ACTION_TYPE_MERGE",
     "DOCUMENT_ACTION_TYPE_NONE",
     "DOCUMENT_ACTION_TYPE_SEARCH",
+    "DOCUMENT_ACTION_TYPE_TAG",
     "MERGE_CHAT_DEFAULT_MAX_DOCUMENTS",
     "MERGE_CHAT_DEFAULT_MAX_ROWS",
     "MERGE_DEFAULT_RECENT_WINDOW_MINUTES",
@@ -97,6 +101,7 @@ __all__ = [
 DOCUMENT_ACTION_TYPE_NONE = 'none'
 DOCUMENT_ACTION_TYPE_SEARCH = 'search'
 DOCUMENT_ACTION_TYPE_CHOOSE = 'choose'
+DOCUMENT_ACTION_TYPE_TAG = 'tag'
 DOCUMENT_ACTION_ANALYSIS_MODE_COMBINED = 'combined'
 DOCUMENT_ACTION_ANALYSIS_MODE_PER_DOCUMENT = 'per_document'
 DOCUMENT_ACTION_TARGET_MODE_ALL = 'all'
@@ -121,6 +126,7 @@ VALID_DOCUMENT_ACTION_TYPES = {
     DOCUMENT_ACTION_TYPE_COMPARISON,
     DOCUMENT_ACTION_TYPE_MERGE,
     DOCUMENT_ACTION_TYPE_CHOOSE,
+    DOCUMENT_ACTION_TYPE_TAG,
 }
 DOCUMENT_ACTION_LIMIT_BOUNDS = {
     DOCUMENT_ACTION_CONTEXT_CHAT: {
@@ -301,11 +307,12 @@ def is_document_action_enabled(action_type, settings=None):
     return bool(capability.get('enabled', False))
 
 
-def get_enabled_document_action_types(settings=None, *, include_merge=False):
+def get_enabled_document_action_types(settings=None, *, include_merge=False, include_tag=False):
     """Enabled action types for a payload owner.
 
     ``include_merge`` is opt-in so callers whose payloads cannot carry a merge action
-    (classic chat) never accept one.
+    (classic chat) never accept one. ``include_tag`` is for a workflow task's own action: a runtime
+    choice never tags.
     """
     enabled_action_types = {DOCUMENT_ACTION_TYPE_NONE, DOCUMENT_ACTION_TYPE_SEARCH}
     action_types = DOCUMENT_ACTION_TYPES_WITH_PAYLOAD_SUPPORT + (
@@ -314,6 +321,8 @@ def get_enabled_document_action_types(settings=None, *, include_merge=False):
     for action_type in action_types:
         if is_document_action_enabled(action_type, settings=settings):
             enabled_action_types.add(action_type)
+    if include_tag and tagging_enabled(settings):
+        enabled_action_types.add(DOCUMENT_ACTION_TYPE_TAG)
     return enabled_action_types
 
 
@@ -364,6 +373,8 @@ def get_document_action_max_documents_by_type(execution_context, settings=None):
 
 def get_workflow_document_selection_limit(action_type, settings=None):
     """The same conservative input bound for preview and runtime choice."""
+    if action_type == DOCUMENT_ACTION_TYPE_TAG:
+        return documents_per_run(settings)
     if action_type == DOCUMENT_ACTION_TYPE_CHOOSE:
         enabled = get_enabled_document_action_types(settings=settings, include_merge=True) - {DOCUMENT_ACTION_TYPE_NONE}
         return min(get_document_action_max_documents(kind, DOCUMENT_ACTION_CONTEXT_WORKFLOW, settings=settings)
@@ -386,6 +397,8 @@ def _build_document_action_disabled_message(action_type):
         return 'Document comparison is currently disabled in admin settings.'
     if action_type == DOCUMENT_ACTION_TYPE_MERGE:
         return 'File merging is turned off in admin settings, or is not available here.'
+    if action_type == DOCUMENT_ACTION_TYPE_TAG:
+        return 'Your administrator doesn\'t currently allow workflows to tag documents.'
     return 'The selected document action is currently disabled in admin settings.'
 
 
@@ -522,6 +535,28 @@ def _build_analyze_action(legacy_analyze=None):
             'transformation_spec': legacy_analyze.get('transformation_spec'),
         } if 'analysis_options' in legacy_analyze or 'transformation_spec' in legacy_analyze else {}),
     }
+
+
+def _normalize_tag_action(source_action, normalized_action):
+    """A task that tags the documents it selects. It always reads them by the date they were added."""
+    selection = normalized_action.get('document_selection')
+    if selection is None:
+        raise TaggingContractError('tagging_selection_missing', 'Choose which documents this task should tag.')
+    if selection.get('time_basis', 'added') != 'added':
+        # Tagging updates a document, so reading by update date would bring the task's own work back.
+        raise TaggingContractError(
+            'tagging_time_basis_not_allowed', 'A task that tags documents reads them by the date they were added.',
+        )
+    selection['time_basis'] = 'added'
+    normalized_action.update({
+        'target_mode': DOCUMENT_ACTION_TARGET_MODE_RECENT,
+        'recent_window_minutes': source_action['recent_window_minutes'],
+        'doc_scope': source_action['doc_scope'],
+        'active_group_ids': normalize_search_id_list(source_action['active_group_ids']),
+        'active_public_workspace_id': normalize_search_id_list(source_action['active_public_workspace_id']),
+        'tagging': normalize_tagging(source_action.get('tagging')),
+    })
+    return normalized_action
 
 
 def normalize_document_action_config(
@@ -669,6 +704,9 @@ def normalize_document_action_config(
         if action_type not in normalized_allowed_action_types:
             message = _build_document_action_disabled_message(action_type)
             raise MergeActionError(message) if action_type == DOCUMENT_ACTION_TYPE_MERGE else ValueError(message)
+
+    if action_type == DOCUMENT_ACTION_TYPE_TAG:
+        return _normalize_tag_action(source_action, normalized_action)
 
     if action_type == DOCUMENT_ACTION_TYPE_MERGE:
         return _normalize_merge_action(source_action, normalized_action, resolved_max_documents)

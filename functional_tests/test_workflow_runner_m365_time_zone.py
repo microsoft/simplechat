@@ -163,6 +163,7 @@ class RunHarness:
             "RUN_CLOCK_FIELD": "_run_clock",
             "m365_display_time_zone": citations.m365_display_time_zone,
             "is_monitor_workflow": lambda workflow: False,
+            "_forget_tagging_stop": lambda workflow: None,
             "workflow_run_time_context": schedules.workflow_run_time_context,
             "WORKFLOW_SCHEDULED_TRIGGER_TYPES": schedules.WORKFLOW_SCHEDULED_TRIGGER_TYPES,
             "RESULTS_RECEIPT_KEY": "results_receipt",

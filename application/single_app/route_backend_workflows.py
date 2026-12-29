@@ -793,8 +793,10 @@ def _workflow_document_selection_preview_response(*, group=False):
             context = {'user_id': user_id}
         action = request.get_json(silent=True)
         if not isinstance(action, dict) or action.keys() - {
-            'type', 'recent_window_minutes', 'document_selection', 'merge_kind', 'workflow_id', 'task_id',
-        } or action.get('type') not in {'analyze', 'search', 'comparison', 'merge', 'choose'}:
+            'type', 'recent_window_minutes', 'document_selection', 'merge_kind', 'tagging', 'workflow_id', 'task_id',
+        } or action.get('type') not in {'analyze', 'search', 'comparison', 'merge', 'choose', 'tag'} or (
+            'tagging' in action and not isinstance(action['tagging'], dict)
+        ):
             return jsonify({'error': 'Invalid task document selection.'}), 400
         workflow_id, task_id = action.pop('workflow_id', None), action.pop('task_id', None)
         if any(value is not None and (not isinstance(value, str) or not 1 <= len(value) <= 256)

@@ -140,6 +140,7 @@ class PromptHarness:
             # test, test_workflow_runner_m365_time_zone.py.
             "m365_display_time_zone": lambda time_zone: nullcontext(),
             "is_monitor_workflow": lambda workflow: False,
+            "_forget_tagging_stop": lambda workflow: None,
             "_raise_if_workflow_run_cancelled": lambda workflow, run_id: None,
             "_execute_cancelable_workflow_step": lambda workflow, run_id, operation: operation(),
             "workflow_unit": lambda name, operation, inputs=None, replay_safe=False: operation(),
