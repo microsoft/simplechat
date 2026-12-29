@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { clsx } from 'clsx';
 import {
-    CircleCheck, Globe, ListTodo, Loader2, Pencil, Plus, Radar, RotateCcw, StickyNote, type LucideIcon,
+    Bot, CircleCheck, Globe, ListTodo, Loader2, Pencil, Plus, Radar, RotateCcw, StickyNote, type LucideIcon,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ReviewFact } from '../../components/review/ReviewParts';
@@ -19,11 +19,11 @@ import { Pill, SectionError, SectionIntro, SectionSearch, SectionSkeleton } from
 import { isPastDue, workspaceDateLabel } from '../../lib/followUpDates';
 import {
     CLOSED_REASON_LABELS, FOLLOW_UPS_LABEL, FOLLOW_UP_NOTE_MAX, describeHistoryEntry, earlierDetail, followUpsApi,
-    isFollowUpConflict, searchesWeb, type FollowUp, type FollowUpDetail, type FollowUpFields, type FollowUpHistoryEntry,
+    isFollowUpConflict, type FollowUp, type FollowUpDetail, type FollowUpFields, type FollowUpHistoryEntry,
     type FollowUpPage, type FollowUpView,
 } from '../../lib/followUps';
 import { codePointLength } from '../../lib/groupDirectory';
-import { counted, monitoringApi, type WebSearchSetup } from '../../lib/workspaceMonitoring';
+import { counted, followUpCoverage, monitoringApi, outsideSources, type FollowUpCoverage, type OutsideSources } from '../../lib/workspaceMonitoring';
 import { CloseFollowUpDialog, FollowUpFormDialog } from './FollowUpForm';
 
 const VIEWS: readonly { id: FollowUpView; label: string }[] = [
@@ -52,11 +52,11 @@ function Initials({ name }: { name: string }) {
     );
 }
 
-function FollowUpRow({ item, toReview, web, selected, onSelect }: {
+function FollowUpRow({ item, toReview, looks, selected, onSelect }: {
     item: FollowUp;
     toReview: number;
-    /** Whether monitoring searches the web for it. */
-    web: boolean;
+    /** Where monitoring looks for it outside the workspace. */
+    looks: FollowUpCoverage;
     selected: boolean;
     onSelect: () => void;
 }) {
@@ -72,7 +72,8 @@ function FollowUpRow({ item, toReview, web, selected, onSelect }: {
                     {item.due_on && item.status === 'open' ? (
                         <Pill tone={late ? 'warn' : 'neutral'}>{late ? 'Was due' : 'Due'} {workspaceDateLabel(item.due_on)}</Pill>
                     ) : null}
-                    {web ? <Pill><Globe size={10} aria-hidden="true" className="mr-1 inline" />Web search</Pill> : null}
+                    {looks.web ? <Pill><Globe size={10} aria-hidden="true" className="mr-1 inline" />Web search</Pill> : null}
+                    {looks.agents ? <Pill><Bot size={10} aria-hidden="true" className="mr-1 inline" />Agents</Pill> : null}
                     {item.closed_reason ? <Pill>{CLOSED_REASON_LABELS[item.closed_reason]}</Pill> : null}
                     {item.assigned_to ? <span className="ml-auto"><Initials name={item.assigned_to.display_name} /></span> : null}
                 </span>
@@ -149,7 +150,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
     const [loading, setLoading] = useState(true);
     const [listError, setListError] = useState('');
     const [toReview, setToReview] = useState<ReadonlyMap<string, number>>(new Map());
-    const [web, setWeb] = useState<WebSearchSetup | null>(null);
+    const [outside, setOutside] = useState<OutsideSources | null>(null);
     const [detail, setDetail] = useState<FollowUpDetail | null>(null);
     const [detailError, setDetailError] = useState('');
     const [detailRead, setDetailRead] = useState({ whole: false, attempt: 0 });
@@ -192,16 +193,16 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
 
     useEffect(() => {
         setToReview(new Map());
-        setWeb(null);
+        setOutside(null);
         if (!monitoring) return undefined;
         const controller = new AbortController();
         // An extra on the list. The Monitoring page reports it when findings can't be read.
         void monitoringApi.summary(groupId, 'new', controller.signal)
             .then((summary) => { if (!controller.signal.aborted) setToReview(new Map(summary.follow_ups.map((entry) => [entry.id, entry.count]))); })
             .catch(() => undefined);
-        // Whether a follow-up is searched for depends on the setup too. Without it the form leaves the web search out.
+        // Whether a follow-up is looked for outside depends on the setup too. Without it the form leaves that out.
         void monitoringApi.read(groupId, controller.signal)
-            .then((setup) => { if (!controller.signal.aborted) setWeb(setup.web_search.allowed ? setup.web_search : null); })
+            .then((setup) => { if (!controller.signal.aborted) setOutside(outsideSources(setup)); })
             .catch(() => undefined);
         return () => controller.abort();
     }, [groupId, monitoring]);
@@ -261,7 +262,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
     };
 
     const item = detail?.follow_up ?? null;
-    const searched = (row: FollowUp) => Boolean(web?.on) && row.status === 'open' && searchesWeb(row.look_outside, web?.follow_ups ?? 'chosen');
+    const looks = (row: FollowUp) => followUpCoverage(row.status === 'open' ? row.look_outside : false, outside);
     const can = (operation: FollowUp['operations'][number]) => Boolean(item?.operations.includes(operation));
     const blocked = saving || interactionDisabled;
     const pages = shown ? Math.max(1, Math.ceil(shown.total / shown.page_size)) : 1;
@@ -303,7 +304,7 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
                             : shown.follow_ups.length ? (
                                 <ul aria-busy={loading}>
                                     {shown.follow_ups.map((row) => (
-                                        <FollowUpRow key={row.id} item={row} toReview={toReview.get(row.id) ?? 0} web={searched(row)} selected={row.id === selectedId} onSelect={() => show({ id: row.id })} />
+                                        <FollowUpRow key={row.id} item={row} toReview={toReview.get(row.id) ?? 0} looks={looks(row)} selected={row.id === selectedId} onSelect={() => show({ id: row.id })} />
                                     ))}
                                 </ul>
                             ) : query.search ? (
@@ -356,7 +357,8 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
                                 <ReviewFact label="Due">{item.due_on ? workspaceDateLabel(item.due_on) : 'No date'}</ReviewFact>
                                 <ReviewFact label="Tags">{item.tags.join(', ') || 'None'}</ReviewFact>
                                 <ReviewFact label="Added by">{item.created_by.display_name}</ReviewFact>
-                                {searched(item) ? <ReviewFact label="Web search">{item.search_text.join(', ') || 'Uses the title'}</ReviewFact> : null}
+                                {looks(item).web ? <ReviewFact label="Web search">{item.search_text.join(', ') || 'Uses the title'}</ReviewFact> : null}
+                                {looks(item).agents ? <ReviewFact label="Agents asked">{outside?.agents?.names.join(', ')}</ReviewFact> : null}
                             </dl>
                             {can('add_note') ? (
                                 <NoteBox busy={saving} disabled={interactionDisabled} onDraft={onDirtyChange}
@@ -371,9 +373,9 @@ export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onD
                             </section>
                         </article>
                     )} />
-            {dialog === 'add' ? <FollowUpFormDialog groupId={groupId} followUp={null} web={web} saving={saving} error={saveError}
+            {dialog === 'add' ? <FollowUpFormDialog groupId={groupId} followUp={null} outside={outside} saving={saving} error={saveError}
                 onSave={(fields) => void add(fields)} onClose={closeDialog} /> : null}
-            {dialog === 'edit' && item ? <FollowUpFormDialog groupId={groupId} followUp={item} web={web} saving={saving} error={saveError}
+            {dialog === 'edit' && item ? <FollowUpFormDialog groupId={groupId} followUp={item} outside={outside} saving={saving} error={saveError}
                 onSave={(fields) => void save(() => followUpsApi.update(groupId, item.id, item.revision, fields),
                     'Someone else changed this follow-up while you were editing. Save again to put your changes on the latest version, or cancel to look at it first.')}
                 onClose={closeDialog} /> : null}

@@ -6,7 +6,7 @@
 // in the list opens, so a person can work through them.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Check, ExternalLink, FileText, Globe, History, ListTodo, Loader2, Radar, RotateCcw, X } from 'lucide-react';
+import { Bot, Check, ExternalLink, FileText, Globe, History, ListTodo, Loader2, Radar, RotateCcw, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ReviewBulkBar, type BulkRunReport } from '../../components/review/ReviewBulkBar';
 import { ReviewList } from '../../components/review/ReviewList';
@@ -17,7 +17,7 @@ import { EmptyState, GlassButton } from '../../components/ui/primitives';
 import { SectionError, SectionSkeleton } from '../../components/workspace/primitives';
 import { errorMessage } from '../../components/workspace/useSectionResource';
 import {
-    DISMISS_REASON_LABELS, RELATION_LABELS, REVIEW_NOTE_MAX, SOURCE_LABELS, counted, findingSource, isMonitoringConflict,
+    DISMISS_REASON_LABELS, RELATION_LABELS, REVIEW_NOTE_MAX, SOURCE_LABELS, agentName, counted, findingSource, isMonitoringConflict,
     monitoringApi, monitoringTime, nextFinding, reviewSentence, safeWebPageUrl, webPageSite, type DismissReason, type Finding, type FindingDecision,
     type FindingFilters, type FindingPage, type FindingQuote, type FindingState, type MonitoringRun,
 } from '../../lib/workspaceMonitoring';
@@ -247,9 +247,10 @@ function toggled(ids: readonly string[], checked: readonly string[], id: string,
 
 function SourceBadge({ finding }: { finding: Finding }) {
     const source = findingSource(finding);
-    const Icon = { follow_up: FileText, document: History, web: Globe }[source];
-    const tone = ({ follow_up: 'accent', document: 'neutral', web: 'info' } as const)[source];
-    return <ToneBadge tone={tone}><Icon size={11} aria-hidden="true" className="mr-1" />{SOURCE_LABELS[source]}</ToneBadge>;
+    const Icon = { follow_up: FileText, document: History, web: Globe, agent: Bot }[source];
+    const tone = ({ follow_up: 'accent', document: 'neutral', web: 'info', agent: 'ok' } as const)[source];
+    const label = finding.trigger.kind === 'agent' ? agentName({ name: finding.trigger.agent_name }) : SOURCE_LABELS[source];
+    return <ToneBadge tone={tone}><Icon size={11} aria-hidden="true" className="mr-1 shrink-0" /><span className="max-w-40 truncate" title={label}>{label}</span></ToneBadge>;
 }
 
 /** The page a finding came from, with what the search said about it. */
@@ -283,6 +284,30 @@ function WebPageCard({ quotes }: { quotes: Extract<FindingQuote, { address: stri
     );
 }
 
+/** What an agent reported, with the reference it gave for it. */
+function AgentRecord({ trigger, quotes }: { trigger: Extract<Finding['trigger'], { kind: 'agent' }>; quotes: FindingQuote[] }) {
+    const name = agentName({ name: trigger.agent_name });
+    // An agent that gave its record no name is recorded with the reference as the title.
+    const named = trigger.title && trigger.title !== trigger.address;
+    return (
+        <section aria-label="What it is based on" className="space-y-2">
+            <h4 className="text-xs font-semibold text-text-3">What it is based on</h4>
+            <figure className="rounded-lg border-l-2 border-accent bg-surface-2 px-3 py-2">
+                {quotes.map((quote, index) => (
+                    <blockquote key={index} className="text-sm break-words whitespace-pre-wrap text-text-1">“{quote.text}”</blockquote>
+                ))}
+                <figcaption className="mt-1 text-xs break-words text-text-3">
+                    {named ? `${trigger.title}, reference` : 'Reference'} {trigger.address}{trigger.source_date ? `, ${pageDate(trigger.source_date)}` : ''}
+                </figcaption>
+            </figure>
+            <p className="text-xs text-text-3">
+                {trigger.looked_up ? `${name} reported this from the record above.`
+                    : `${name} gave this reference without looking it up, so check it before you rely on it.`}
+            </p>
+        </section>
+    );
+}
+
 /** A page's own date, which is a day and not a moment. */
 function pageDate(at: string): string {
     const date = new Date(at);
@@ -303,7 +328,7 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
     const group = encodeURIComponent(groupId);
     const aboutFollowUp = finding.subject.kind === 'follow_up';
     const { trigger } = finding;
-    const webQuotes = finding.quotes.filter((quote) => 'address' in quote);
+    const webQuotes = trigger.kind === 'web' ? finding.quotes.filter((quote) => 'address' in quote) : [];
     const documentQuotes = finding.quotes.filter((quote) => 'document_id' in quote);
     const link = 'text-accent underline decoration-dotted underline-offset-2';
     return (
@@ -314,6 +339,7 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
             </div>
             <p className="text-base leading-relaxed break-words text-text-1">{finding.statement}</p>
             {webQuotes.length ? <WebPageCard quotes={webQuotes} /> : null}
+            {trigger.kind === 'agent' ? <AgentRecord trigger={trigger} quotes={finding.quotes} /> : null}
             {documentQuotes.length ? <section aria-label="What it is based on" className="space-y-2">
                 <h4 className="text-xs font-semibold text-text-3">What it is based on</h4>
                 {documentQuotes.map((quote, index) => (
@@ -338,12 +364,12 @@ function FindingDetail({ groupId, finding, run, busy, error, onAccept, onDismiss
                     </ReviewFact>
                 )}
                 <ReviewFact label="How it relates">{RELATION_LABELS[finding.relation]}</ReviewFact>
-                <ReviewFact label="Came from">{trigger.kind === 'web' ? `A web search, found ${monitoringTime(finding.found_at)}`
-                    : `${trigger.file_name}, added ${monitoringTime(trigger.added_at)}`}</ReviewFact>
+                <ReviewFact label="Came from">{trigger.kind === 'document' ? `${trigger.file_name}, added ${monitoringTime(trigger.added_at)}`
+                    : `${trigger.kind === 'web' ? 'A web search' : agentName({ name: trigger.agent_name })}, found ${monitoringTime(finding.found_at)}`}</ReviewFact>
                 <ReviewFact label="Found by">Run of {monitoringTime(run?.started_at ?? finding.found_at)}</ReviewFact>
                 <ReviewFact label="Seen before">
                     {finding.follows ? (
-                        <>{trigger.kind === 'web' ? 'Yes, from this web page.' : 'Yes, from an earlier version of this document.'} <Link className={link}
+                        <>{{ web: 'Yes, from this web page.', agent: 'Yes, from this record.', document: 'Yes, from an earlier version of this document.' }[trigger.kind]} <Link className={link}
                             to={`/groups/${group}/monitoring?view=dismissed&finding=${encodeURIComponent(finding.follows)}`}>See the dismissed finding</Link></>
                     ) : 'No, this is the first time it was reported.'}
                 </ReviewFact>

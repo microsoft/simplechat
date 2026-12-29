@@ -5,23 +5,24 @@
 // The view, its filters and the finding that is open are in the address, so a finding can be linked
 // to. The strip and the notices under the title always say why monitoring isn't doing its work.
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import {
-    CalendarClock, ChevronDown, CircleCheck, CircleSlash, FileText, Gauge, Globe, History, Loader2, Play, Radar, Settings2, TriangleAlert,
+    CalendarClock, CircleCheck, CircleSlash, FileText, Gauge, History, Loader2, Play, Radar, Settings2, TriangleAlert,
 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { FilterChips, FilterSelect, ReviewNotice, ToneBadge } from '../../components/review/ReviewParts';
 import { EmptyState, GlassButton, GlassPanel } from '../../components/ui/primitives';
 import { SectionError, SectionIntro, SectionSkeleton } from '../../components/workspace/primitives';
 import { errorMessage } from '../../components/workspace/useSectionResource';
 import {
     MONITORING_LABEL, SOURCE_LABELS, counted, lastRun, monitoringApi, monitoringNotices, monitoringState,
-    monitoringTime, runDetails, runOutcome, scheduleLabel, searchOutcome, searchesLabel, usedTokens, type FindingSource,
-    type FindingState, type FindingSummary, type Monitoring, type MonitoringRun, type MonitoringSearch,
+    monitoringTime, runDetails, runOutcome, scheduleLabel, usedTokens, type FindingSource,
+    type FindingState, type FindingSummary, type Monitoring, type MonitoringRun,
 } from '../../lib/workspaceMonitoring';
 import { workflowRunIsActive, workflowStatusLabel } from '../../lib/workflowWorkbench';
 import { MonitoringFindings } from './MonitoringFindings';
+import { MonitoringRunOutside } from './MonitoringRunOutside';
 import { MonitoringSetup } from './MonitoringSetup';
 
 type View = 'review' | 'accepted' | 'dismissed' | 'runs';
@@ -30,7 +31,7 @@ const VIEWS: readonly { id: View; label: string; state: FindingState | null }[] 
     { id: 'review', label: 'To review', state: 'new' }, { id: 'accepted', label: 'Accepted', state: 'accepted' },
     { id: 'dismissed', label: 'Dismissed', state: 'dismissed' }, { id: 'runs', label: 'Runs', state: null },
 ];
-const SOURCES: readonly FindingSource[] = ['follow_up', 'document', 'web'];
+const SOURCES: readonly FindingSource[] = ['follow_up', 'document', 'web', 'agent'];
 /** How often a run under way is asked whether it has ended. */
 const RUN_CHECK_MS = 10_000;
 
@@ -144,12 +145,13 @@ export function MonitoringSection({ groupId, owner, interactionDisabled, onDirty
     const neverUsed = !monitoring.revision && !runs.length;
     const openSetup = () => show({ view: 'setup', finding: null, source: null, follow_up: null, run: null });
     const aboutFollowUps = summary ? summary.follow_ups.reduce((total, entry) => total + entry.count, 0) : 0;
-    const fromWeb = summary?.web ?? 0;
+    const fromOutside = { web: summary?.web ?? 0, agent: summary?.agents ?? 0 };
     const sourceCount: Record<FindingSource, number> = {
-        follow_up: aboutFollowUps - fromWeb, document: (summary?.total ?? 0) - aboutFollowUps, web: fromWeb,
+        follow_up: aboutFollowUps - fromOutside.web - fromOutside.agent, document: (summary?.total ?? 0) - aboutFollowUps, ...fromOutside,
     };
-    // Findings from the web stay after the web search is turned off.
-    const sources = SOURCES.filter((source) => source !== 'web' || monitoring.web_search.on || fromWeb || chosen === 'web');
+    // Findings from the web and from agents stay after the Owner turns those off.
+    const inUse = { web: monitoring.web_search.on, agent: monitoring.agents.agent_ids.length > 0 };
+    const sources = SOURCES.filter((source) => (source !== 'web' && source !== 'agent') || inUse[source] || fromOutside[source] || chosen === source);
     const followUpOptions = summary?.follow_ups ?? [];
     const chosenRun = runs.find((run) => run.id === runId);
 
@@ -298,7 +300,7 @@ function RunList({ groupId, runs, onFindings }: { groupId: string; runs: readonl
             {runs.map((run) => {
                 const found = run.monitoring?.saved ?? 0;
                 const failed = run.status === 'failed';
-                const web = run.monitoring?.web;
+                const { web, agents } = run.monitoring ?? {};
                 return (
                     <li key={run.id}>
                         <GlassPanel elevation="flat" className="flex flex-wrap items-start gap-3 p-3">
@@ -309,6 +311,9 @@ function RunList({ groupId, runs, onFindings }: { groupId: string; runs: readonl
                                     {run.monitoring?.stopped_by && !failed ? <ToneBadge tone="warn">Did not finish</ToneBadge> : null}
                                     {web?.failed_searches ? (
                                         <ToneBadge tone="warn"><TriangleAlert size={11} aria-hidden="true" className="mr-1" />{counted(web.failed_searches, 'search', 'searches')} failed</ToneBadge>
+                                    ) : null}
+                                    {agents?.failed ? (
+                                        <ToneBadge tone="warn"><TriangleAlert size={11} aria-hidden="true" className="mr-1" />{counted(agents.failed, 'request', 'requests')} failed</ToneBadge>
                                     ) : null}
                                     {workflowRunIsActive(run.status) ? <ToneBadge tone="accent">Running</ToneBadge> : null}
                                 </p>
@@ -323,68 +328,11 @@ function RunList({ groupId, runs, onFindings }: { groupId: string; runs: readonl
                                 <GlassButton size="sm" variant="subtle" onClick={() => onFindings(run.id)}>
                                     <FileText size={13} aria-hidden="true" />{counted(found, 'finding', 'findings')}</GlassButton>
                             ) : null}
-                            {web?.searches ? <RunSearches groupId={groupId} run={run} label={searchesLabel(web)} /> : null}
+                            <MonitoringRunOutside groupId={groupId} run={run} />
                         </GlassPanel>
                     </li>
                 );
             })}
         </ul>
-    );
-}
-
-/** What a run sent to the web search, for which follow-up, and what came back. Read when it is opened. */
-function RunSearches({ groupId, run, label }: { groupId: string; run: MonitoringRun; label: string }) {
-    const id = useId();
-    const [open, setOpen] = useState(false);
-    const [searches, setSearches] = useState<MonitoringSearch[] | null>(null);
-    const [error, setError] = useState('');
-    const [attempt, setAttempt] = useState(0);
-    const sent = run.monitoring?.web?.searches;
-    useEffect(() => {
-        if (!open) return undefined;
-        const controller = new AbortController();
-        setError('');
-        void monitoringApi.searches(groupId, run.id, controller.signal)
-            .then((result) => { if (!controller.signal.aborted) setSearches(result.searches); })
-            .catch((cause: unknown) => { if (!controller.signal.aborted) setError(errorMessage(cause, 'The searches couldn\'t be loaded.')); });
-        return () => controller.abort();
-    }, [open, groupId, run.id, run.status, sent, attempt]);
-    const running = workflowRunIsActive(run.status);
-    return (
-        <div className="w-full">
-            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((current) => !current)}
-                className="inline-flex items-center gap-1 text-xs text-accent underline decoration-dotted underline-offset-2">
-                <Globe size={12} aria-hidden="true" />{label}
-                <ChevronDown size={12} aria-hidden="true" className={open ? 'rotate-180' : undefined} />
-            </button>
-            {open ? (
-                <div id={id} className="mt-3 overflow-x-auto border-t border-edge pt-2">
-                    {error ? <SectionError message={error} action={<GlassButton size="sm" onClick={() => setAttempt((current) => current + 1)}>Retry searches</GlassButton>} />
-                        : !searches ? <SectionSkeleton rows={2} /> : (
-                            <table className="w-full text-left text-sm">
-                                <thead className="text-xs text-text-3">
-                                    <tr>
-                                        <th scope="col" className="py-1.5 pr-4 font-medium">Sent to the web search</th>
-                                        <th scope="col" className="py-1.5 pr-4 font-medium">For the follow-up</th>
-                                        <th scope="col" className="py-1.5 font-medium">Came back</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {searches.map((search) => (
-                                        <tr key={search.id} className="border-t border-edge align-top">
-                                            <td className="py-2 pr-4 break-words text-text-1">“{search.text}”</td>
-                                            <td className="py-2 pr-4 break-words">
-                                                <Link to={`/groups/${encodeURIComponent(groupId)}/follow-ups?follow_up=${encodeURIComponent(search.follow_up_id)}`}
-                                                    className="text-accent underline decoration-dotted underline-offset-2">{search.follow_up_title}</Link>
-                                            </td>
-                                            <td className={clsx('py-2', search.state === 'answered' ? 'text-text-2' : 'text-warn')}>{searchOutcome(search, running)}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        )}
-                </div>
-            ) : null}
-        </div>
     );
 }

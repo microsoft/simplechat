@@ -6,26 +6,26 @@
 
 import { useEffect, useState } from 'react';
 import { clsx } from 'clsx';
-import { Globe, Loader2, Plus, X } from 'lucide-react';
+import { Bot, Globe, Loader2, Plus, X } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { GlassButton, Toggle } from '../../components/ui/primitives';
 import { codePointLength } from '../../lib/groupDirectory';
 import {
     CLOSED_REASON_LABELS, EMPTY_FOLLOW_UP_DRAFT, FOLLOW_UP_DETAIL_MAX, FOLLOW_UP_RESOLUTION_MAX, FOLLOW_UP_SEARCH_TERMS,
     FOLLOW_UP_SEARCH_TERM_MAX, FOLLOW_UP_TITLE_MAX, changedFields, changesWording, followUpDraft, followUpsApi,
-    searchesWeb, tidyDraft, type FollowUp, type FollowUpClosedReason, type FollowUpDraft, type FollowUpFields,
+    tidyDraft, type FollowUp, type FollowUpClosedReason, type FollowUpDraft, type FollowUpFields,
     type FollowUpOptions,
 } from '../../lib/followUps';
-import type { WebSearchSetup } from '../../lib/workspaceMonitoring';
+import { OUTSIDE_OFTEN, followUpCoverage, type OutsideSources } from '../../lib/workspaceMonitoring';
 
 const FIELD = 'w-full min-w-0 rounded-xl border border-edge bg-surface-solid px-3 py-2 text-sm text-text-1 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 
-export function FollowUpFormDialog({ groupId, followUp, web, saving, error, onSave, onClose }: {
+export function FollowUpFormDialog({ groupId, followUp, outside, saving, error, onSave, onClose }: {
     groupId: string;
     /** The follow-up being edited, or null to add one. */
     followUp: FollowUp | null;
-    /** What monitoring's setup says about the web search, or null when this group can't have one. */
-    web: WebSearchSetup | null;
+    /** What monitoring's setup says about the web search and agents, or null when this group can't have either. */
+    outside: OutsideSources | null;
     saving: boolean;
     error: string;
     onSave: (fields: FollowUpFields) => void;
@@ -52,8 +52,13 @@ export function FollowUpFormDialog({ groupId, followUp, web, saving, error, onSa
     };
     const tidy = tidyDraft(draft);
     const fields = changedFields(opened, tidy);
-    const searching = Boolean(web) && searchesWeb(draft.look_outside, web?.follow_ups ?? 'chosen');
-    const mayReviewAgain = Boolean(followUp) && searching && changesWording(fields);
+    // With nothing turned on in the setup, the switch still shows and keeps this follow-up's own choice.
+    const looks = (own: boolean | null) => {
+        const { web, agents } = followUpCoverage(own, outside);
+        return own ?? (web || agents);
+    };
+    const looking = Boolean(outside) && looks(draft.look_outside);
+    const mayReviewAgain = Boolean(followUp) && looking && changesWording(fields);
     const submit = () => {
         if (saving) return;
         if (!tidy.title) setProblem('Enter what you are waiting on or looking for.');
@@ -134,22 +139,21 @@ export function FollowUpFormDialog({ groupId, followUp, web, saving, error, onSa
                         </div>
                     </fieldset>
                 ) : null}
-                {web ? (
-                    <fieldset disabled={saving} className="min-w-0 space-y-3 rounded-xl border border-edge-strong p-3">
-                        <legend className="flex items-center gap-1.5 px-1 text-xs font-semibold text-text-2">
-                            <Globe size={13} aria-hidden="true" />Search outside this workspace</legend>
-                        <Toggle checked={searching} disabled={saving} label="Search the web for this follow-up"
-                            description={!web.on ? 'Web search is currently turned off in the monitoring setup.'
-                                : draft.look_outside === null && searching ? 'The monitoring setup searches for all open follow-ups.' : undefined}
+                {outside ? (
+                    <fieldset disabled={saving} className="min-w-0 space-y-3 border-t border-edge pt-3">
+                        <legend className="sr-only">Outside the workspace</legend>
+                        <Toggle checked={looking} disabled={saving} label="Look for this outside the workspace"
+                            description={outsideDescription(outside, draft.look_outside, looking)}
                             // Back to where it was is no change, so a follow-up that follows the setup goes on doing so.
-                            onChange={(value) => set('look_outside', value === searchesWeb(opened.look_outside, web.follow_ups) ? opened.look_outside : value)} />
-                        {searching ? <SearchTerms terms={draft.search_text} onChange={(terms) => set('search_text', terms)} /> : null}
+                            onChange={(value) => set('look_outside', value === looks(opened.look_outside) ? opened.look_outside : value)} />
+                        {looking ? <OutsidePlaces outside={outside} own={draft.look_outside} onAll={() => set('look_outside', true)} /> : null}
+                        {looking ? <SearchTerms terms={draft.search_text} onChange={(terms) => set('search_text', terms)} /> : null}
                         {mayReviewAgain ? (
                             <label className="flex items-start gap-2 text-sm text-text-1">
                                 <input type="checkbox" className="mt-1" checked={again} aria-describedby="follow-up-again-hint"
                                     aria-label="Review previous results" onChange={(event) => setAgain(event.target.checked)} />
                                 <span>Review previous results
-                                    <span id="follow-up-again-hint" className="block text-xs text-text-3">Pages that were skipped or dismissed before may show up again.</span></span>
+                                    <span id="follow-up-again-hint" className="block text-xs text-text-3">Results that were skipped or dismissed before may show up again.</span></span>
                             </label>
                         ) : null}
                     </fieldset>
@@ -161,11 +165,47 @@ export function FollowUpFormDialog({ groupId, followUp, web, saving, error, onSa
     );
 }
 
+/** How often it is looked for, or why it isn't. Left out when the sources differ, since each has its own time. */
+function outsideDescription(outside: OutsideSources, own: boolean | null, looking: boolean): string | undefined {
+    const covered = followUpCoverage(own, outside);
+    const used = followUpCoverage(true, outside);
+    if (!used.web && !used.agents) return 'The web search and agents are currently turned off in the monitoring setup.';
+    if (!looking) return undefined;
+    const often = new Set([...(covered.web && outside.web ? [outside.web.how_often] : []), ...(covered.agents && outside.agents ? [outside.agents.how_often] : [])]);
+    const [same] = often.size === 1 ? [...often] : [];
+    if (own === null) return `Monitoring does this for all open follow-ups${same ? `, ${same === 'every_run' ? 'on every run' : OUTSIDE_OFTEN[same].toLowerCase()}` : ''}.`;
+    return same ? `${OUTSIDE_OFTEN[same]}, as set in Monitoring.` : undefined;
+}
+
+/** A line for each place this follow-up is looked for, with what that place gets. */
+function OutsidePlaces({ outside, own, onAll }: { outside: OutsideSources; own: boolean | null; onAll: () => void }) {
+    const { web, agents, left } = followUpCoverage(own, outside);
+    if (!web && !agents) return null;
+    return (
+        <div className="space-y-2 rounded-xl bg-surface-2 p-3 text-sm text-text-2">
+            <ul aria-label="Where monitoring looks" className="space-y-1.5">
+                {web ? (
+                    <li className="flex items-start gap-2"><Globe size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-text-3" />
+                        <span><span className="font-medium text-text-1">Web search</span> gets the search terms, or the title if there aren&apos;t any</span></li>
+                ) : null}
+                {agents ? outside.agents?.names.map((name, index) => (
+                    <li key={index} className="flex items-start gap-2"><Bot size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-text-3" />
+                        <span className="min-w-0 break-words"><span className="font-medium text-text-1">{name}</span> gets the title, details and search terms</span></li>
+                )) : null}
+            </ul>
+            {left.length ? (
+                <GlassButton size="sm" type="button" variant="ghost" onClick={onAll}>
+                    <Plus size={13} aria-hidden="true" />{left[0] === 'web' ? 'Search the web for it too' : 'Ask the agents about it too'}</GlassButton>
+            ) : null}
+        </div>
+    );
+}
+
 /** One box for each search, with an empty one to start from. */
 function SearchTerms({ terms, onChange }: { terms: readonly string[]; onChange: (terms: string[]) => void }) {
     const boxes = terms.length ? terms : [''];
     return (
-        <div role="group" aria-labelledby="follow-up-terms" aria-describedby="follow-up-terms-hint" className="space-y-1.5 text-xs text-text-2">
+        <div role="group" aria-labelledby="follow-up-terms" className="space-y-1.5 text-xs text-text-2">
             <span id="follow-up-terms">Search terms <span className="text-text-3">(up to {FOLLOW_UP_SEARCH_TERMS})</span></span>
             {boxes.map((term, index) => (
                 <span key={index} className="flex gap-2">
@@ -181,7 +221,6 @@ function SearchTerms({ terms, onChange }: { terms: readonly string[]; onChange: 
                 <GlassButton size="sm" type="button" variant="ghost" onClick={() => onChange([...boxes, ''])}>
                     <Plus size={13} aria-hidden="true" />Add another search</GlassButton>
             ) : null}
-            <p id="follow-up-terms-hint" className="text-text-3">Only the search terms are used. If you leave them blank, the title is used.</p>
         </div>
     );
 }

@@ -109,10 +109,10 @@ The run's numbers are under `monitoring.agents`: `checked`, `failed`, `waiting` 
 
 A group has a **Monitoring** section under **Automation** while the setting is on. Every member can open it.
 
-- **Findings:** a list beside the finding that is open, under **To review**, **Accepted** and **Dismissed**. Filters choose the source (a new document that matches a follow-up, earlier material, or the web) or one follow-up. A finding from the web shows the page's title, site and date, what the search said about it, and a link that opens the page. The Owner and Admins accept or dismiss one, or several together. After a decision the next finding opens.
-- **Runs:** what each run read, found and used, what it left out, and why it stopped if it did not finish. A run that searched the web lists each search, the follow-up it was for and what came back.
-- **Setup:** for the Owner. One sentence at the top says what the current choices mean. Looking back shows about how many documents that is, and over how many runs. **Outside sources** has the web search: on or off, which follow-ups, how often, and the most follow-ups for each run. It appears while the administrator allows the web search.
-- **Elsewhere:** each follow-up shows how many findings wait for a review and whether the web is searched for it, and the group's Overview has one line with the total.
+- **Findings:** a list beside the finding that is open, under **To review**, **Accepted** and **Dismissed**. Filters choose the source (a new document that matches a follow-up, earlier material, the web, or agents) or one follow-up. A finding from the web shows the page's title, site and date, what the search said about it, and a link that opens the page. One from an agent has the agent's name on it, and shows what the agent said with the record's title, reference and date. It says so when the agent gave the reference without looking it up. The Owner and Admins accept or dismiss one, or several together. After a decision the next finding opens.
+- **Runs:** what each run read, found and used, what it left out, and why it stopped if it did not finish. A run that searched the web lists each search, the follow-up it was for and what came back. A run that asked agents has a part for each one, with the actions that were left out, and for each request the follow-up, the number of lookups and what came back.
+- **Setup:** for the Owner. One sentence at the top says what the current choices mean. Looking back shows about how many documents that is, and over how many runs. **Outside sources** appears while the administrator allows the web search or agents. The web search is turned on or off there. **Add an agent** opens a list of the group's agents, with what would be left out of each one. Opening a chosen agent shows how many lookups each of its actions has. The web search and the agents each have their own choice of follow-ups and how often to look, and they share the limit on outside checks.
+- **Elsewhere:** each follow-up shows how many findings wait for a review and whether the web is searched or agents are asked for it, and the group's Overview has one line with the total.
 
 The status line says **On** only when a run would start. Otherwise the page names the reason:
 
@@ -122,6 +122,7 @@ The status line says **On** only when a run would start. Otherwise the page name
 | The Owner left or can't run workflows, the agreement isn't accepted, workflows were taken away, or the group is read-only | **On, but it can't run**, with the reason |
 | The last run failed | When it failed, and that the next run will check the same documents again |
 | The web search failed | Which run it failed in, and that the next run will try again |
+| An agent could not answer | Which run it was, and that the next run will ask it again |
 | The group is being archived or is archived | **Stopped: archived**, or that it is being archived |
 
 If two people change the setup, the second is told. Their page then shows the saved setup with what they typed still in it.
@@ -238,15 +239,16 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 - `functions_workspace_monitoring_agents.py`: building one of the group's agents with only its lookups, and asking it
 - `route_backend_workspace_monitoring.py`: the API
 - `application/v2_ui/src/pages/workspace/MonitoringSection.tsx`, `MonitoringFindings.tsx`, `MonitoringSetup.tsx`: the section
+- `application/v2_ui/src/pages/workspace/MonitoringAgents.tsx`, `MonitoringRunOutside.tsx`, `MonitoringSetupFields.tsx`: choosing agents, what a run sent, and the fields the web search and agents share
 - `application/v2_ui/src/lib/workspaceMonitoring.ts`: its requests and wording
 - `functions_workflow_runner.py`, `functions_workflow_execution_access.py`, `background_tasks.py`: carrying out the run, who may start one, and the schedule
 
 ## Usage
 
 1. In Admin Settings, open **Workspaces**. Turn on **Follow-ups** and **Workspace Monitoring**, and set the limits.
-2. As the group's Owner, open **Monitoring** in the group and choose **Set up monitoring**. Choose a schedule, say what matters to the team, and set lower limits if you want them. To search the web as well, turn it on under **Outside sources**.
+2. As the group's Owner, open **Monitoring** in the group and choose **Set up monitoring**. Choose a schedule, say what matters to the team, and set lower limits if you want them. To search the web or ask the group's agents as well, turn on the search or add agents under **Outside sources**.
 3. Choose where to start from, then **Save and turn on**.
-4. To choose which follow-ups are searched for on the web, open a follow-up, select **Edit** and use **Search the web for this follow-up**.
+4. To choose which follow-ups are looked for on the web and with agents, open a follow-up, select **Edit** and use **Look for this outside the workspace**.
 5. The Owner and Admins open **Monitoring** and accept or dismiss each finding under **To review**.
 
 ## Testing and validation
@@ -257,7 +259,7 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 - `functional_tests/test_workspace_monitoring_web_search.py`: who turns the web search on, what is sent, quotes, pages judged before, limits and failures
 - `functional_tests/test_workspace_monitoring_agents.py`: which agents and actions can be used, that only lookups are loaded and writes are refused, what is sent, references, limits and failures
 - `functional_tests/test_v2_workspace_monitoring_logic.mjs`: the wording of each state, and what the forms send
-- `ui_tests/test_v2_workspace_monitoring.py`: the screens in a browser, for the Owner, an Admin and a member, with the web search
+- `ui_tests/test_v2_workspace_monitoring.py`: the screens in a browser, for the Owner, an Admin and a member, with the web search and the agents
 
 The first five run the real services, routes, scheduler and workflow engine, and the agents test also the real agent loader, plugins and Semantic Kernel. Storage, the document and web search providers, the actions' web services and the models are stand-ins, so they don't measure how good the findings are.
 
@@ -268,6 +270,5 @@ The first five run the real services, routes, scheduler and workflow engine, and
 - A follow-up is compared with documents added after monitoring last read. Adding a follow-up doesn't search older documents.
 - Step 3 compares the opening of a new document, about 12,000 characters, not all of it.
 - It reaches connected systems only through the group's agents.
-- Choosing agents has no screen yet. It is set through the API.
 - An agent's finding quotes what the agent said about a record, not the record itself. The check on its reference shows that a lookup returned the reference, not that the rest of the text is right.
 - A web finding quotes what the search returned, not the page itself. With the Foundry provider that is the search agent's own wording about the page, so open the page before relying on it.
