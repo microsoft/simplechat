@@ -27,11 +27,13 @@ from action_credential_deadline import execution_deadline, form_waits_over
 from content_screening.access import assert_current_request_sources_available, strict_source_authority
 from functions_appinsights import log_event
 from functions_orchestration_checkpoints import (
+    BINDING_CONTRACT,
     CHECKPOINT_VERSION,
     LIFECYCLE_ID,
     context_binding,
     context_state,
     fingerprint,
+    record_binding_contract,
     restore_context,
     step_input_fingerprint,
 )
@@ -44,7 +46,7 @@ from functions_orchestration_recovery import (
     RecoveryError,
     _completed_checkpoint,
     _execution_steps,
-    log_binding_parts,
+    checked_run_binding,
     _replace,
     _validate_payload_sources,
     claim_waiting_continuation,
@@ -366,11 +368,18 @@ class ContinuationExecutionLease(ExecutionLease):
             if type(updates) is not dict:
                 raise CheckpointError("recovery_changed")
             binding = updates.get("execution_binding")
+            # A run saved before 1.0.423 is not given a contract by continuing it.
+            bound_to = (
+                {"binding_contract", "execution_holdings"}
+                if record_binding_contract(record) == BINDING_CONTRACT else set()
+            )
             if (
                 set(updates) != {
                     "checkpoint_version", "execution_binding", "execution_steps",
                     "attempt_index", "execution_initial_manifest", "execution_deadline_at",
-                }
+                } | bound_to
+                or updates.get("binding_contract", BINDING_CONTRACT) != BINDING_CONTRACT
+                or type(updates.get("execution_holdings", [])) is not list
                 or type(updates["checkpoint_version"]) is not int
                 or updates["checkpoint_version"] != CHECKPOINT_VERSION
                 or type(binding) is not str or len(binding) != 64
@@ -526,14 +535,14 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
             raise CheckpointError("ownership_lost")
         self.record = lease.read()
         self.context, self.settings, self.lease = context, settings, lease
-        self.binding = context_binding(context, self.record["plan"], settings)
         self.initializing = self.record.get("execution_binding") is None
         if self.initializing:
             _require_initial_checkpoint_state(self.record)
-        elif self.binding != self.record.get("execution_binding"):
-            log_binding_parts(self.record, context, self.record["plan"], settings, "changed")
-            raise CheckpointError(
-                "recovery_changed", rule="execution_binding_changed", stage="continuation_binding",
+            context.binding_contract = record_binding_contract(self.record)
+            self.binding = context_binding(context, self.record["plan"], settings)
+        else:
+            self.binding = checked_run_binding(
+                self.record, context, self.record["plan"], settings, stage="continuation_binding",
             )
         context.execution_deadline_at = self.record["execution_deadline_at"]
         context.credential_wait_seconds = self.record.get("credential_wait_seconds", 0)

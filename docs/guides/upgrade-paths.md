@@ -63,6 +63,17 @@ python -m gunicorn -c gunicorn.conf.py app:app
 
 Validate this before or during the upgrade. A missing or incorrect Startup command is one of the fastest ways to turn a straightforward code update into an outage.
 
+### Build the Modern UI First
+
+Build the modern UI from the new version's source before you deploy, whichever method you use below. From the root of the repository:
+
+```bash
+npm --prefix application/v2_ui ci
+npm --prefix application/v2_ui run build
+```
+
+Check that `application/single_app/static/v2/index.html` exists before you package or deploy the folder. For the Node.js version and more detail, see [Build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}).
+
 ### Recommended Native Upgrade Methods
 
 #### Option 1: Visual Studio Code Deployment
@@ -176,6 +187,6 @@ This is an **advanced operational option**, not the default repo deployment work
 
 ## Summary
 
-- Native Python App Service upgrades: validate the Startup command, then use VS Code deploy, ZIP deploy, or deployment slots.
+- Native Python App Service upgrades: build the modern UI, validate the Startup command, then use VS Code deploy, ZIP deploy, or deployment slots.
 - Container-based upgrades: prefer `azd deploy` for code-only changes and reserve `azd up` for releases that also change infrastructure.
 - If you already operate App Service against ACR and want lower-touch rollouts, use an image-only update process instead of full reprovisioning.
