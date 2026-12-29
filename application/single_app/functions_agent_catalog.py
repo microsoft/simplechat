@@ -147,6 +147,21 @@ def _get_agent_model_label(agent: Dict[str, Any], model_labels: Optional[Dict[st
     return labels.get(raw_label, raw_label)
 
 
+def _get_agent_own_deployment(agent: Dict[str, Any]) -> str:
+    """The deployment an agent saved with no model binding runs on, or an empty string.
+
+    Such an agent names its deployment itself. ``model_label`` shows it, but a label can also
+    change by a rename, so what the agent runs on has its own field (from 1.0.423). A deployment
+    name only: never an endpoint address, a key or other configuration.
+    """
+    if str(agent.get("model_id") or "").strip():
+        return ""
+    fields = ("azure_openai_gpt_deployment", "azure_agent_apim_gpt_deployment")
+    if agent.get("enable_agent_gpt_apim"):
+        fields = tuple(reversed(fields))
+    return next((name for name in (str(agent.get(field) or "").strip() for field in fields) if name), "")
+
+
 def _add_model_labels_from_endpoints(model_labels: Dict[str, str], endpoints: Any) -> None:
     normalized_endpoints, _ = normalize_model_endpoints(endpoints)
     for endpoint in normalized_endpoints:
@@ -284,6 +299,7 @@ def _serialize_catalog_agent(
         "model_id": agent.get("model_id") or "",
         "model_endpoint_id": agent.get("model_endpoint_id") or "",
         "model_provider": agent.get("model_provider") or "",
+        "model_deployment": _get_agent_own_deployment(agent),
         "model_label": _get_agent_model_label(agent, model_labels=model_labels),
         "actions_to_load": actions_to_load,
         "action_labels": _resolve_action_labels(actions_to_load, action_labels=action_labels),
