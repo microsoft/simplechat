@@ -14305,12 +14305,13 @@ def _workspace_monitor_services(workflow, run_id, actor_user_id, settings):
 
     def ask_agent(agent_id, told, limit):
         """Ask one of this group's own agents about one follow-up. It can only look things up."""
+        # One event loop for both attempts: a connection the client kept can't be used in another one.
         with _workflow_agent_execution_context({
             'user_id': actor_user_id, 'selected_agent': {'id': agent_id, 'is_group': True, 'group_id': group_id},
-        }):
+        }), asyncio.Runner() as loop:
             answer = ask_group_agent(
                 group_id, agent_id, told, owner_id=actor_user_id, settings=settings, limit=limit, check=check,
-                invoke=lambda agent, messages: str(asyncio.run(invoke_workflow_agent(agent, messages)) or ''),
+                invoke=lambda agent, messages: str(loop.run(invoke_workflow_agent(agent, messages)) or ''),
             )
         usage, model = answer.pop('usage'), answer.pop('model')
         if usage:

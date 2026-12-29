@@ -14,6 +14,7 @@ The services, routes, workflow runtime, durable worker, runner, agent loader, pl
 Kernel are the production ones. Storage, the actions' web service and the models are stand-ins.
 """
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -397,6 +398,43 @@ def test_a_result_needs_a_reference_that_a_lookup_returned(world, result, counte
     assert agent_block(run)['without_reference'] == 1
 
 
+@pytest.mark.parametrize('reference,returned,counts', [
+    ('2026-10-03-7781', 'The order is in 2026-10-03-7781, entered in March.', True),
+    ('2026-10-03-7781', '{"id":"2026-10-03-7781"}', True),
+    ('24/118-B', 'See (24/118-B).', True),
+    ('7781', '7781', True),
+    ('#12', 'Closed by #12.', True),
+    ('a.b*c', 'Record a.b*c was changed', True),
+    ('https://court.example/filings?id=118', 'Open https://court.example/filings?id=118.', True),
+    ('778', 'The order is in 2026-10-03-7781.', False),
+    ('7781', '{"id":"1177812"}', False),
+    ('7', '2026-10-03-7781', False),
+    ('order', 'The orders were entered', False),
+    ('rder', 'The order was entered', False),
+    ('a.b', 'Record axb was changed', False),
+    ('https://court.example/filings?id=11', 'Open https://court.example/filings?id=118.', False),
+    ('Straß', 'Hauptstraße 5, Straße 6', False),
+    ('778', 'First 7781, then 778.', True),
+])
+def test_a_reference_counts_only_when_it_was_returned_whole(reference, returned, counts):
+    results, without_reference, without_source = agents.usable_results([found(reference=reference)], [returned])
+    assert ([row['address'] for row in results], without_reference, without_source) == (
+        ([reference], 0, 0) if counts else ([], 0, 1))
+
+
+def test_a_second_attempt_uses_the_event_loop_of_the_first(world):
+    """The client keeps its connections, and one that was opened in another loop fails when it is used."""
+    loops = []
+    world.model.before = lambda: loops.append(asyncio.get_running_loop())
+    world.add_follow_up('Order on the extension')
+    world.set_up(agents=CHOSEN)
+    world.model.replies = [[call('court-listFilings')], 'I found an order.', answer(found())]
+    run = world.run(judged())
+    assert len(world.findings) == 1 and agent_block(run)['checked'] == 1
+    assert len(loops) == 3 and len({id(loop) for loop in loops}) == 1
+    assert loops[0].is_closed(), 'the loop is closed once the agent has answered'
+
+
 def test_an_agent_without_a_usable_action_can_still_answer_and_the_finding_says_so(world):
     world.agents.items[('gx', 'clerk')]['actions_to_load'] = ['act-mail']
     world.add_follow_up('Order on the extension')
@@ -519,7 +557,6 @@ def test_a_run_that_lost_its_place_stops_instead_of_asking_on(world):
 
     world.model.replies = [[call('court-listFilings')], [call('court-listFilings')], answer(found())]
     import functions_workflow_runner as runner
-    import asyncio
     with world.app.test_request_context(), runner._ensure_execution_context('olga'), pytest.raises(WorkflowRuntimeConflict):
         agents.ask_group_agent(
             'gx', 'clerk', {'title': 'Order'}, owner_id='olga', settings=world.settings, limit=8, check=check,

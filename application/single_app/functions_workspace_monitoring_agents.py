@@ -351,6 +351,12 @@ def _parse(reply):
     return results if isinstance(results, list) and all(isinstance(row, dict) for row in results) else None
 
 
+def _was_returned(reference, returned):
+    """Whether a lookup returned this reference whole, not as a piece of a longer number or word."""
+    whole = re.compile(rf'(?<![^\W_]){re.escape(reference)}(?![^\W_])')
+    return any(whole.search(part) for part in returned)
+
+
 def usable_results(rows, returned):
     """What can be judged, as ``(results, without_reference, without_source)``.
 
@@ -363,7 +369,7 @@ def usable_results(rows, returned):
         text = text.strip() if isinstance(text, str) else ''
         if not reference or len(reference) > REFERENCE_MAX_LENGTH or not text:
             without_reference += 1
-        elif returned is not None and not any(reference in part for part in returned):
+        elif returned is not None and not _was_returned(reference, returned):
             without_source += 1
         elif reference in results:
             results[reference]['text'] += f'\n{text}'
@@ -394,7 +400,8 @@ def _tokens(kernel, messages, reply):
 def ask_group_agent(group_id, agent_id, told, *, owner_id, settings, limit, check, invoke):
     """Ask one agent about one follow-up. ``told`` is all it learns about it.
 
-    ``invoke(agent, messages)`` carries out the conversation and returns the agent's text. Returns what
+    ``invoke(agent, messages)`` carries out the conversation and returns the agent's text. It can be called
+    twice, and both calls must use one event loop, since the agent's client keeps its connections. Returns what
     a run records, with ``usage`` for the token log. An agent that can't answer is ``failed``.
     """
     from semantic_kernel.contents import ChatMessageContent
