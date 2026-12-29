@@ -36,8 +36,8 @@ from flask import session
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from test_orchestration_dependency_recovery import durable, fail_first  # noqa: E402,F401
-from test_orchestration_dependency_runtime import compose, runtime  # noqa: E402,F401
+from test_orchestration_dependency_recovery import durable  # noqa: E402,F401
+from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401
 from test_support.orchestration_catalog_storage import CATALOG_SETTINGS, USER, CatalogStorage  # noqa: E402
 from test_support.orchestration_recovery import RECOVERY_AGENT, RecoveryFixture, frames  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
