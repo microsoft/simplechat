@@ -1,0 +1,1227 @@
+{
+  "about": "The plans and saved step states of runs that ended because a memory was saved, as the application stored them. Ids, names and text are replaced. Inputs taken from an earlier turn are left out and counted.",
+  "cases": {
+    "chat_turn_waiting_for_a_workflow": {
+      "refused_by": "scheduler",
+      "refused_at": "continuation_binding",
+      "changed": [
+        "memory_digest"
+      ],
+      "saved_steps": [
+        {
+          "step_id": "step1",
+          "status": "waiting",
+          "wait": "saved_workflow_run"
+        },
+        {
+          "step_id": "step2",
+          "status": "waiting"
+        }
+      ],
+      "failure": "recovery_changed",
+      "earlier_results_left_out": 1,
+      "steps": [
+        {
+          "step_id": "step1",
+          "capability_id": "workflow_run",
+          "role": "gather",
+          "arguments": {
+            "workflow": "wf-1"
+          },
+          "depends_on": [],
+          "inputs": {},
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "name": "run"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step2",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "saved_run_result": "work_on",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "run",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "answer"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        }
+      ],
+      "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "step2",
+        "output_name": "answer",
+        "existing_result": null
+      },
+      "workflow_run_waits": {
+        "step1": {
+          "version": 1,
+          "workflow": "wf-1"
+        }
+      }
+    },
+    "chat_turn_waiting_for_a_revised_workflow": {
+      "refused_by": "scheduler",
+      "refused_at": "continuation_binding",
+      "changed": [
+        "memory_digest"
+      ],
+      "saved_steps": [
+        {
+          "step_id": "step1",
+          "status": "waiting",
+          "wait": "saved_workflow_run"
+        },
+        {
+          "step_id": "step2",
+          "status": "waiting"
+        }
+      ],
+      "failure": "recovery_changed",
+      "earlier_results_left_out": 1,
+      "steps": [
+        {
+          "step_id": "step1",
+          "capability_id": "workflow_run",
+          "role": "gather",
+          "arguments": {
+            "workflow": "wf-1"
+          },
+          "depends_on": [],
+          "inputs": {},
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "name": "run"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step2",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "saved_run_result": "work_on",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "run",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "answer"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        }
+      ],
+      "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "step2",
+        "output_name": "answer",
+        "existing_result": null
+      },
+      "workflow_run_waits": {
+        "step1": {
+          "version": 1,
+          "workflow": "wf-1"
+        }
+      }
+    },
+    "chat_turn_waiting_for_a_scheduled_workflow": {
+      "refused_by": "scheduler",
+      "refused_at": "continuation_binding",
+      "changed": [
+        "memory_digest"
+      ],
+      "saved_steps": [
+        {
+          "step_id": "step1",
+          "status": "waiting",
+          "wait": "saved_workflow_run"
+        },
+        {
+          "step_id": "step2",
+          "status": "waiting"
+        }
+      ],
+      "failure": "recovery_changed",
+      "earlier_results_left_out": 1,
+      "steps": [
+        {
+          "step_id": "step1",
+          "capability_id": "workflow_run",
+          "role": "gather",
+          "arguments": {
+            "workflow": "wf-1"
+          },
+          "depends_on": [],
+          "inputs": {},
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "name": "run"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step2",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "saved_run_result": "work_on",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "input2": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "run",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "answer"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        }
+      ],
+      "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "step2",
+        "output_name": "answer",
+        "existing_result": null
+      },
+      "workflow_run_waits": {
+        "step1": {
+          "version": 1,
+          "workflow": "wf-1"
+        }
+      }
+    },
+    "chat_turn_waiting_for_a_form_after_six_files": {
+      "refused_by": "form_answer",
+      "refused_at": "continuation_binding",
+      "changed": [
+        "memory_digest"
+      ],
+      "saved_steps": [
+        {
+          "step_id": "step1",
+          "status": "completed"
+        },
+        {
+          "step_id": "step2",
+          "status": "completed"
+        },
+        {
+          "step_id": "step3",
+          "status": "completed"
+        },
+        {
+          "step_id": "step4",
+          "status": "completed"
+        },
+        {
+          "step_id": "step5",
+          "status": "completed"
+        },
+        {
+          "step_id": "step6",
+          "status": "completed"
+        },
+        {
+          "step_id": "step7",
+          "status": "completed"
+        },
+        {
+          "step_id": "step8",
+          "status": "waiting",
+          "wait": "user_input"
+        },
+        {
+          "step_id": "step9",
+          "status": "waiting"
+        }
+      ],
+      "failure": "recovery_changed",
+      "earlier_results_left_out": 4,
+      "steps": [
+        {
+          "step_id": "step1",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "general_knowledge",
+            "response_policy": "complete_inputs",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [],
+          "inputs": {},
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "profile": "prepared_slide_deck_v1",
+              "name": "output1"
+            },
+            {
+              "kind": "structured-v1",
+              "profile": "prepared_slide_deck_v1",
+              "name": "output2"
+            },
+            {
+              "kind": "structured-v1",
+              "profile": "prepared_slide_deck_v1",
+              "name": "output3"
+            },
+            {
+              "kind": "records-v1",
+              "name": "output4",
+              "columns": [
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column1"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column2"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column3"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column4"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column5"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column6"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column7"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column8"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column9"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column10"
+                }
+              ]
+            },
+            {
+              "kind": "records-v1",
+              "name": "output5",
+              "columns": [
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column1"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column2"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column3"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column4"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column5"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column6"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column7"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column8"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column9"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column10"
+                }
+              ]
+            },
+            {
+              "kind": "records-v1",
+              "name": "output6",
+              "columns": [
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column1"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column2"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column3"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column4"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column5"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column6"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column7"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column8"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column9"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": true,
+                  "name": "column10"
+                }
+              ]
+            },
+            {
+              "kind": "markdown-v1",
+              "name": "output7"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step2",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "pptx",
+            "profile": "prepared_slide_deck_v1",
+            "file_name": "step2.pptx",
+            "options": {}
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "output1",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step3",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "pptx",
+            "profile": "prepared_slide_deck_v1",
+            "file_name": "step3.pptx",
+            "options": {}
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "output2",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step4",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "pptx",
+            "profile": "prepared_slide_deck_v1",
+            "file_name": "step4.pptx",
+            "options": {}
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "output3",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step5",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "csv",
+            "profile": "tabular_records_v1",
+            "file_name": "step5.csv",
+            "options": {
+              "columns": [
+                "column1",
+                "column2",
+                "column3",
+                "column4",
+                "column5",
+                "column6",
+                "column7",
+                "column8",
+                "column9",
+                "column10"
+              ]
+            }
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "output4",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step6",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "csv",
+            "profile": "tabular_records_v1",
+            "file_name": "step6.csv",
+            "options": {
+              "columns": [
+                "column1",
+                "column2",
+                "column3",
+                "column4",
+                "column5",
+                "column6",
+                "column7",
+                "column8",
+                "column9",
+                "column10"
+              ]
+            }
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "output5",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step7",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "csv",
+            "profile": "tabular_records_v1",
+            "file_name": "step7.csv",
+            "options": {
+              "columns": [
+                "column1",
+                "column2",
+                "column3",
+                "column4",
+                "column5",
+                "column6",
+                "column7",
+                "column8",
+                "column9",
+                "column10"
+              ]
+            }
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "output6",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step8",
+          "capability_id": "action_invoke",
+          "role": "gather",
+          "arguments": {
+            "execution_intent": "operate",
+            "task": "Do the task.",
+            "action_ref": "ACTION"
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "output7",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "name": "prepared"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step9",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [
+            "step8",
+            "step2",
+            "step3",
+            "step4",
+            "step5",
+            "step6",
+            "step7"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step8",
+                "output_name": "prepared",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "answer"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        }
+      ],
+      "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "step9",
+        "output_name": "answer",
+        "existing_result": null
+      },
+      "workflow_run_waits": {}
+    },
+    "workflow_task_waiting": {
+      "refused_by": "scheduler",
+      "refused_at": "continuation_binding",
+      "changed": [
+        "memory_digest"
+      ],
+      "saved_steps": [
+        {
+          "step_id": "step1",
+          "status": "waiting",
+          "wait": "native_tabular_compute"
+        },
+        {
+          "step_id": "step2",
+          "status": "waiting"
+        },
+        {
+          "step_id": "step3",
+          "status": "waiting"
+        },
+        {
+          "step_id": "step4",
+          "status": "waiting"
+        }
+      ],
+      "failure": "recovery_changed",
+      "earlier_results_left_out": 0,
+      "steps": [
+        {
+          "step_id": "step1",
+          "capability_id": "tabular_analyze",
+          "role": "reason",
+          "arguments": {
+            "native_operation": "query",
+            "task_type": "structured_export",
+            "question": "Read the rows.",
+            "query_expression": "amount > 0",
+            "columns": [
+              "Item_ID",
+              "amount"
+            ],
+            "document_ids": [
+              "document-1"
+            ]
+          },
+          "depends_on": [],
+          "inputs": {},
+          "outputs": [
+            {
+              "kind": "records-v1",
+              "name": "records"
+            },
+            {
+              "kind": "structured-v1",
+              "name": "coverage"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step2",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "sources",
+            "response_policy": "complete_inputs",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "records",
+                "existing_result": null
+              },
+              "allow_partial": false
+            },
+            "input2": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "coverage",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "name": "output1"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step3",
+          "capability_id": "agent_invoke",
+          "role": "gather",
+          "arguments": {
+            "execution_intent": "gather",
+            "task": "Do the task.",
+            "agent_name": "AGENT"
+          },
+          "depends_on": [
+            "step2"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step2",
+                "output_name": "output1",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "name": "prepared"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step4",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [
+            "step3"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step3",
+                "output_name": "prepared",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "answer"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        }
+      ],
+      "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "step4",
+        "output_name": "answer",
+        "existing_result": null
+      },
+      "workflow_run_waits": {}
+    },
+    "chat_turn_followed_after_a_failed_check": {
+      "refused_by": "next_attempt",
+      "refused_at": "resume_binding",
+      "changed": [
+        "memory_digest"
+      ],
+      "saved_steps": [
+        {
+          "step_id": "step1",
+          "status": "completed"
+        },
+        {
+          "step_id": "step2",
+          "status": "failed",
+          "failure": "result_invalid"
+        },
+        {
+          "step_id": "step3",
+          "status": "skipped",
+          "failure": "dependency_unavailable"
+        },
+        {
+          "step_id": "step4",
+          "status": "skipped",
+          "failure": "dependency_unavailable"
+        },
+        {
+          "step_id": "step5",
+          "status": "skipped",
+          "failure": "dependency_unavailable"
+        }
+      ],
+      "failure": "result_invalid",
+      "earlier_results_left_out": 1,
+      "steps": [
+        {
+          "step_id": "step1",
+          "capability_id": "action_invoke",
+          "role": "gather",
+          "arguments": {
+            "execution_intent": "gather",
+            "task": "Do the task.",
+            "action_ref": "ACTION"
+          },
+          "depends_on": [],
+          "inputs": {},
+          "outputs": [
+            {
+              "kind": "structured-v1",
+              "name": "prepared"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step2",
+          "capability_id": "compose",
+          "role": "reason",
+          "arguments": {
+            "content_intent": "substantive",
+            "knowledge_basis": "sources",
+            "instruction": "Write it from the named inputs."
+          },
+          "depends_on": [
+            "step1"
+          ],
+          "inputs": {
+            "input1": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step1",
+                "output_name": "prepared",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "output1"
+            },
+            {
+              "kind": "markdown-v1",
+              "name": "output2"
+            },
+            {
+              "kind": "records-v1",
+              "name": "output3",
+              "columns": [
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column1"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column2"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column3"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column4"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column5"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column6"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column7"
+                },
+                {
+                  "value_type": "string",
+                  "nullable": false,
+                  "name": "column8"
+                }
+              ]
+            },
+            {
+              "kind": "markdown-v1",
+              "name": "output4"
+            }
+          ],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step3",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "pdf",
+            "profile": "prepared_report_v1",
+            "file_name": "step3.pdf",
+            "options": {
+              "title": "Report"
+            }
+          },
+          "depends_on": [
+            "step2"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step2",
+                "output_name": "output1",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step4",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "docx",
+            "profile": "prepared_report_v1",
+            "file_name": "step4.docx",
+            "options": {
+              "title": "Report"
+            }
+          },
+          "depends_on": [
+            "step2"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step2",
+                "output_name": "output2",
+                "existing_result": null
+              },
+              "allow_partial": true
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        },
+        {
+          "step_id": "step5",
+          "capability_id": "render_file",
+          "role": "render",
+          "arguments": {
+            "output_format": "csv",
+            "profile": "tabular_records_v1",
+            "file_name": "step5.csv",
+            "options": {
+              "columns": [
+                "column1",
+                "column2",
+                "column3",
+                "column4",
+                "column5",
+                "column6",
+                "column7",
+                "column8"
+              ]
+            }
+          },
+          "depends_on": [
+            "step2"
+          ],
+          "inputs": {
+            "source": {
+              "binding": {
+                "version": "orchestration-input-binding-v1",
+                "step_id": "step2",
+                "output_name": "output3",
+                "existing_result": null
+              },
+              "allow_partial": false
+            }
+          },
+          "outputs": [],
+          "optional": false,
+          "enabled": true
+        }
+      ],
+      "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "step2",
+        "output_name": "output4",
+        "existing_result": null
+      },
+      "workflow_run_waits": {}
+    }
+  }
+}

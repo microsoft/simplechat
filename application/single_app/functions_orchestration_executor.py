@@ -703,6 +703,8 @@ class RunContext:
         self.revalidate_conversation_context = revalidate_conversation_context
         self.memory_context = deepcopy(memory_context or {})
         self.reload_memory_context = reload_memory_context
+        # What the saved run is bound by, set where its binding is made or checked (from 1.0.423).
+        self.binding_contract = None
         self.chat_type = chat_type
 
         self.selection_mode = selection_mode

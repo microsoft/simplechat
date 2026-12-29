@@ -52,7 +52,7 @@ from functions_orchestration_attempt_inputs import (
     _workflow_replay_run_message, WORKFLOW_REPLAY_RUN_MANAGED_CODE,
 )
 from functions_orchestration_checkpoint_errors import CheckpointError
-from functions_orchestration_checkpoints import orchestration_answer_message_id
+from functions_orchestration_checkpoints import HOLDING_FAILURE_CODES, orchestration_answer_message_id
 from functions_orchestration_collaboration import (
     is_orchestration_backing, log_mirror_failure, mirror_orchestration_answer,
 )
@@ -784,7 +784,10 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts, *, p
 # ``(code, reason_code)``: the attempt's saved context (its plan, request, settings, model or
 # catalogs) no longer matches the attempt it continues, which only a new plan resolves. A
 # refusal that can pass later, such as storage that could not be read, is not one (1.0.61).
-ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT = frozenset({('recovery_unavailable', 'recovery_changed')})
+ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT = frozenset({
+    ('recovery_unavailable', 'recovery_changed'),
+    *(('recovery_unavailable', code) for code in HOLDING_FAILURE_CODES.values()),
+})
 
 
 def _release_server_continuation(
