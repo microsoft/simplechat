@@ -22,10 +22,12 @@ function buttons(entry: Record<string, unknown>): { labels: string[]; text: stri
     const html = renderToStaticMarkup(createElement(MemoryChangeLines, {
         changes: read.memory, conversationId: 'c1', messageId: 'm1',
     }));
-    const plain = (value: string) => value.replace(/<[^>]*>/g, '');
+    // The text a reader sees: the runs between tags. React escapes < and > in text and attributes,
+    // so a run ends exactly where the next tag starts.
+    const readText = (markup: string) => [...markup.matchAll(/>([^<]+)/g)].map((run) => run[1]).join('');
     return {
-        html, text: plain(html),
-        labels: [...html.matchAll(/<button[^>]*>(.*?)<\/button>/gs)].map((match) => plain(match[1])),
+        html, text: readText(html),
+        labels: [...html.matchAll(/<button[^>]*>.*?<\/button>/gs)].map((match) => readText(match[0])),
     };
 }
 
