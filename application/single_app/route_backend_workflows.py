@@ -772,7 +772,9 @@ def _workflow_document_selection_preview_response(*, group=False):
     # Preview uses the same authorized read boundary as dispatch and never starts a task.
     # Keep cloud-backed selection imports at the authorized request boundary.
     from functions_document_actions import get_workflow_document_selection_limit
-    from functions_workflow_document_selection import DocumentSelectionError, resolve_document_selection
+    from functions_workflow_document_selection import (
+        DocumentSelectionError, resolve_document_selection, selection_mark_key,
+    )
     from functions_workflow_limits import WorkflowLoopInputError, WorkflowLoopLimitError
     from functions_workflow_loop_inputs import iter_workflow_loop_documents
 
@@ -791,17 +793,29 @@ def _workflow_document_selection_preview_response(*, group=False):
             context = {'user_id': user_id}
         action = request.get_json(silent=True)
         if not isinstance(action, dict) or action.keys() - {
-            'type', 'recent_window_minutes', 'document_selection', 'merge_kind',
+            'type', 'recent_window_minutes', 'document_selection', 'merge_kind', 'workflow_id', 'task_id',
         } or action.get('type') not in {'analyze', 'search', 'comparison', 'merge', 'choose'}:
             return jsonify({'error': 'Invalid task document selection.'}), 400
+        workflow_id, task_id = action.pop('workflow_id', None), action.pop('task_id', None)
+        if any(value is not None and (not isinstance(value, str) or not 1 <= len(value) <= 256)
+               for value in (workflow_id, task_id)):
+            return jsonify({'error': 'Invalid task document selection.'}), 400
+        if workflow_id:
+            # A saved task's own last run decides what is new for it. A draft has none yet.
+            saved = get_group_workflow(group_id, workflow_id) if group else get_personal_workflow(user_id, workflow_id)
+            context['selection_watermarks'] = (saved or {}).get('selection_watermarks') or {}
         limit = get_workflow_document_selection_limit(action['type'], settings=settings)
+        details = {}
         result = resolve_document_selection(
             context, action, settings, actor_user_id=user_id, limit=limit, iter_documents=iter_workflow_loop_documents,
+            mark_key=selection_mark_key(task_id), details=details,
         )
         return jsonify({
             'count': result['count'], 'count_exact': True, 'limit': limit, 'within_limit': True,
-            'cutoff_ts': result['cutoff_ts'], 'items': [entry['document'] for entry in result['entries'][:50]],
-            # A since-last-run preview has no run behind it, so it shows what a first run would read.
+            'cutoff_ts': result['cutoff_ts'], 'items': [
+                {**entry['document'], **details.get(entry['document']['document_id'], {})}
+                for entry in result['entries'][:50]
+            ],
             **({'window': result['window']} if 'window' in result else {}),
             'advisory': True,
         })

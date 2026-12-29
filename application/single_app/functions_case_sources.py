@@ -13,11 +13,13 @@ the member isn't asked again and again. It doesn't keep the conversation out of 
 
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
+from datetime import datetime, timezone
+
 from functions_appinsights import log_event
-from functions_case_reading_policy import EVERYTHING, case_team_may_read
+from functions_case_reading_policy import EVERYTHING, case_team_may_read, covered_scopes, searched_everything
 from functions_case_records import read_sources_answers, save_sources_answer
 from functions_document_source_discovery import source_catalog
-from functions_group import find_group_by_id
+from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
 from public_errors import PublicValueError
 
@@ -56,11 +58,23 @@ def _named_scopes(sources):
     return scopes
 
 
-def _public_answer(answer):
+def _usable_scopes(conversation_id, user_id, settings):
+    return {
+        (scope["kind"], scope["id"]) for scope in source_catalog(user_id, settings, conversation_id)
+        if scope["kind"] in ("personal", "group")
+    }
+
+
+def _stored_scopes(scopes, user_id):
+    return {(kind, user_id if kind == "personal" else scope_id) for kind, scope_id in scopes}
+
+
+def _public_answer(answer, usable):
     return {
         "agreed": answer.agreed,
         "case_ids": sorted(answer.group_ids),
-        "search_all": EVERYTHING in answer.scopes,
+        # An answer about everything counts for as long as nothing was added to what the member can use.
+        "search_all": EVERYTHING in answer.scopes and usable <= answer.scopes,
         "sources": [
             {"kind": "personal"} if scope_type == "personal" else {"kind": "group", "id": scope_id}
             for scope_type, scope_id in sorted(answer.scopes - {EVERYTHING})
@@ -68,10 +82,42 @@ def _public_answer(answer):
     }
 
 
+def _questions_that_may_search_everything(conversation_id):
+    # Loaded here for the same reason as in _own_conversation.
+    from config import cosmos_messages_container
+    return [row for row in cosmos_messages_container.query_items(
+        query=(
+            "SELECT c.id, c.role, c.metadata FROM c WHERE c.conversation_id = @conversation_id AND c.role = 'user' "
+            "AND (c.metadata.workspace_search.document_source_selection.mode = 'all' "
+            "OR IS_DEFINED(c.metadata.workspace_search.source_scope.continued_from))"
+        ),
+        parameters=[{"name": "@conversation_id", "value": conversation_id}], partition_key=conversation_id,
+    ) if row.get("role") == "user"]
+
+
 def list_answers(conversation_id, user_id):
-    """What this person already answered in their own conversation."""
+    """What this person already answered in their own conversation, oldest first.
+
+    ``search_all`` is for the line in chat. ``used`` is true once a message searched everything and nothing
+    stored shows that it was held to less, and ``agreed_case_ids`` are the cases that may read that.
+    """
     _own_conversation(conversation_id, user_id)
-    return [_public_answer(answer) for answer in read_sources_answers(conversation_id) if answer.user_id == user_id]
+    answers = [answer for answer in read_sources_answers(conversation_id) if answer.user_id == user_id]
+    usable = (
+        _stored_scopes(_usable_scopes(conversation_id, user_id, get_settings()), user_id)
+        if any(EVERYTHING in answer.scopes for answer in answers) else set()
+    )
+    now = datetime.now(timezone.utc)
+    return {
+        "answers": [_public_answer(answer, usable) for answer in answers],
+        "search_all": {
+            "used": searched_everything(_questions_that_may_search_everything(conversation_id), user_id),
+            "agreed_case_ids": [
+                case_id for case_id in sorted({case_id for answer in answers for case_id in answer.group_ids})
+                if EVERYTHING in covered_scopes(answers, case_id, user_id, now)
+            ],
+        },
+    }
 
 
 def record_answer(conversation_id, user_id, payload):
@@ -79,7 +125,8 @@ def record_answer(conversation_id, user_id, payload):
 
     ``case_ids`` are the legal workspaces the question named and ``sources`` what it said is combined
     with them. ``search_all`` stands for everything the member can use now: a workspace they join later
-    was not part of the question.
+    was not part of the question. A search of everything leaves out a case whose agreement the member still
+    has to accept, but the question named it, so it only has to be a case they belong to.
     """
     payload = payload if isinstance(payload, dict) else {}
     agreed, search_all = payload.get("agreed"), payload.get("search_all", False)
@@ -91,13 +138,14 @@ def record_answer(conversation_id, user_id, payload):
     _own_conversation(conversation_id, user_id)
 
     settings = get_settings()
-    usable = {
-        (scope["kind"], scope["id"]) for scope in source_catalog(user_id, settings, conversation_id)
-        if scope["kind"] in ("personal", "group")
-    }
-    if named - usable or {("group", case_id) for case_id in case_ids} - usable:
+    usable = _usable_scopes(conversation_id, user_id, settings)
+    cases = {case_id: find_group_by_id(case_id) for case_id in case_ids}
+    if named - usable or not all(
+        ("group", case_id) in usable or (search_all and get_user_role_in_group(group, user_id))
+        for case_id, group in cases.items()
+    ):
         raise CaseSourcesError("One of these workspaces is no longer available. Review your sources.")
-    if not all(case_team_may_read(find_group_by_id(case_id), settings) for case_id in case_ids):
+    if not all(case_team_may_read(group, settings) for group in cases.values()):
         raise CaseSourcesError("What this workspace keeps has changed. Reload the page and try again.")
     # The question named the cases too, and each of two cases is something else to the other.
     scopes = named | {("group", case_id) for case_id in case_ids} | (usable if search_all else set())
@@ -106,8 +154,7 @@ def record_answer(conversation_id, user_id, payload):
 
     save_sources_answer(
         conversation_id, user_id, agreed=agreed, group_ids=set(case_ids), scopes={
-            *((kind, user_id if kind == "personal" else scope_id) for kind, scope_id in scopes),
-            *((EVERYTHING,) if search_all else ()),
+            *_stored_scopes(scopes, user_id), *((EVERYTHING,) if search_all else ()),
         },
     )
     log_event(

@@ -8193,7 +8193,7 @@ def _resolve_task_document_selection(workflow, action_config, settings):
         **{name: selected[name] for name in ('window', 'mark') if name in selected},
     }
     if not entries and action_config['document_selection']['on_empty'] == 'error':
-        raise WorkflowInputError('No recent documents found. Review the task window and filters.')
+        raise WorkflowInputError('No documents matched. Review the dates and filters this task uses.')
     if action_config.get('type') == DOCUMENT_ACTION_TYPE_COMPARISON and entries:
         if len(entries) < 2:
             raise WorkflowInputError('Comparison requires at least two matching documents.')
@@ -8291,7 +8291,7 @@ def _no_document_selection_result(action):
         'reply': (
             'No new documents since the last run. No document-processing model was called.'
             if (action['selection_summary'].get('window') or {}).get('kind') == 'since_last_run' else
-            'No recent documents found. No document-processing model was called.'
+            'No documents matched. No document-processing model was called.'
         ),
         'token_usage': {}, 'model_deployment_name': None, 'provider': None,
         'selection_summary': action['selection_summary'],

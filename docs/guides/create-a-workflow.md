@@ -889,17 +889,37 @@ From **0.261.333**, each task has a visible **Documents** section beside its
 instructions, outside **Runner, inputs, references and outputs**. Choose an
 action first: **Analyze** reads whole documents, **Search** retrieves relevant
 passages, **Compare** evaluates differences, and **Merge** assembles compatible
-files. Then choose **Selected documents** or **Recent documents by criteria**.
+files. Then choose **Selected documents** or **Documents that match when the task
+runs**.
 Search also offers relevant content across chosen workspaces without a time
 filter; this is not exhaustive file processing. Merge and Analyze retain their
 all-files modes, and applicable loop/File Sync inputs remain available.
-An older recent-document action stays unchanged until you opt into guided filters.
+An older recent-document action stays unchanged until you switch it to this source.
 All-files mode shows its effective workspace scope. A group/public-only union
 that the older all-files contract cannot express is refused without adding
-My workspace; keep recent criteria or explicit documents for that combination.
+My workspace; use documents that match or explicit documents for that combination.
 
-Find source workspaces by name and source kind, choose **Add**, and review the
-separate selected list. **Remove** changes only the selected source, not other
+From **1.0.483**, with **Documents that match when the task runs**, the task shows one sentence that
+describes its documents and how many match now. Choose **Change documents** to open
+**Choose documents**.
+
+{% include media.html src="guides/create-a-workflow-documents.png"
+                      alt="The Choose documents dialog. A sentence at the top describes the selection. Below it are the workspace and the Any of, All of and None of tags, then Since the last successful run chosen with a timeline, then the four documents that match now and what to do if none match."
+                      title="Choose a task's documents"
+                      capture="In V2, edit a workflow whose task uses Documents that match when the task runs, choose Change documents, pick two Any of tags, one None of tag and Since the last successful run. Use sample data." %}
+
+1. **Choose which documents.** Pick the workspaces, then add tags to **Any of**,
+   **All of** or **None of**. Turn on **Only documents with no tags** to find
+   documents nobody has tagged yet.
+2. **Choose when.** Pick one of the four choices below.
+3. **Check the matches.** The list updates as you make changes.
+4. **Choose what happens if no documents match.**
+5. **Use the selection.** Choose **Use this selection**, then **Save workflow**.
+{: .docs-steps}
+
+
+To change workspaces, choose **Change workspaces**, find them by name and source
+kind, choose **Add**, and review the separate selected list. **Remove** changes only the selected source, not other
 filters. Search covers all authorized workspace names, while at most 25 results
 are rendered at once. The 20-workspace limit applies to selections, not discovery.
 
@@ -907,47 +927,65 @@ Choose **Added** for current files uploaded during the window, including newly
 uploaded revisions. It uses the current record's upload time, not the creation
 date of its original revision family. Records with missing or invalid upload
 metadata do not qualify; modification time is never silently substituted.
-**Added or updated** includes metadata/content edits through Cosmos `_ts` and
-remains the meaning of older selectors without an explicit event.
+**Added or updated** also includes documents whose content or details were edited.
 
-Choose a window in minutes, hours, days, or weeks.
-The maximum is 365 days. The window is relative to the start of that task's
-selection, not to the day you saved the workflow.
+| When | What the task reads |
+| --- | --- |
+| **Any time** | Every matching document, whatever its date. |
+| **Since the last successful run** | Documents that are new since the task last finished well. You choose how far back the first run looks. |
+| **In the last** | A number of minutes, hours, days or weeks, up to 365 days, counted back from when the task runs. |
+| **Between dates** | Two dates you choose. Both days are included, in your time zone. |
+
+If more documents match than the task can read, the dialog says how many match,
+what the limit is and what to narrow. The run is refused until fewer match.
+**Since the last successful run** is the exception.
+
+**Since the last successful run** suits a scheduled review, because each document
+is read once. When there are more new documents than one run can read, the oldest
+are read first and the rest wait for the next run. After a failed run, the next
+one reads the same documents again. Tasks inside a loop can't use this choice.
+
+If you tag documents some time after you upload them, set **Use the date each
+document was** to **added or updated**. With **added**, a document that gets its
+tag after a run has passed its upload time isn't picked up.
+
 Group workflow tasks can select only their own group workspace.
 
 ### Build a useful document filter
 
-Use **Add filter** for a metadata condition, or **Add AND / OR group** for
-alternatives inside a larger rule. **Match all** requires every child;
-**Match any** accepts any child. Workspace and time boundaries always apply,
-even when a metadata group uses OR.
+Choose **File name, type, classification, author or keyword** to filter by
+other details. Use **Add a filter** for another condition, or **Add a group** for
+alternatives inside a larger rule. **Documents have to match** says whether all
+or any of the filters in a group are needed. The workspaces, the tag rows and the
+dates always apply as well, whatever a group says.
 
 For example, to process PDFs or CSVs from the last five days whose names start
 with Tim **or** have tag X, choose five days and create:
 
-- A **Match all** root.
-- A File type condition with PDF and CSV checked.
-- A **Match any** child with File name / Starts with / Tim and Tags / X.
+- A **File type** filter with PDF and CSV checked.
+- A group set to **Any of these filters**, holding **File name** / **Starts with** /
+  Tim and **Tags** / X.
 
 Tags and file types offer searchable choices rather than requiring you to
 remember their spelling. A literal tag can also be entered. Other conditions
 match the recorded classification, authors, or keywords. Missing metadata does
 not match that condition. Authors are document metadata, not necessarily uploaders.
-Matching is case-insensitive unless you select **Match case**. Filename
+Matching is case-insensitive unless you select **Match upper and lower case**. Filename
 regular expressions run only on the server, with syntax and execution limits;
 they never run in your browser.
 
-The plain-language summary shows the whole condition. **Preview matching
-documents** returns the current exact count and up to 50 sample names. Preview
-does not reserve those documents or run a model; execution takes a fresh
-selection. A changed filter clears the old preview. An incomplete catalog,
+The sentence at the top shows the whole condition, and the list shows up to 50 of
+the documents that match now. Checking them doesn't reserve them or run a model;
+each run chooses its documents again. An incomplete catalog,
 invalid expression, unavailable scope, or an over-limit selection produces an
 error instead of a partial list presented as complete.
 
 Each task's selection is frozen for its retries; durable execution also keeps
 it across resume and rechecks access and source versions. A new run selects
-again. Choose **Report no recent documents** to return an informational result
-without calling a processing model, or **Fail this task** to require matches.
+again. Choose **Say that no documents matched** to return a short result
+without calling a processing model, or **Fail the task** to require matches. With
+**Since the last successful run** you can also choose **End the run without a
+message**, so a scheduled workflow stays quiet when there is nothing new.
 Explicit output contracts remain enforced and do not receive fabricated data.
 Comparison needs at least two matches and uses the newest as its Source.
 Search ranks matching content; Analyze is the choice for processing every

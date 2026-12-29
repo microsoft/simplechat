@@ -1,5 +1,5 @@
 // test_v2_case_record_notice_logic.mjs
-// Version: 1.0.479
+// Version: 1.0.484
 // Implemented in: 1.0.425
 // The line in chat that says a legal workspace keeps the conversation: which workspaces it names, for
 // the sources of the next message and for what the conversation has used already.
@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import './test_support/tsResolve.mjs';
 
-const { caseRecordDeleteNote, caseRecordNotice, caseRecordWorkspaces } = await import(
+const { caseRecordDeleteNote, caseRecordNotice, caseRecordWorkspaces, searchesWithoutProof } = await import(
     '../application/v2_ui/src/lib/caseRecord.ts'
 );
 
@@ -53,6 +53,35 @@ const read = groups.slice(0, 2).map((group) => ({ ...group, case_team_reads: tru
 assert.match(caseRecordNotice([read[0]]), /^Case 12 keeps a copy of this conversation that its Owner and Admins can read\. The copy stays if you remove/);
 assert.match(caseRecordNotice(read), /^Case 12 and Case 9 keep copies of this conversation that their Owners and Admins can read\./);
 assert.match(caseRecordNotice([read[0], groups[1]]), /, and the Owner and Admins of Case 12 can read theirs\./);
+
+// Without agreeing to share other sources, only what came before can be read without approval.
+const refused = caseRecordNotice([read[0]], true);
+assert.match(refused, /^Case 12 keeps a copy of this conversation\. You sent a message without agreeing/);
+assert.match(refused, /its Owner and Admins need approval to read the conversation from that point on\./);
+assert.match(caseRecordNotice(read, true), /^Case 12 and Case 9 keep copies .* their Owners and Admins need approval .* The copies stay/);
+assert.equal(caseRecordNotice([], true), null);
+
+// A search of everything can be told apart later only for a direct question in a conversation locked to groups.
+const everything = (metadata, more = {}) => searchesWithoutProof({ ...nothing, searchAll: true, metadata, ...more });
+const lockedTo = (contexts, scopeLocked = true) => ({ scope_locked: scopeLocked, locked_contexts: contexts });
+assert.equal(everything(lockedTo(locked('case'))), false);
+assert.equal(everything(lockedTo(locked('case', 'team'))), false);
+assert.equal(everything(lockedTo(locked('case')), { searchAll: false, reachNotStored: true }), false);
+assert.equal(everything(lockedTo(locked('case')), { reachNotStored: true }), true);
+assert.equal(everything(lockedTo(locked('case'), false)), true);
+assert.equal(everything(lockedTo([...locked('case'), { scope: 'personal', id: 'dana' }])), true);
+assert.equal(everything(lockedTo([...locked('case'), { scope: 'public', id: 'library' }])), true);
+assert.equal(everything(lockedTo([])), true);
+assert.equal(everything(null), true);
+
+// Then the line doesn't say that the Owner and Admins can read it, and names only those who still can.
+const searched = caseRecordNotice([read[0]], false, ['case']);
+assert.match(searched, /^Case 12 keeps a copy of this conversation\. Its Owner and Admins need approval to read it from the first message that searches all documents\./);
+assert.doesNotMatch(searched, /can read/);
+assert.match(caseRecordNotice(read, false, ['case', 'other']), /Their Owners and Admins need approval .* The copies stay/);
+assert.match(caseRecordNotice(read, false, ['case']), /, and the Owner and Admins of Case 9 can read theirs\./);
+assert.equal(caseRecordNotice([read[0]], true, ['case']), refused);
+assert.equal(caseRecordNotice([groups[0]], false, ['case']), one);
 
 assert.match(caseRecordDeleteNote(groups), /its copy stays\.$/);
 assert.equal(caseRecordDeleteNote([groups[2]]), '');

@@ -62,7 +62,7 @@ STEP_NAMES = {
     "repeat_until": "Repeat until", "collect": "Gather results",
 }
 SAVE_PATHS = {"/api/user/workflows", "/api/group/workflows"}
-PREVIEW_PATHS = {f"{path}/flow-preview" for path in SAVE_PATHS}
+PREVIEW_PATHS = {f"{path}/{preview}" for path in SAVE_PATHS for preview in ("flow-preview", "document-selection/preview")}
 
 
 class WorkflowAuthoringFixture(WorkflowFlowFixture):

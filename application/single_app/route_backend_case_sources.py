@@ -1,7 +1,8 @@
 # route_backend_case_sources.py
 """What a member answered before combining a legal workspace with something else in a conversation.
 
-- ``GET /api/conversations/<conversation_id>/case-sources`` lists the caller's own answers.
+- ``GET /api/conversations/<conversation_id>/case-sources`` lists the caller's own answers, and says whether
+  a message searched everything.
 - ``POST /api/conversations/<conversation_id>/case-sources`` stores one, before the message is sent.
 
 Only for the caller's own conversation. An answer lets nobody read anything by itself, see
@@ -20,7 +21,7 @@ from swagger_wrapper import swagger_route, get_auth_security
 
 def _answer(action, conversation_id, failed):
     try:
-        response, status = jsonify({"answers": action()}), 200
+        response, status = jsonify(action()), 200
     except CaseSourcesError as error:
         response, status = jsonify({"error": error.public_message}), 400
     except LookupError:

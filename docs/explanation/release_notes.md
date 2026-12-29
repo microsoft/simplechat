@@ -2,6 +2,38 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.484)**
+
+#### New Features
+
+*   **Chat Asks Before A Case Is Combined With Other Sources**
+    *   When the Owner and Admins of a legal workspace can read its conversations, chat now asks before a message also uses the member's own documents, another group or another case. The question names the case and every other source.
+    *   **Agree and send** lets the Owner and Admins read the conversation from that point on. **Send without agreeing** sends the message as well, and reading it then needs approval. **Go back** returns to the message.
+    *   Each combination is asked once in a conversation. Adding another source asks again.
+    *   An answer opens only what was sent after it, and only for the cases and workspaces it names. Agents, workflows, Microsoft 365, other conversations and shared conversations stay closed as before.
+    *   Messages that were sent without an answer stay closed too, including everything sent before this version.
+    *   (Ref: `functions_case_sources.py`, `route_backend_case_sources.py`, `functions_case_reading_policy.py`, `caseSources.ts`, `useCaseSources.tsx`, `CaseSourcesDialog.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+### **(v1.0.483)**
+
+#### New Features
+
+*   **More Ways To Choose A Workflow Task's Documents**
+    *   A task can read matching documents from any time, between two dates, or since its last successful run, as well as in the last few minutes, hours, days or weeks.
+    *   Tags can be required or left out with **Any of**, **All of** and **None of**, and **Only documents with no tags** finds documents nobody has tagged yet.
+    *   For a scheduled workflow, **Since the last successful run** reads each new document once. If nothing is new, the run can end without a message.
+    *   **Ask AI** can set a time in the last minutes, hours, days or weeks. The other date choices are set in the dialog.
+    *   (Ref: `functions_workflow_document_selection.py`, `route_backend_workflows.py`, `WORKFLOW_DOCUMENT_SELECTION.md`)
+
+#### User Interface Enhancements
+
+*   **A Dialog For Choosing Documents**
+    *   A task now shows one sentence that describes its documents and how many match right now. **Change documents** opens a dialog with the workspaces, tags, dates and matching documents side by side.
+    *   The matches update as you make changes, and the task changes only when you choose **Use this selection**.
+    *   If more documents match than the task can read, the message says how many match, what the limit is and what to narrow.
+    *   The document source **Recent documents by criteria** is now called **Documents that match when the task runs**.
+    *   (Ref: `WorkflowDocumentSelection.tsx`, `WorkflowDocumentDialog.tsx`, `WorkflowDocumentFilters.tsx`, `WorkflowDocumentMatches.tsx`)
+
 ### **(v1.0.482)**
 
 #### New Features

@@ -14,6 +14,8 @@ export interface CaseRecordScope {
     /** The chosen agent's own group: an agent reads its group's documents without them being selected. */
     agentGroupId?: string;
     metadata?: ConversationMetadata | null;
+    /** A planned turn or a shared conversation. What its search was held to isn't stored with the question. */
+    reachNotStored?: boolean;
 }
 
 function lockedGroupIds(metadata: ConversationMetadata | null | undefined): string[] {
@@ -37,7 +39,20 @@ export function caseRecordWorkspaces(groups: readonly WorkspaceRef[] | undefined
     return keepers.filter((group) => inUse.has(group.id));
 }
 
-function listNames(workspaces: readonly WorkspaceRef[]): string {
+/**
+ * Whether the next message searches everything without the server being able to tell later what that was.
+ *
+ * It can tell for a conversation that is locked to groups alone. The rule is `_searched_groups` in
+ * `functions_case_reading_policy.py`.
+ */
+export function searchesWithoutProof(scope: CaseRecordScope): boolean {
+    if (!scope.searchAll) return false;
+    const locked = scope.metadata?.scope_locked === true && Array.isArray(scope.metadata.locked_contexts)
+        ? scope.metadata.locked_contexts as (Record<string, unknown> | null)[] : [];
+    return scope.reachNotStored === true || !locked.length || locked.some((entry) => entry?.scope !== 'group');
+}
+
+export function listNames(workspaces: readonly { name: string }[]): string {
     const names = workspaces.map((workspace) => workspace.name);
     return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -55,11 +70,37 @@ function readNotice(workspaces: readonly WorkspaceRef[], read: readonly Workspac
     return `${kept} The copies stay if you remove the conversation from your list.`;
 }
 
-/** The line above the message box, or null when no workspace keeps the conversation. */
-export function caseRecordNotice(workspaces: readonly WorkspaceRef[]): string | null {
+/** The line after a message was sent without agreeing. What was sent before it may still be read. */
+function refusedNotice(workspaces: readonly WorkspaceRef[]): string {
+    const several = workspaces.length > 1;
+    return `${listNames(workspaces)} ${several ? 'keep copies' : 'keeps a copy'} of this conversation. `
+        + `You sent a message without agreeing to share your other sources, so ${several ? 'their Owners' : 'its Owner'} and Admins `
+        + 'need approval to read the conversation from that point on. '
+        + `The ${several ? 'copies stay' : 'copy stays'} if you remove the conversation from your list.`;
+}
+
+/** The line once a message searches everything and the person wasn't asked, or agreed to less than that. */
+function searchedNotice(workspaces: readonly WorkspaceRef[]): string {
+    const several = workspaces.length > 1;
+    return `${listNames(workspaces)} ${several ? 'keep copies' : 'keeps a copy'} of this conversation. `
+        + `${several ? 'Their Owners' : 'Its Owner'} and Admins need approval to read it from the first message that searches all documents. `
+        + `The ${several ? 'copies stay' : 'copy stays'} if you remove the conversation from your list.`;
+}
+
+/**
+ * The line above the message box, or null when no workspace keeps the conversation.
+ *
+ * `searched` are the ids of the workspaces that can't read on because a message searches everything.
+ */
+export function caseRecordNotice(
+    workspaces: readonly WorkspaceRef[], refused = false, searched: readonly string[] = [],
+): string | null {
     if (!workspaces.length) return null;
-    const read = workspaces.filter((workspace) => workspace.case_team_reads === true);
+    if (refused) return refusedNotice(workspaces);
+    const readers = workspaces.filter((workspace) => workspace.case_team_reads === true);
+    const read = readers.filter((workspace) => !searched.includes(workspace.id));
     if (read.length) return readNotice(workspaces, read);
+    if (readers.length) return searchedNotice(workspaces);
     const listed = listNames(workspaces);
     return workspaces.length === 1
         ? `This conversation is kept as part of ${listed}\u2019s record. It stays there if you remove it from your list.`

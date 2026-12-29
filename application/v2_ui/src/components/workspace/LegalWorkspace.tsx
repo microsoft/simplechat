@@ -50,7 +50,8 @@ export const LEGAL_WORKSPACE_RECORD_NOTICE = `${RECORD_RULES} Your conversations
 
 export const LEGAL_WORKSPACE_READING_NOTICE = `${RECORD_RULES} The Owner and Admins can read conversations that started `
     + 'after everyone in them accepted the workspace agreement. They need someone else\u2019s approval for older ones, and for '
-    + 'everything from the point where a conversation uses another private source, such as your own documents.';
+    + 'everything from the point where a conversation uses another private source, such as your own documents, unless you '
+    + 'agreed to share it when chat asked you.';
 
 export function LegalWorkspaceBadge() {
     return (

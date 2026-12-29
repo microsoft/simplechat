@@ -1,7 +1,7 @@
 # test_workflow_document_selection.py
 """
 Functional tests for rolling per-task document selection and contextual Ask AI.
-Version: 1.0.235
+Version: 1.0.483
 Implemented in: 0.261.332
 
 Exercises typed filters, real paged/authorized catalog reads, normalization and
@@ -191,7 +191,35 @@ def test_limit_failure_never_returns_a_partial_selection(catalog):
         catalog.add_document(f'doc-{index}', _ts=int(time.time()))
     with pytest.raises(selection.DocumentSelectionLimitError) as caught:
         resolve(catalog, limit=2)
+    assert caught.value.count == 3 and caught.value.count_exact is True
+    assert caught.value.public_message == (
+        '3 documents match, and this task can read up to 2. Choose a shorter time, or add tags or other filters.'
+    )
+
+
+def test_counting_past_the_limit_is_short_and_then_says_at_least(catalog):
+    for index in range(40):
+        catalog.add_document(f'doc-{index}', _ts=int(time.time()))
+    with patch.object(selection, 'OVER_LIMIT_COUNT_SECONDS', -1):
+        with pytest.raises(selection.DocumentSelectionLimitError) as caught:
+            resolve(catalog, limit=2)
     assert caught.value.count == 3 and caught.value.count_exact is False
+    assert caught.value.public_message.startswith('At least 3 documents match, and this task can read up to 2.')
+
+
+@pytest.mark.parametrize('window,advice', [
+    ({'kind': 'none'}, 'Choose a time period instead of any time'),
+    ({'kind': 'between', 'from': '2000-01-01', 'to': '2099-12-31', 'timezone': 'UTC'}, 'Choose dates that are closer together'),
+])
+def test_an_over_limit_refusal_says_what_to_narrow(catalog, window, advice):
+    for index in range(4):
+        catalog.add_document(f'doc-{index}', _ts=int(time.time()))
+    config = action()
+    config['document_selection']['window'] = window
+    with pytest.raises(selection.DocumentSelectionLimitError) as caught:
+        resolve(catalog, config, limit=2)
+    assert caught.value.public_message.startswith('4 documents match, and this task can read up to 2.')
+    assert advice in caught.value.public_message
 
 
 def test_catalog_failure_and_inaccessible_scope_are_not_no_matches(catalog):
