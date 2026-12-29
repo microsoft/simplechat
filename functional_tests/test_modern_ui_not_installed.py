@@ -31,10 +31,13 @@ from test_orchestration_result_imports import run_probe  # noqa: E402
 
 
 PROBE = r'''
+import re
 import sys
 from unittest.mock import patch
 sys.path[:0] = sys.argv[1:3]
 from test_support.offline_bootstrap import offline_app_imports
+
+SETTINGS = {"ui_mode_policy": "both"}
 
 def check(value, message):
     if not value:
@@ -42,6 +45,7 @@ def check(value, message):
 
 with offline_app_imports():
     import app as web
+    from flask import session
     import functions_appinsights
     import functions_ui_pages as pages
     import functions_v2_bundle as bundle
@@ -54,6 +58,23 @@ with offline_app_imports():
                 context = web.inject_settings()
             check(context["modern_ui_installed"] is installed, "Templates were told the wrong install state")
             check(context["modern_ui_setup_url"] == bundle.MODERN_UI_SETUP_URL, "Templates lost the setup link")
+
+        # The classic chat page in the top navigation layout holds both account menus.
+        # Context comes first, signed out, so no saved user settings are read from storage.
+        with patch.object(web, "get_request_settings", return_value=dict(SETTINGS)), \
+                patch.object(bundle, "is_v2_bundle_available", return_value=False):
+            context = web.inject_settings()
+        session["user"] = {"oid": "ada", "name": "Ada", "roles": ["User", "Admin"]}
+        both = "".join(
+            web.app.jinja_env.get_template(name).render(context)
+            for name in ("_top_nav.html", "_sidebar_short_nav.html")
+        )
+        session.clear()
+        notes = re.findall(r'<p id="(ui-switch-unavailable[^"]*)"', both)
+        described = re.findall(r'disabled aria-describedby="(ui-switch-unavailable[^"]*)"', both)
+        check(len(notes) == 2, "Expected a note in both account menus, found " + repr(notes))
+        check(len(set(notes)) == 2, "The two notes share an id")
+        check(described == notes, "A switch is not described by its own note")
 
         with patch.object(shell, "is_v2_bundle_available", return_value=False), patch.object(shell, "log_event"):
             response = shell._serve_v2_shell()
