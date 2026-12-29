@@ -2253,7 +2253,8 @@ export function Composer({
                 {/* Above the input, matching the classic interface: the warning belongs
                     next to the message it is about, not below the send button. */}
                 <WebSearchNotice active={options.webSearch} />
-                <CaseRecordNotice workspaces={caseWorkspaces} refused={caseRefused} searched={caseSearched} />
+                <CaseRecordNotice workspaces={caseWorkspaces} refused={caseRefused} searched={caseSearched}
+                    alreadySearched={caseSources.searchAll?.used} />
                 <ChatConversationNotice
                     documents={Boolean(options.documentSearch || publicWorkspaceSelection || contextItems.length)}
                     group={Boolean(bootstrap?.scope?.active_group_id) || contextItems.some((item) => item.scope.kind === 'group')}

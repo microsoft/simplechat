@@ -253,10 +253,15 @@ questions are hidden, and readers can request access to them as described above.
 recorded in Activity Logs, and nothing is shown if that fails. Members accept the agreement again
 before anything opens, and the line in chat tells them who can read.
 
-**Owner and Admins can search case conversations** creates a search index for these conversations in Azure
-AI Search and adds the existing ones in the background. If the index can't be created, the setting stays
-off. Results are limited to what the person searching can read at that moment, and each search is recorded in
-Activity Logs with the words searched. The index isn't in backups, because SimpleChat rebuilds it from
+**Owner and Admins can search case conversations** prepares these conversations for searching. In version
+**1.0.492** it only builds the index: no chat, agent or workflow searches it yet, so the Owner and Admins
+won't see anything new. Leave it off unless you want the index filled ahead of time, because it uses
+your embedding model and space in Azure AI Search.
+
+Turning it on creates a search index for these conversations in Azure AI Search and adds the existing ones
+in the background. If the index can't be created, the setting stays off. Once something searches it, results
+are limited to what the person searching can read at that moment, and each search is recorded in Activity
+Logs with the words searched. The index isn't in backups, because SimpleChat rebuilds it from
 the copies. Before you change the embedding model, turn this off and delete
 `simplechat-case-conversations-index`.
 
@@ -266,7 +271,7 @@ the copies. Before you change the embedding model, turn this off and delete
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
 | Keep case conversations with the legal workspace | Gives a legal workspace its own copy of the conversations that use it. | Off | `enable_legal_case_records`; needs legal workspaces; capability toggle |
 | Owner and Admins can read case conversations | Lets a legal workspace's Owner and Admins read its copy of a conversation, within the limits above. | Off | `enable_legal_case_conversation_reading`; needs the setting above; capability toggle |
-| Owner and Admins can search case conversations | Builds a search index of the conversations they can read. | Off | `enable_case_conversation_search`; needs the setting above, Azure AI Search and an embedding model; capability toggle |
+| Owner and Admins can search case conversations | Builds a search index of the conversations they can read. Nothing searches it yet. | Off | `enable_case_conversation_search`; needs the setting above, Azure AI Search and an embedding model; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
 | Case types | The types a case can be given in its case details. | Empty | `case_types`; shown when legal workspaces are on |
 | Extra case fields | Fields added to every legal workspace's case details. | Empty | `case_custom_fields`; shown when legal workspaces are on |

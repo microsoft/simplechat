@@ -1,5 +1,5 @@
 // test_v2_case_record_notice_logic.mjs
-// Version: 1.0.484
+// Version: 1.0.492
 // Implemented in: 1.0.425
 // The line in chat that says a legal workspace keeps the conversation: which workspaces it names, for
 // the sources of the next message and for what the conversation has used already.
@@ -76,9 +76,15 @@ assert.equal(everything(null), true);
 
 // Then the line doesn't say that the Owner and Admins can read it, and names only those who still can.
 const searched = caseRecordNotice([read[0]], false, ['case']);
-assert.match(searched, /^Case 12 keeps a copy of this conversation\. Its Owner and Admins need approval to read it from the first message that searches all documents\./);
+assert.match(searched, /^Case 12 keeps a copy of this conversation\. Once you search all documents, its Owner and Admins need approval to read the conversation from that point on\./);
+// Afterwards it says that it happened, so nobody thinks it is still ahead of them.
+const after = caseRecordNotice([read[0]], false, ['case'], true);
+assert.match(after, /^Case 12 keeps a copy of this conversation\. You searched all documents, so its Owner and Admins need approval to read the conversation from that point on\./);
+assert.doesNotMatch(after, /can read/);
+assert.match(caseRecordNotice(read, false, ['case', 'other'], true), /You searched all documents, so their Owners and Admins need approval/);
+assert.match(caseRecordNotice([read[0]], false, [], true), /that its Owner and Admins can read/);
 assert.doesNotMatch(searched, /can read/);
-assert.match(caseRecordNotice(read, false, ['case', 'other']), /Their Owners and Admins need approval .* The copies stay/);
+assert.match(caseRecordNotice(read, false, ['case', 'other']), /Once you search all documents, their Owners and Admins need approval .* The copies stay/);
 assert.match(caseRecordNotice(read, false, ['case']), /, and the Owner and Admins of Case 9 can read theirs\./);
 assert.equal(caseRecordNotice([read[0]], true, ['case']), refused);
 assert.equal(caseRecordNotice([groups[0]], false, ['case']), one);

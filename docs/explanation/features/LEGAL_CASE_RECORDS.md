@@ -6,7 +6,7 @@ A legal workspace can keep its own copy of the conversations that use its docume
 
 The copy alone changes who can delete, not who can read. A second setting lets the workspace's Owner and Admins read the copy (see [Reading](#reading)). An archive package of the workspace includes it.
 
-**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources)
+**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources), **1.0.492** (the search index, and searches of all documents in a conversation locked to the case)
 
 **Dependencies:** legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)), legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -143,11 +143,11 @@ The question is asked again when a source is added, and for a search of everythi
 
 After a refusal, the line above the message box says that reading the conversation from that point on needs approval.
 
-It also says so when a message searches all documents and nothing stored will show that it was held to the case, and from then on. No question is asked in that case. The page works this out for the next message. For earlier ones the server applies the reading rule to the stored questions, and the page asks it again after each turn.
+It also says so when a message searches all documents and nothing stored will show that it was held to the case: “Once you search all documents” before such a message, and “You searched all documents” after one. No question is asked in that case. The page works this out for the next message. For earlier ones the server applies the reading rule to the stored questions, and the page asks it again after each turn.
 
 ### Searching
 
-`enable_case_conversation_search`, off by default, builds the search index and allows searching it. There is no screen, agent function or workflow input that searches yet.
+`enable_case_conversation_search`, off by default, builds the search index and allows searching it. **Turning it on today only gets the conversations indexed.** No chat, agent or workflow searches them yet, so nobody sees a difference. The rest of this section describes the index and the function that later versions will search with.
 
 `search_case_conversations` takes the id of a person and needs no signed-in session, so a scheduled run can search as the person it runs for. The Owner and Admins who can read a case can search it. Every other workspace in the request is refused with a reason:
 

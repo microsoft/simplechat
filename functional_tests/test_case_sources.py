@@ -2,7 +2,7 @@
 # test_case_sources.py
 """
 Functional test for combining a legal workspace with other sources in a conversation.
-Version: 1.0.484
+Version: 1.0.492
 Implemented in: 1.0.484
 
 This test ensures that a turn which used something other than the case opens to the case team only when

@@ -7933,9 +7933,9 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Owner and Admins can search case conversations",
             "help": (
-                "The Owner and Admins of a legal workspace can search the conversations they can read. "
+                "Prepares searching the conversations that the Owner and Admins of a legal workspace can read. "
                 "Turning this on creates a search index in Azure AI Search, and existing conversations are "
-                "added to it in the background. The activity log records each search."
+                "added to it in the background. Chat, agents and workflows don't search it yet."
             ),
             "default": False,
             "depends_on": {"key": "enable_legal_case_conversation_reading", "equals": True},

@@ -79,28 +79,31 @@ function refusedNotice(workspaces: readonly WorkspaceRef[]): string {
         + `The ${several ? 'copies stay' : 'copy stays'} if you remove the conversation from your list.`;
 }
 
-/** The line once a message searches everything and the person wasn't asked, or agreed to less than that. */
-function searchedNotice(workspaces: readonly WorkspaceRef[]): string {
+/** The line when a message searches everything and the person wasn't asked, or agreed to less than that. */
+function searchedNotice(workspaces: readonly WorkspaceRef[], alreadySearched: boolean): string {
     const several = workspaces.length > 1;
+    const readers = `${several ? 'their Owners' : 'its Owner'} and Admins need approval to read the conversation from that point on.`;
     return `${listNames(workspaces)} ${several ? 'keep copies' : 'keeps a copy'} of this conversation. `
-        + `${several ? 'Their Owners' : 'Its Owner'} and Admins need approval to read it from the first message that searches all documents. `
+        + `${alreadySearched ? 'You searched all documents, so' : 'Once you search all documents,'} ${readers} `
         + `The ${several ? 'copies stay' : 'copy stays'} if you remove the conversation from your list.`;
 }
 
 /**
  * The line above the message box, or null when no workspace keeps the conversation.
  *
- * `searched` are the ids of the workspaces that can't read on because a message searches everything.
+ * `searched` are the ids of the workspaces that can't read on because a message searches everything, and
+ * `alreadySearched` says that such a message was sent before, not only that the next one would be.
  */
 export function caseRecordNotice(
     workspaces: readonly WorkspaceRef[], refused = false, searched: readonly string[] = [],
+    alreadySearched = false,
 ): string | null {
     if (!workspaces.length) return null;
     if (refused) return refusedNotice(workspaces);
     const readers = workspaces.filter((workspace) => workspace.case_team_reads === true);
     const read = readers.filter((workspace) => !searched.includes(workspace.id));
     if (read.length) return readNotice(workspaces, read);
-    if (readers.length) return searchedNotice(workspaces);
+    if (readers.length) return searchedNotice(workspaces, alreadySearched);
     const listed = listNames(workspaces);
     return workspaces.length === 1
         ? `This conversation is kept as part of ${listed}\u2019s record. It stays there if you remove it from your list.`

@@ -1,7 +1,7 @@
 # test_v2_case_sources_question.py
 """
 Browser test for the question before a legal workspace is combined with other sources.
-Version: 1.0.484
+Version: 1.0.492
 Implemented in: 1.0.484
 
 This test ensures that pressing Send asks whether the case team can read a conversation that also uses
@@ -203,7 +203,9 @@ def test_sending_without_agreeing_is_stored_and_not_asked_again(page):
     ui.assert_clean()
 
 
-NEEDS_APPROVAL = "need approval to read it from the first message that searches all documents."
+NEEDS_APPROVAL = "its Owner and Admins need approval to read the conversation from that point on."
+BEFORE_SEARCHING = f"Once you search all documents, {NEEDS_APPROVAL}"
+AFTER_SEARCHING = f"You searched all documents, so {NEEDS_APPROVAL}"
 
 
 def test_a_search_of_everything_locked_to_the_case_is_readable_and_the_line_says_so(page):
@@ -233,7 +235,7 @@ def test_the_line_never_says_a_search_can_be_read_when_nothing_would_prove_it(pa
     page.get_by_role("button", name=re.compile("Manual controls")).first.click()
     search_everything(page)
     page.set_viewport_size({"width": width, "height": height})
-    expect(line(page)).to_contain_text(NEEDS_APPROVAL)
+    expect(line(page)).to_contain_text(BEFORE_SEARCHING)
     assert "can read" not in line(page).inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     picture(page, f"searched-line-{theme}-{width}")
@@ -250,7 +252,7 @@ def test_the_line_remembers_an_earlier_search_of_everything(page):
     write(page, CASE)
     press_send(page)
     expect(page.get_by_text("Workspace review response.")).to_be_visible()
-    expect(line(page)).to_contain_text(NEEDS_APPROVAL)
+    expect(line(page)).to_contain_text(AFTER_SEARCHING)
     ui.assert_clean()
 
 
