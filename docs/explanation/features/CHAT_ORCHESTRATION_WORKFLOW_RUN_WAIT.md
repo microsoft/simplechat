@@ -290,9 +290,9 @@ without recording how the wait ended, `started` is `null` and `result` is
 
 ### Turning the setting off mid-wait
 
-Each continuation checks the setting again (`wait_disabled`). A settings change
-also changes the step's input fingerprint, and a continuation refuses a step
-whose inputs changed (`result_input_changed`), so the plan stops. Its hold
+Each continuation checks the setting again (`wait_disabled`). A plan also holds
+the settings it runs under, so the next continuation stops it and says that the
+app's settings changed (`settings_changed`, from 1.0.423). Its hold
 lapses at the deadline plus 120 seconds, and the post-back then posts the
 result once.
 

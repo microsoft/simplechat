@@ -89,6 +89,8 @@ export interface OrchestrationRecovery {
     retry_step_ids: string[];
     reused_step_ids: string[];
     requires_confirmation: boolean;
+    /** The server refuses a retry now, for a reason that can pass, such as an attempt still running. */
+    can_pass_later?: boolean;
     can_use_available_information?: boolean;
     /**
      * The plan that would follow this attempt adds to the approved plan, so the server
@@ -219,6 +221,7 @@ export function normalizeOrchestrationRecovery(value: unknown): OrchestrationRec
         reused_step_ids: ids(data.reused_step_ids),
         // Missing replay-safety information must never silently authorize external effects.
         requires_confirmation: data.requires_confirmation !== false,
+        ...(data.can_pass_later === true ? { can_pass_later: true } : {}),
         ...(data.can_use_available_information === true ? { can_use_available_information: true } : {}),
         ...(data.revised_plan_needs_approval === true ? {
             revised_plan_adds: {

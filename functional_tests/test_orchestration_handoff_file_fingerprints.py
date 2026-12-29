@@ -2,7 +2,7 @@
 # test_orchestration_handoff_file_fingerprints.py
 """
 Functional test for step fingerprints across the hand-off files upgrade.
-Version: 1.0.210
+Version: 1.0.423
 Implemented in: 1.0.210
 
 This test ensures that a plan step saved before hand-offs could make files keeps the fingerprint
@@ -49,6 +49,7 @@ SETTINGS = {"enable_chat_orchestration": True}
 def _context():
     return SimpleNamespace(
         task_results={}, result_aliases={}, selected_document_ids=[], model_context={}, memory_context=None,
+        binding_contract=1,  # A run saved before 1.0.423 is compared as it was saved.
     )
 
 
