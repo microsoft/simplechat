@@ -10,22 +10,26 @@ so it is recognized wherever a workflow is read, and nobody can save another wor
 
 import hashlib
 import uuid
+from datetime import datetime, timezone
 
 from functions_follow_ups_policy import FOLLOW_UPS_ENABLED_SETTING, follow_ups_enabled
 
 
 MONITORING_ENABLED_SETTING = 'enable_workspace_monitoring'
 OUTSIDE_SOURCES_SETTING = 'enable_workspace_monitoring_outside_sources'
+AGENTS_SETTING = 'enable_workspace_monitoring_agents'
 MOST_FREQUENT_SETTING = 'workspace_monitoring_most_frequent'
 MANAGED_BY_MONITORING = 'workspace_monitoring'
 MANAGED_WORKFLOW_MESSAGE = 'Monitoring manages this workflow. Change it in the group\'s Monitoring settings.'
 
 RECORD_MONITOR = 'monitor'
 RECORD_FINDING = 'finding'
-# One search that was sent outside, one result that was judged, and when a follow-up was last checked.
+# One request that was sent outside, one result that was judged, and when a follow-up was last checked.
 RECORD_OUTSIDE_SEARCH = 'outside_search'
 RECORD_SEEN_RESULT = 'seen_result'
 RECORD_OUTSIDE_CHECK = 'outside_check'
+# The source each of those is about. Any other source is one of the group's agents.
+SOURCE_WEB = 'web'
 MONITOR_RECORD_ID = 'monitor'
 DOCUMENTS_MARK_KEY = 'monitor:documents'
 
@@ -53,6 +57,7 @@ ATTENTION_OWNER = 'owner_unavailable'
 ATTENTION_AGREEMENT = 'workspace_agreement'
 ATTENTION_RUN_FAILED = 'run_failed'
 ATTENTION_WEB_SEARCH = 'web_search_failed'
+ATTENTION_AGENTS = 'agents_failed'
 # Never recorded: they are read from the group when somebody opens the page.
 BLOCKED_ARCHIVING = 'workspace_archiving'
 BLOCKED_ARCHIVED = 'workspace_archived'
@@ -63,6 +68,7 @@ ATTENTION_MESSAGES = {
     ATTENTION_AGREEMENT: 'The group\'s Owner has to accept the workspace agreement first.',
     ATTENTION_RUN_FAILED: 'The last run failed. The next run will check the same documents again.',
     ATTENTION_WEB_SEARCH: 'The web search failed. The next run will try again.',
+    ATTENTION_AGENTS: 'An agent monitoring asks couldn\'t answer. The next run will ask it again.',
     BLOCKED_ARCHIVING: 'The group is being archived, so monitoring has stopped.',
     BLOCKED_ARCHIVED: 'The group is archived, so monitoring has stopped.',
     BLOCKED_WORKFLOWS: 'Monitoring needs group workflows, which aren\'t available to this group.',
@@ -74,15 +80,19 @@ LIMITS = {
     'max_documents_per_run': ('workspace_monitoring_max_documents_per_run', 25, 1, 500),
     'max_run_minutes': ('workspace_monitoring_max_run_minutes', 30, 5, 240),
     'max_outside_checks_per_run': ('workspace_monitoring_max_outside_checks_per_run', 25, 1, 200),
+    'max_tool_calls_per_request': ('workspace_monitoring_max_tool_calls_per_request', 8, 1, 60),
 }
 FREQUENCIES = {'daily': ('daily', 'weekdays', 'weekly', 'monthly'), 'weekly': ('weekly', 'monthly')}
 
-# How often each follow-up is looked up on the web, in days. The time between two scheduled runs
+# How often each follow-up is looked up outside the workspace, in days. The time between two scheduled runs
 # varies a little, so a check is due half a day early rather than one run late.
-WEB_SEARCH_INTERVALS = {'every_run': 0, 'weekly': 6.5, 'monthly': 27.5}
+OUTSIDE_INTERVALS = {'every_run': 0, 'weekly': 6.5, 'monthly': 27.5}
 # Which open follow-ups: those a person chose, or all but those a person left out.
 FOLLOW_UPS_CHOSEN, FOLLOW_UPS_ALL = 'chosen', 'all'
 WEB_SEARCH_OFF = {'on': False, 'how_often': 'weekly', 'follow_ups': FOLLOW_UPS_CHOSEN}
+# The group's agents that are asked. With none chosen, no agent is.
+AGENTS_OFF = {'agent_ids': [], 'how_often': 'weekly', 'follow_ups': FOLLOW_UPS_CHOSEN}
+AGENTS_MAX = 5
 
 
 def monitoring_enabled(settings):
@@ -104,10 +114,18 @@ def web_search_allowed(settings):
     )
 
 
-def looks_outside(follow_up, web_search):
-    """Whether monitoring may send this follow-up's search text to the web."""
+def agents_allowed(settings):
+    """Whether the administrator lets monitoring ask a group's agents. The Owner still has to choose them."""
+    settings = settings or {}
+    return monitoring_enabled(settings) and all(settings.get(name) is True for name in (
+        AGENTS_SETTING, 'enable_semantic_kernel', 'per_user_semantic_kernel', 'allow_group_agents',
+    ))
+
+
+def looks_outside(follow_up, source):
+    """Whether monitoring may look for this follow-up outside the workspace, in the web search or an agent's setup."""
     chosen = follow_up.get('look_outside')
-    return web_search['follow_ups'] == FOLLOW_UPS_ALL if chosen is None else chosen is True
+    return source['follow_ups'] == FOLLOW_UPS_ALL if chosen is None else chosen is True
 
 
 def monitor_workflow_id(group_id):
@@ -151,11 +169,23 @@ def trigger_key(trigger):
     """What set a finding off, as its id uses it.
 
     A document's new version is another document. A web page has one address, so it counts as
-    something new only with a newer date, or after a person asked for it to be checked again.
+    something new only with a newer date, or after a person asked for it to be checked again. A result
+    from an agent is known by the agent and the reference it gave, and follows the same rule.
     """
     if trigger['kind'] == 'web':
         return f'web:{trigger["address"]}|{trigger["source_date"]}|{trigger["round"]}'
+    if trigger['kind'] == 'agent':
+        return f'{trigger["family_id"]}|{trigger["source_date"]}|{trigger["round"]}'
     return f'document:{trigger["document_id"]}'
+
+
+def sortable_date(value):
+    """A date as a source gave it, in one form that sorts by time, or ``''``."""
+    try:
+        moment = datetime.fromisoformat(str(value or '').strip().replace('Z', '+00:00'))
+    except ValueError:
+        return ''
+    return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat()
 
 
 def workspace_monitoring_setting_errors(updates, current_settings):

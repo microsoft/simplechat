@@ -1524,6 +1524,14 @@ def _get_governed_global_plugin_manifests(user_id, return_type=SecretReturnType.
     return filter_governed_global_actions_for_user(user_id, global_manifests)
 
 
+def group_agent_action_manifests(group_id, user_id, settings):
+    """The actions an agent of this group can have: the group's own, and the global ones where they are merged."""
+    manifests = list(_get_governed_group_plugin_manifests(user_id, group_id, return_type=SecretReturnType.NAME))
+    if settings.get('merge_global_semantic_kernel_with_workspace', False):
+        manifests.extend(_get_governed_global_plugin_manifests(user_id, return_type=SecretReturnType.NAME))
+    return manifests
+
+
 def _require_captured_agent_plugins(plugin_manifests, plugin_names):
     """Admit only fully described, non-delegating inline OpenAPI bindings."""
     if (
@@ -1595,12 +1603,8 @@ def load_agent_specific_plugins(
                 debug_print(f"[SK_LOADER] Warning: Group mode requested without group_id. Skipping plugin load.")
                 all_plugin_manifests = []
             else:
-                all_plugin_manifests = _get_governed_group_plugin_manifests(user_id, group_id, return_type=SecretReturnType.NAME)
-                debug_print(f"[SK_LOADER] Retrieved {len(all_plugin_manifests)} group plugin manifests for group {group_id}")
-                if merge_global:
-                    global_plugins = _get_governed_global_plugin_manifests(user_id, return_type=SecretReturnType.NAME)
-                    all_plugin_manifests.extend(global_plugins)
-                    debug_print(f"[SK_LOADER] Merged global plugins for group mode. Total manifests: {len(all_plugin_manifests)}")
+                all_plugin_manifests = group_agent_action_manifests(group_id, user_id, settings)
+                debug_print(f"[SK_LOADER] Retrieved {len(all_plugin_manifests)} action manifests for group {group_id}")
         elif mode_label == "per-user":
             if user_id:
                 all_plugin_manifests = _get_governed_personal_plugin_manifests(user_id, return_type=SecretReturnType.NAME)

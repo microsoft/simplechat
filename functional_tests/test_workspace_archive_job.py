@@ -2,7 +2,7 @@
 # test_workspace_archive_job.py
 """
 Functional test for building a workspace archive package through the data management engine.
-Version: 1.0.461
+Version: 1.0.490
 Implemented in: 1.0.392
 
 This test ensures that a package holds every document version, prompt, group memory and used
@@ -301,9 +301,12 @@ def fill(world):
         {"id": "monitor", "group_id": "g1", "record_type": "monitor", "state": "off"},
         {"id": "f_1", "group_id": "g1", "record_type": "finding", "state": "new", "found_at": "2026-12-01"},
         {"id": "f_3", "group_id": "g2", "record_type": "finding", "state": "new", "found_at": "2026-12-01"},
-        {"id": "w_1", "group_id": "g1", "record_type": "outside_search", "text": "final rule", "state": "answered"},
-        {"id": "s_1", "group_id": "g1", "record_type": "seen_result", "address": "https://agency.example/rule"},
-        {"id": "c_1", "group_id": "g1", "record_type": "outside_check", "follow_up_id": "w1"},
+        {"id": "w_1", "group_id": "g1", "record_type": "outside_search", "source": "web", "text": "final rule", "state": "answered"},
+        {"id": "s_1", "group_id": "g1", "record_type": "seen_result", "source": "web", "address": "https://agency.example/rule"},
+        {"id": "c_1", "group_id": "g1", "record_type": "outside_check", "source": "web", "follow_up_id": "w1"},
+        {"id": "w_2", "group_id": "g1", "record_type": "outside_search", "source": "agent:clerk", "text": "{}", "state": "answered"},
+        {"id": "s_2", "group_id": "g1", "record_type": "seen_result", "source": "agent:clerk", "address": "24-cv-118"},
+        {"id": "c_2", "group_id": "g1", "record_type": "outside_check", "source": "agent:clerk", "follow_up_id": "w1"},
     )
     cosmos["cosmos_conversations_container"].add(
         {"id": "mine", "user_id": "uma"}, {"id": "hidden", "user_id": "uma"}, {"id": "unrelated", "user_id": "uma"},
@@ -390,7 +393,11 @@ def test_a_package_holds_everything_the_group_has_and_nothing_else(world):
     assert [row["id"] for row in rows(files["monitoring/findings.jsonl"])] == ["f_1", "f_2"]
     # So is each text that was sent to a web search, and what came of it.
     assert rows(files["monitoring/web_searches.jsonl"])[0]["text"] == "final rule"
-    assert [rows(files[f"monitoring/{name}.jsonl"])[0]["id"] for name in ("web_results", "web_checks")] == ["s_1", "c_1"]
+    assert [[row["id"] for row in rows(files[f"monitoring/{name}.jsonl"])] for name in ("web_searches", "web_results", "web_checks")] == [
+        ["w_1"], ["s_1"], ["c_1"]]
+    # What was asked of the group's agents is in files of its own.
+    assert [[row["id"] for row in rows(files[f"monitoring/{name}.jsonl"])] for name in ("agent_requests", "agent_results", "agent_checks")] == [
+        ["w_2"], ["s_2"], ["c_2"]]
     # A deleted message is part of the record.
     assert [row["id"] for row in rows(files["conversations/mine/conversations/messages.jsonl"])] == ["m1", "m2"]
     assert rows(files["conversations/mine/thoughts.jsonl"])[0]["id"] == "t1"

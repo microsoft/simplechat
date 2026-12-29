@@ -5,7 +5,7 @@
 // The form holds the Owner's changes until they save. Only what they changed is sent, so a change
 // someone else saved meanwhile is kept, and one that collides is explained with the form as it was.
 
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import { ArrowLeft, CalendarClock, Check, FileSearch, Globe, Info, Loader2, Pause, Play, Power, UserRound } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -16,14 +16,15 @@ import { errorMessage } from '../../components/workspace/useSectionResource';
 import { browserTimeZone } from '../../components/workflows/WorkflowScheduleFields';
 import { followUpsApi } from '../../lib/followUps';
 import {
-    LIMIT_LABELS, WEB_SEARCH_OFTEN, changedSetup, counted, isMonitoringConflict, lookBackSentence, monitoringApi,
+    LIMIT_LABELS, changedSetup, counted, isMonitoringConflict, lookBackSentence, monitoringApi,
     monitoringSetup, monitoringState, setupProblem, setupSentence, timeZones, typicalTokens, withFrequency,
-    type LookBack, type Monitoring, type MonitoringChange, type MonitoringLimitName, type MonitoringRun,
+    type AgentsSetup, type LookBack, type Monitoring, type MonitoringChange, type MonitoringLimitName, type MonitoringRun,
     type MonitoringSetup as Setup, type WebSearchSetup,
 } from '../../lib/workspaceMonitoring';
 import { WORKFLOW_SCHEDULE_DAYS, type WorkflowScheduleFrequency } from '../../lib/workflowSettings';
+import { MonitoringAgents } from './MonitoringAgents';
+import { CoverageField, FIELD, Field, OftenField } from './MonitoringSetupFields';
 
-const FIELD = 'h-9 rounded-xl border border-edge bg-surface-1 px-3 text-sm text-text-1 focus:border-accent focus:outline-none disabled:opacity-60';
 const FREQUENCY_LABELS: Record<WorkflowScheduleFrequency, string> = {
     daily: 'Every day', weekdays: 'Weekdays', weekly: 'Weekly', monthly: 'Monthly',
 };
@@ -33,23 +34,11 @@ const LOOK_BACK: readonly [number, string][] = [
 const LIMIT_HINTS: Record<MonitoringLimitName, string> = {
     max_tokens_per_run: '', max_documents_per_run: 'The rest wait for the next run.',
     max_run_minutes: 'A run that takes longer continues next time.',
-    max_outside_checks_per_run: 'The rest wait for the next run.',
+    max_outside_checks_per_run: 'Web searches and requests to agents are counted separately. The rest wait for the next run.',
+    max_tool_calls_per_request: '',
 };
 
 const RUN_LIMITS: readonly MonitoringLimitName[] = ['max_tokens_per_run', 'max_documents_per_run', 'max_run_minutes'];
-const COVERAGE: readonly [WebSearchSetup['follow_ups'], string][] = [['chosen', 'Only the ones you turn on'], ['all', 'All open follow-ups']];
-
-/** A labelled field. The label is tied to one control by id, so help beside it isn't read as its name. */
-function Field({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
-    const Label = htmlFor ? 'label' : 'span';
-    return (
-        <div className="min-w-0">
-            <Label htmlFor={htmlFor} className="block text-sm font-medium text-text-1">{label}</Label>
-            {hint ? <p id={htmlFor ? `${htmlFor}-hint` : undefined} className="mt-0.5 text-xs text-text-3">{hint}</p> : null}
-            <div className="mt-1.5">{children}</div>
-        </div>
-    );
-}
 
 export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled, onChanged, onBack, onDirtyChange, onBusyChange }: {
     groupId: string;
@@ -106,7 +95,18 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
     const set = (fields: Partial<Setup>) => { setNotice(''); setDraft((current) => ({ ...current, ...fields })); };
     const schedule = (fields: Partial<Setup['schedule']>) => set({ schedule: { ...draft.schedule, ...fields } });
     const web = (fields: Partial<WebSearchSetup>) => set({ web_search: { ...draft.web_search, ...fields } });
-    const { allowed: webAllowed, open_follow_ups: open, covered_follow_ups: covered } = monitoring.web_search;
+    const agents = (fields: Partial<AgentsSetup>) => set({ agents: { ...draft.agents, ...fields } });
+    const webAllowed = monitoring.web_search.allowed;
+    const showWeb = webAllowed || draft.web_search.on || saved.web_search.on;
+    const showAgents = monitoring.agents.allowed || draft.agents.agent_ids.length > 0 || saved.agents.agent_ids.length > 0;
+    const asksAgents = monitoring.agents.allowed && draft.agents.agent_ids.length > 0;
+    // A limit that was set stays on the page, since one that is too high now keeps the form from being saved.
+    const outsideLimits = ([
+        ['max_outside_checks_per_run', draft.web_search.on || asksAgents], ['max_tool_calls_per_request', false],
+    ] as const).filter(([name, inUse]) => inUse || (draft.limits[name] !== undefined && !(name === 'max_tool_calls_per_request' && asksAgents)))
+        .map(([name]) => name);
+    const access = ['read this workspace', ...(draft.web_search.on ? ['search the web'] : []),
+        ...(draft.agents.agent_ids.length ? ['ask the agents you chose'] : [])];
     const limit = (name: MonitoringLimitName, value: string) => {
         const limits = { ...draft.limits };
         if (value.trim()) limits[name] = Number(value);
@@ -213,43 +213,29 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                     </div>
                 </SectionCard>
 
-                {webAllowed || draft.web_search.on || draft.limits.max_outside_checks_per_run !== undefined ? (
+                {showWeb || showAgents || outsideLimits.length ? (
                     <SectionCard id={`${ids}-web`} title="Outside sources" icon={Globe}>
                         <div className="space-y-4">
-                            <Toggle checked={draft.web_search.on} disabled={locked || (!webAllowed && !draft.web_search.on)} onChange={(on) => web({ on })}
+                            {showWeb ? <Toggle checked={draft.web_search.on} disabled={locked || (!webAllowed && !draft.web_search.on)} onChange={(on) => web({ on })}
                                 label="Search the web for follow-ups"
-                                description={webAllowed ? undefined : 'Your administrator doesn\'t currently allow monitoring to search the web.'} />
+                                description={webAllowed ? undefined : 'Your administrator doesn\'t currently allow monitoring to search the web.'} /> : null}
                             {draft.web_search.on ? (
                                 <>
-                                    <fieldset>
-                                        <legend className="text-sm font-medium text-text-1">Which follow-ups should be searched?</legend>
-                                        <p id={`${ids}-covers-hint`} className="mt-0.5 text-xs text-text-3">
-                                            Searches use each follow-up&apos;s search terms, or its title if there aren&apos;t any. You can see every search in the run&apos;s details.
-                                        </p>
-                                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                                            {COVERAGE.map(([value, label]) => (
-                                                <label key={value} className={clsx('flex items-start gap-2 rounded-xl border p-3 text-sm text-text-1',
-                                                    draft.web_search.follow_ups === value ? 'border-accent bg-accent-soft' : 'border-edge-strong')}>
-                                                    <input type="radio" name={`${ids}-covers`} value={value} className="mt-1" aria-describedby={`${ids}-covers-hint`}
-                                                        checked={draft.web_search.follow_ups === value} onChange={() => web({ follow_ups: value })} />
-                                                    <span>{label}
-                                                        {covered && open !== null ? <span className="mt-0.5 block text-xs text-text-2">{covered[value].toLocaleString()} of {counted(open, 'follow-up', 'follow-ups')} right now</span> : null}
-                                                    </span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </fieldset>
-                                    <div className="grid gap-5 sm:grid-cols-2">
-                                        <Field label="How often to search for each follow-up" htmlFor={`${ids}-often`}>
-                                            <select id={`${ids}-often`} value={draft.web_search.how_often} className={FIELD}
-                                                onChange={(event) => web({ how_often: event.target.value as WebSearchSetup['how_often'] })}>
-                                                {Object.entries(WEB_SEARCH_OFTEN).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                                            </select>
-                                        </Field>
-                                        {limitField('max_outside_checks_per_run')}
-                                    </div>
+                                    <CoverageField id={`${ids}-covers`} legend="Which follow-ups should be searched?" value={draft.web_search.follow_ups}
+                                        coverage={monitoring.web_search} onChange={(value) => web({ follow_ups: value })}
+                                        hint="Searches use each follow-up's search terms, or its title if there aren't any. You can see every search in the run's details." />
+                                    <OftenField id={`${ids}-often`} label="How often to search for each follow-up" value={draft.web_search.how_often}
+                                        onChange={(value) => web({ how_often: value })} />
                                 </>
                             ) : null}
+                            {showAgents ? (
+                                <div className={showWeb ? 'border-t border-edge pt-4' : undefined}>
+                                    <MonitoringAgents groupId={groupId} setup={draft.agents} agents={monitoring.agents} locked={locked} onChange={agents}>
+                                        {limitField('max_tool_calls_per_request')}
+                                    </MonitoringAgents>
+                                </div>
+                            ) : null}
+                            {outsideLimits.length ? <div className="grid gap-5 border-t border-edge pt-4 sm:grid-cols-2">{outsideLimits.map(limitField)}</div> : null}
                         </div>
                     </SectionCard>
                 ) : null}
@@ -310,7 +296,7 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
             <p className="flex items-start gap-2 text-xs text-text-3">
                 <UserRound size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
                 Monitoring runs with the access of the group&apos;s Owner{monitoring.runs_as.display_name ? `, currently ${monitoring.runs_as.display_name}` : ''}.
-                It can only read this workspace{draft.web_search.on ? ' and search the web' : ''}, and it only treats this group&apos;s own documents as new.
+                It can only {new Intl.ListFormat('en', { type: 'conjunction' }).format(access)}. It only treats this group&apos;s own documents as new.
             </p>
             {error ? <SectionError message={error} /> : null}
             {dirty && problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}

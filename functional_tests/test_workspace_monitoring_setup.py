@@ -2,7 +2,7 @@
 # test_workspace_monitoring_setup.py
 """
 Functional test for setting up a group's monitor and starting its runs.
-Version: 1.0.473
+Version: 1.0.490
 Implemented in: 1.0.472
 
 This test ensures that only the Owner sets monitoring up while every member can see it, that the
@@ -141,7 +141,7 @@ def test_a_lower_administrator_limit_wins_over_the_owners_choice(world):
     world.settings['workspace_monitoring_max_tokens_per_run'] = 100_000
     assert world.ok('GET')['effective_limits'] == {
         'max_tokens_per_run': 100_000, 'max_documents_per_run': 25, 'max_run_minutes': 30,
-        'max_outside_checks_per_run': 25}
+        'max_outside_checks_per_run': 25, 'max_tool_calls_per_request': 8}
 
 
 def test_two_people_cannot_overwrite_each_other(world):

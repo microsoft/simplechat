@@ -4,7 +4,7 @@
 A run only ever adds findings. A finding's id is made from what set it off and what it is about, so
 reading the same document again never makes a second one, and a dismissed finding stays dismissed.
 A new version of a document is a new document. A finding it makes about something that was dismissed
-before is new too, and says which one it follows. ``trigger_key`` says when a web page is new.
+before is new too, and says which one it follows. ``trigger_key`` says when a web page, or a result from an agent, is new.
 
 Every member sees findings. The Owner and Admins accept or dismiss them. Accepting one about a
 follow-up adds a note to that follow-up, which stays open. Nobody can delete a finding.
@@ -34,7 +34,7 @@ MAX_REVIEWED_TOGETHER = 50
 REVIEW_NOTE_MAX_LENGTH = 2000
 READ_ONLY_MESSAGE = 'This group is read-only right now, so findings can\'t be reviewed.'
 SUBJECT_FOLLOW_UP, SUBJECT_DOCUMENT = 'follow_up', 'document'
-TRIGGERS = ('document', 'web')
+TRIGGERS = ('document', 'web', 'agent')
 DECISIONS = {'accept': FINDING_ACCEPTED, 'dismiss': FINDING_DISMISSED}
 SHOWN_FIELDS = (
     'id', 'relation', 'statement', 'quotes', 'trigger', 'subject', 'follow_up_id', 'state', 'reviews', 'follows',
@@ -73,7 +73,7 @@ def _count(group_id, conditions, parameters):
 def save_finding(group_id, run_id, *, relation, trigger, subject, statement, quotes):
     """Add what a run found. Returns ``False`` when an earlier run had already found it.
 
-    ``trigger`` is the new document or the web page. ``subject`` is ``{'kind': 'follow_up' or 'document', 'id', 'title'}``.
+    ``trigger`` is the new document, the web page or the record an agent found. ``subject`` is ``{'kind': 'follow_up' or 'document', 'id', 'title'}``.
     """
     identity = finding_id(group_id, trigger_key(trigger), f'{subject["kind"]}:{subject["id"]}')
     finding = {
@@ -93,7 +93,7 @@ def save_finding(group_id, run_id, *, relation, trigger, subject, statement, quo
 
 
 def _dismissed_before(group_id, identity, trigger, subject):
-    """The dismissed finding an earlier version of this document or page made about the same subject."""
+    """The dismissed finding an earlier version of this document, page or record made about the same subject."""
     rows = _query(
         group_id, 'VALUE c.id',
         ['c.state = @state', 'c.trigger.family_id = @family_id', 'c.subject.id = @subject_id',
@@ -159,7 +159,7 @@ def list_findings(user_id, group_id, filters):
         parameters['@about'] = filters['about']
     if filters.get('source'):
         if filters['source'] not in TRIGGERS:
-            raise PublicValueError('Findings come from a document or the web.')
+            raise PublicValueError('Findings come from a document, the web or an agent.')
         conditions.append('c.trigger.kind = @source')
         parameters['@source'] = filters['source']
     if filters.get('relation'):
@@ -183,7 +183,7 @@ def list_findings(user_id, group_id, filters):
 
 
 def count_findings(user_id, group_id, state):
-    """How many findings are in a state: all of them, those from the web, and for each follow-up that has any."""
+    """How many findings are in a state: all, those from the web and from agents, and for each follow-up that has any."""
     open_group(user_id, group_id)
     state = _clean_state(state)
     subjects = list(_query(group_id, 'VALUE c.subject', ['c.state = @state'], {'@state': state}))
@@ -194,7 +194,9 @@ def count_findings(user_id, group_id, state):
             entry['count'] += 1
     return {
         'state': state, 'total': len(subjects),
-        'web': _count(group_id, ['c.state = @state', 'c.trigger.kind = @source'], {'@state': state, '@source': 'web'}),
+        **{name: _count(
+            group_id, ['c.state = @state', 'c.trigger.kind = @source'], {'@state': state, '@source': kind},
+        ) for name, kind in (('web', 'web'), ('agents', 'agent'))},
         'follow_ups': sorted(follow_ups.values(), key=lambda entry: (entry['title'].casefold(), entry['id'])),
     }
 

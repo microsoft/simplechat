@@ -8,19 +8,20 @@ The sequence is fixed, so nothing plans it:
 3. Compare the opening of each new document with the group's earlier documents.
 4. If the administrator and the Owner turned it on, search the web for each follow-up whose check is
    due, and judge the pages it was not judged against before.
+5. In the same way, ask each of the group's agents the Owner chose about each follow-up that is due.
 
 A run only adds findings. It changes no document and no follow-up, and it has no conversation. With
-nothing new and no web check due it ends as skipped, without asking a model.
+nothing new and no check outside due it ends as skipped, without asking a model.
 
-Each piece of work in steps 2 to 4 is one checkpoint. Before a piece starts, the run checks its
+Each piece of work in steps 2 to 5 is one checkpoint. Before a piece starts, the run checks its
 limits and that the group may still be added to. When the next piece can't start, the run stops
 there and the monitor keeps where it got to (``unfinished``). The place the next run reads from
 moves only when all of its documents are done, so the next run chooses the same documents and goes
 on with the pieces that are left. A run always does at least one piece, so even a low limit gets
-through. A web check that is left is simply still due, and never holds the documents back.
+through. A check outside that is left is simply still due, and never holds the documents back.
 
-A web search that fails doesn't fail the run. The follow-up goes to the back of the line and is tried
-again by the next run.
+A web search or an agent that fails doesn't fail the run. The follow-up goes to the back of the line and
+is tried again by the next run.
 
 The model must quote every passage a finding rests on. The code checks that each quote is in the
 passage it names. A finding that fails goes back to the model once and is then left out and counted.
@@ -36,6 +37,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import zip_longest
 from typing import Callable
 
 from functions_activity_logging import log_workspace_monitoring_event
@@ -48,15 +50,16 @@ from functions_workspace_archive_state import group_archive
 from functions_workspace_monitoring import (
     documents_action, need_attention, notify_managers, read_monitor, run_refusal, update_monitor,
 )
+from functions_workspace_monitoring_agents import chosen_agents
 from functions_workspace_monitoring_findings import save_finding
 from functions_workspace_monitoring_outside import (
-    JUDGED_FINDING, JUDGED_NOT_RELEVANT, JUDGED_REFUSED, due_follow_ups, finish_search, new_results, note_check,
-    note_judged, search_texts, start_search,
+    JUDGED_FINDING, JUDGED_NOT_RELEVANT, JUDGED_REFUSED, agent_source, due_follow_ups, finish_search,
+    new_results, note_check, note_judged, search_texts, start_search, told_to_agent,
 )
 from functions_workspace_monitoring_policy import (
-    ATTENTION_MESSAGES, ATTENTION_READ_ONLY, ATTENTION_RUN_FAILED, ATTENTION_WEB_SEARCH, DOCUMENTS_MARK_KEY,
-    EARLIER_RELATIONS, FOLLOW_UP_RELATIONS, STATE_ON, WEB_SEARCH_OFF, effective_limits, finding_id, looks_outside,
-    trigger_key, web_search_allowed,
+    AGENTS_OFF, ATTENTION_AGENTS, ATTENTION_MESSAGES, ATTENTION_READ_ONLY, ATTENTION_RUN_FAILED,
+    ATTENTION_WEB_SEARCH, DOCUMENTS_MARK_KEY, EARLIER_RELATIONS, FOLLOW_UP_RELATIONS, SOURCE_WEB, STATE_ON,
+    WEB_SEARCH_OFF, agents_allowed, effective_limits, finding_id, looks_outside, trigger_key, web_search_allowed,
 )
 
 
@@ -70,12 +73,12 @@ SEARCH_TEXT_MAX_CHARACTERS = 1500
 STATEMENT_MAX_LENGTH = 600
 QUOTE_MAX_LENGTH = 1000
 QUOTES_MAX = 5
-# The most new web pages judged for one follow-up at a time. More wait for the next run.
+# The most new results judged for one follow-up at a time. More wait for the next run.
 PAGES_PER_FOLLOW_UP = 10
 PAGE_MAX_CHARACTERS = 3000
-# After this many checks in a row that failed, the web search is taken to be down.
+# After this many checks in a row that failed, the web search, or that agent, is taken to be down.
 FAILED_CHECKS_IN_A_ROW = 3
-# Why a check failed when the search itself worked.
+# Why a check failed when the search itself, or the agent, worked.
 NOT_JUDGED = 'not_judged'
 
 SYSTEM_PROMPT = (
@@ -111,6 +114,18 @@ WEB_TASK = (
     'finding. Report at most one finding for each page, and when several pages say the same, only the clearest one. '
     'All quotes of one finding come from one page.'
 )
+AGENT_SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
+    'You compare new documents in a team\'s workspace with what the team already has.',
+    'You read what an assistant looked up for something a team is waiting on or looking for.',
+)
+AGENT_TASK = (
+    'The follow-up is something the team is waiting on or looking for. The results are records an assistant found for '
+    'it in the systems it can look into, each with what it says about that record. Report a finding when a record '
+    'answers the follow-up (answers_follow_up) or gives information the team would want for it without settling it '
+    '(adds_to_follow_up). A record that only mentions the same subject, or that is about something else with a similar '
+    'name, is not a finding. Report at most one finding for each record, and when several records say the same, only '
+    'the clearest one. All quotes of one finding come from one record.'
+)
 CORRECTION_TASK = (
     'These findings from your answer can\'t be used, for the reason given with each. Send only these findings '
     'again, corrected, in the same schema. Leave out any that the passages don\'t support.'
@@ -139,6 +154,7 @@ class MonitorServices:
     read_passages: Callable  # read_passages(document_id): its passages in order
     complete: Callable  # complete(messages, schema): (reply text, tokens used)
     web_search: Callable  # web_search(text): {'failed', 'results', 'without_text', 'tokens'}
+    ask_agent: Callable  # ask_agent(agent_id, told, limit): what functions_workspace_monitoring_agents returns
 
 
 # ---------------------------------------------------------------------------
@@ -169,7 +185,7 @@ def _schema(relations, with_follow_up):
 
 FOLLOW_UPS_SCHEMA = _schema(FOLLOW_UP_RELATIONS, True)
 EARLIER_SCHEMA = _schema(EARLIER_RELATIONS, False)
-WEB_SCHEMA = _schema(FOLLOW_UP_RELATIONS, False)
+OUTSIDE_SCHEMA = _schema(FOLLOW_UP_RELATIONS, False)
 
 
 def _plain(text):
@@ -422,6 +438,60 @@ def _trigger(document):
     }}
 
 
+@dataclass(frozen=True)
+class _Outside:
+    """One source outside the workspace: how it is asked, and how what it returned is judged."""
+
+    source: str
+    find: Callable  # find(follow_up): (results, what it took)
+    trigger: Callable  # trigger(result): what a finding says it came from
+    task: str
+    system: str
+    called: str  # What the model calls the thing a result is known by.
+
+
+def _the_web(services, group_id, run_id):
+    return _Outside(
+        SOURCE_WEB, lambda follow_up: _pages_found(services, group_id, run_id, follow_up),
+        lambda page: {'kind': 'web', 'family_id': page['address']}, WEB_TASK, WEB_SYSTEM_PROMPT, 'address',
+    )
+
+
+def _an_agent(services, group_id, run_id, agent, limit):
+    source = agent_source(agent['id'])
+    return _Outside(
+        source, lambda follow_up: _records_found(services, group_id, run_id, follow_up, agent, limit),
+        lambda record: {
+            'kind': 'agent', 'agent_id': agent['id'], 'agent_name': agent['name'], 'looked_up': record['looked_up'],
+            'family_id': f'{source}:{record["address"]}',
+        }, AGENT_TASK, AGENT_SYSTEM_PROMPT, 'reference',
+    )
+
+
+def _records_found(services, group_id, run_id, follow_up, agent, limit):
+    """Ask one agent about a follow-up. Returns what it found, and what that took."""
+    services.check()
+    told = told_to_agent(follow_up)
+    record = start_search(group_id, run_id, follow_up, _json(told), agent)
+    try:
+        answer = services.ask_agent(agent['id'], told, limit)
+    except WorkflowRuntimeConflict:
+        raise
+    except Exception as error:
+        services.check()
+        _log_outside_failure('agent', group_id, run_id, error)
+        answer = {'failed': 'unknown', 'results': [], 'tokens': 0}
+    finish_search(record, answer)
+    return [{**result, 'looked_up': answer['has_tools']} for result in answer['results']], {
+        'searches': 1, 'results': len(answer['results']), 'tokens': answer['tokens'], 'failed': answer['failed'],
+        'details': {
+            'tool_calls': answer.get('tool_calls') or 0, 'refused_calls': len(answer.get('refused_calls') or []),
+            'left_out': answer.get('left_out') or [],
+            'without_reference': (answer.get('without_reference') or 0) + (answer.get('without_source') or 0),
+        },
+    }
+
+
 def _pages_found(services, group_id, run_id, follow_up):
     """Send each of a follow-up's search texts. Returns the pages, and what the searches took.
 
@@ -453,21 +523,21 @@ def _pages_found(services, group_id, run_id, follow_up):
 
 def _log_outside_failure(stage, group_id, run_id, error):
     log_event(
-        '[WORKSPACE_MONITORING] A follow-up could not be checked on the web.',
+        '[WORKSPACE_MONITORING] A follow-up could not be checked outside the workspace.',
         extra={'group_id': group_id, 'run_id': run_id, 'stage': stage, 'error_type': type(error).__name__},
         level=logging.WARNING, exceptionTraceback=True,
     )
 
 
-def _check_on_the_web(services, group_id, run_id, monitor, follow_up):
-    """Search for one follow-up and judge the pages it was not judged against before."""
-    pages, taken = _pages_found(services, group_id, run_id, follow_up)
-    fresh = new_results(group_id, follow_up, pages)
+def _check_outside(services, group_id, run_id, monitor, follow_up, outside):
+    """Ask one source about one follow-up and judge the results it was not judged against before."""
+    pages, taken = outside.find(follow_up)
+    fresh = new_results(group_id, follow_up, pages, outside.source)
     judged = {'saved': 0, 'known': 0, 'refused': 0}
     if fresh:
         now, later = fresh[:PAGES_PER_FOLLOW_UP], fresh[PAGES_PER_FOLLOW_UP:]
         try:
-            findings, refused_addresses, refused, tokens = _judge_pages(services, monitor, follow_up, now)
+            findings, refused_addresses, refused, tokens = _judge_results(services, monitor, follow_up, now, outside)
         except WorkflowRuntimeConflict:
             raise
         except Exception as error:
@@ -485,17 +555,22 @@ def _check_on_the_web(services, group_id, run_id, monitor, follow_up):
                 note_judged(
                     group_id, run_id, follow_up, page, JUDGED_FINDING if finding
                     else JUDGED_REFUSED if page['address'] in refused_addresses else JUDGED_NOT_RELEVANT, identity,
+                    outside.source,
                 )
             if later:
                 taken['left'] = len(later)
-    note_check(group_id, run_id, follow_up, int(time.time()), complete=not taken['failed'] and not taken.get('left'))
+    note_check(
+        group_id, run_id, follow_up, int(time.time()), complete=not taken['failed'] and not taken.get('left'),
+        source=outside.source,
+    )
     return {
         **{name: judged[name] for name in ('saved', 'known', 'refused')},
         **{name: taken[name] for name in ('searches', 'results', 'tokens', 'failed')}, 'new_results': len(fresh),
+        **taken.get('details', {}),
     }
 
 
-def _judge_pages(services, monitor, follow_up, pages):
+def _judge_results(services, monitor, follow_up, pages, outside):
     passages = {
         f'r{number}': {
             'address': page['address'], 'title': page['title'], 'source_date': page['source_date'],
@@ -503,7 +578,7 @@ def _judge_pages(services, monitor, follow_up, pages):
         }
         for number, page in enumerate(pages, 1)
     }
-    rounds = {page['address']: page['round'] for page in pages}
+    by_address = {page['address']: page for page in pages}
     refused_addresses = set()
 
     def examine(record):
@@ -514,7 +589,7 @@ def _judge_pages(services, monitor, follow_up, pages):
             if isinstance(quote, dict) and isinstance(quote.get('ref'), str) and quote['ref'] in passages
         }
         if not reason and len(named) > 1:
-            reason = 'quotes_from_several_pages'
+            reason = 'quotes_from_several_results'
         if reason:
             refused_addresses.update(named)
             return None, reason
@@ -522,8 +597,8 @@ def _judge_pages(services, monitor, follow_up, pages):
         return {
             'relation': record['relation'],
             'trigger': {
-                'kind': 'web', 'address': page['address'], 'title': page['title'], 'source_date': page['source_date'],
-                'round': rounds[page['address']], 'family_id': page['address'],
+                'address': page['address'], 'title': page['title'], 'source_date': page['source_date'],
+                'round': by_address[page['address']]['round'], **outside.trigger(by_address[page['address']]),
             },
             'subject': {'kind': 'follow_up', 'id': follow_up['id'], 'title': follow_up['title']},
             'statement': record['statement'].strip(), 'quotes': _saved_quotes(record, passages),
@@ -532,12 +607,12 @@ def _judge_pages(services, monitor, follow_up, pages):
     material = {
         'follow_up': {'title': follow_up['title'], 'detail': follow_up.get('detail') or ''},
         'results': [
-            {'ref': ref, 'title': page['title'], 'address': page['address'], 'date': page['source_date'], 'text': page['text']}
+            {'ref': ref, 'title': page['title'], outside.called: page['address'], 'date': page['source_date'], 'text': page['text']}
             for ref, page in passages.items()
         ],
     }
-    messages = _messages(WEB_TASK, monitor, material, WEB_SCHEMA, WEB_SYSTEM_PROMPT)
-    findings, refused, tokens = _judge(services, messages, WEB_SCHEMA, examine)
+    messages = _messages(outside.task, monitor, material, OUTSIDE_SCHEMA, outside.system)
+    findings, refused, tokens = _judge(services, messages, OUTSIDE_SCHEMA, examine)
     return findings, refused_addresses, refused, tokens
 
 
@@ -578,6 +653,7 @@ def _plan(services, group, settings):
     return {
         'documents': documents, 'follow_up_ids': [row['id'] for row in follow_ups],
         'web': _plan_web_checks(group_id, monitor, follow_ups, limits),
+        'agents': _plan_agent_checks(group_id, monitor, follow_ups, limits),
         'selected': len(selected['entries']), 'window': selected['window'], 'mark': selected['mark'], 'limits': limits,
         'setup': {'what_matters': monitor['what_matters'], 'compare_earlier': monitor['compare_earlier']},
         'done': {
@@ -599,13 +675,40 @@ def _plan_web_checks(group_id, monitor, follow_ups, limits):
     return {'allowed': True, 'due': due[:most], 'waiting': len(due[most:])}
 
 
-def _still_to_check(group_id, follow_up_id):
-    """The follow-up as it is now, if its text may still be sent. Someone may have changed that meanwhile."""
-    web_search = (read_monitor(group_id) or {}).get('web_search') or WEB_SEARCH_OFF
-    if not web_search['on'] or not web_search_allowed(get_settings()):
+def _plan_agent_checks(group_id, monitor, follow_ups, limits):
+    """What to ask the group's agents in this run, or ``None`` when the Owner chose none.
+
+    ``due`` has one ``[agent id, follow-up id]`` for each request. The agents take turns, so one with
+    many follow-ups waiting doesn't keep the others from being asked.
+    """
+    setup = monitor.get('agents') or AGENTS_OFF
+    if not setup['agent_ids']:
+        return None
+    if not agents_allowed(get_settings()):
+        return {'allowed': False, 'agents': [], 'due': [], 'waiting': []}
+    agents, now = chosen_agents(group_id, setup['agent_ids']), int(time.time())
+    lines = [
+        [[agent['id'], identity] for identity in due_follow_ups(group_id, follow_ups, setup, now, agent_source(agent['id']))]
+        for agent in agents if not agent['refused']
+    ]
+    due = [request for turn in zip_longest(*lines) for request in turn if request]
+    most = limits['max_outside_checks_per_run']
+    return {'allowed': True, 'agents': agents, 'due': due[:most], 'waiting': [agent_id for agent_id, _ in due[most:]]}
+
+
+def _still_to_check(group_id, follow_up_id, agent_id=None):
+    """The follow-up as it is now, if it may still be sent. Someone may have changed that meanwhile."""
+    monitor = read_monitor(group_id) or {}
+    if agent_id is None:
+        setup = monitor.get('web_search') or WEB_SEARCH_OFF
+        allowed = setup['on'] and web_search_allowed(get_settings())
+    else:
+        setup = monitor.get('agents') or AGENTS_OFF
+        allowed = agent_id in setup['agent_ids'] and agents_allowed(get_settings())
+    if not allowed:
         return None
     follow_up = next((row for row in list_open_follow_ups(group_id) if row['id'] == follow_up_id), None)
-    return follow_up if follow_up and looks_outside(follow_up, web_search) else None
+    return follow_up if follow_up and looks_outside(follow_up, setup) else None
 
 
 class _Limits:
@@ -706,28 +809,84 @@ def _carry_out(services, group_id, run_id, plan, started_at):
         web['down'] = in_a_row >= FAILED_CHECKS_IN_A_ROW
     if web and web['failed'] and not web['checked']:
         web['down'] = True
+
+    requests, agents = plan.get('agents'), None  # A run that was under way when agents were added has none.
+    if requests:
+        tokens['agents'] = 0
+        each = {agent['id']: {
+            **agent, 'checked': 0, 'failed': 0, 'waiting': requests['waiting'].count(agent['id']), 'results': 0,
+            'new_results': 0, 'without_reference': 0, 'tool_calls': 0, 'refused_calls': 0, 'left_out': [],
+            'failure': None, 'down': bool(agent['refused']),
+        } for agent in requests['agents']}
+        rows, asked = {agent_id: 0 for agent_id in each}, set()
+        for agent_id, follow_up_id in requests['due']:
+            agent = each[agent_id]
+            stopped_by = stopped_by or blocked()
+            if stopped_by or agent['down']:
+                agent['waiting'] += 1
+                continue
+            result = piece('agents', f'monitor-agent:{agent_id}:{follow_up_id}', lambda agent=agent, follow_up_id=follow_up_id: (
+                _agent_piece(
+                    services, group_id, run_id, setup, follow_up_id, {'id': agent['id'], 'name': agent['name']},
+                    plan['limits']['max_tool_calls_per_request'],
+                )
+            ), {'agent': agent_id, 'follow_up': follow_up_id})
+            if result['skipped']:
+                continue
+            for name in ('results', 'new_results', 'without_reference', 'tool_calls', 'refused_calls'):
+                agent[name] += result[name]
+            agent['left_out'] = result['left_out'] or agent['left_out']
+            agent['failed' if result['failed'] else 'checked'] += 1
+            if not result['failed']:
+                asked.add(follow_up_id)
+            agent['failure'] = result['failed'] or agent['failure']
+            rows[agent_id] = rows[agent_id] + 1 if result['failed'] else 0
+            agent['down'] = rows[agent_id] >= FAILED_CHECKS_IN_A_ROW
+        for agent in each.values():
+            agent['down'] = agent['down'] or bool(agent['failed'] and not agent['checked'])
+        agents = {
+            'allowed': requests['allowed'], 'follow_ups': len(asked), 'each': list(each.values()),
+            **{name: sum(agent[name] for agent in each.values()) for name in ('checked', 'failed', 'waiting')},
+            'down': any(agent['down'] for agent in each.values()),
+        }
     return {**totals, 'tokens': {**tokens, 'total': limits.used}, 'follow_ups_checked': checked,
-            'stopped_by': stopped_by, 'done': done, 'documents_done': documents_done, **({'web': web} if web else {})}
+            'stopped_by': stopped_by, 'done': done, 'documents_done': documents_done,
+            **({'web': web} if web else {}), **({'agents': agents} if agents else {})}
 
 
 def _web_piece(services, group_id, run_id, setup, follow_up_id):
     follow_up = _still_to_check(group_id, follow_up_id)
     if follow_up is None:
         return {'skipped': True, 'saved': 0, 'known': 0, 'refused': 0, 'tokens': 0}
-    return {'skipped': False, **_check_on_the_web(services, group_id, run_id, setup, follow_up)}
+    outside = _the_web(services, group_id, run_id)
+    return {'skipped': False, **_check_outside(services, group_id, run_id, setup, follow_up, outside)}
+
+
+def _agent_piece(services, group_id, run_id, setup, follow_up_id, agent, limit):
+    follow_up = _still_to_check(group_id, follow_up_id, agent['id'])
+    if follow_up is None:
+        return {'skipped': True, 'saved': 0, 'known': 0, 'refused': 0, 'tokens': 0}
+    outside = _an_agent(services, group_id, run_id, agent, limit)
+    return {'skipped': False, **_check_outside(services, group_id, run_id, setup, follow_up, outside)}
 
 
 def _count_of(number, singular, plural):
     return f'{number:,} {singular if number == 1 else plural}'
 
 
-def _summary(documents, looked_up, saved):
+def _summary(documents, looked_up, agents, saved):
     """What a run did, in one sentence."""
     did = []
     if documents:
         did.append(f'read {_count_of(documents, "new document", "new documents")}')
     if looked_up:
         did.append(f'searched the web for {_count_of(looked_up, "follow-up", "follow-ups")}')
+    if agents and agents['checked']:
+        answered = sum(bool(agent['checked']) for agent in agents['each'])
+        did.append(
+            f'asked {_count_of(answered, "agent", "agents")} about '
+            f'{_count_of(agents["follow_ups"], "follow-up", "follow-ups")}'
+        )
     if not did:
         return 'No new documents since the last run.'
     did.append(f'saved {_count_of(saved, "finding", "findings")}')
@@ -760,7 +919,8 @@ def _run(services, group, run_id, started_at, settings):
     services.check()
     # The documents are done even when web checks are left: those are still due next time.
     done, finished, web = result.pop('done'), result.pop('documents_done'), result.get('web')
-    looked_up = web['checked'] + web['failed'] if web else 0
+    agents = result.get('agents')
+    looked_up = sum(source['checked'] + source['failed'] for source in (web, agents) if source)
     block = {
         **result, 'new_documents': len(documents), 'window': {**window, 'moved': finished},
         'limits': plan['limits'],
@@ -770,11 +930,12 @@ def _run(services, group, run_id, started_at, settings):
     }
 
     web_down = bool(web and web['down'])
+    trouble = ATTENTION_WEB_SEARCH if web_down else ATTENTION_AGENTS if agents and agents['down'] else None
 
     def change(monitor):
         monitor['unfinished'] = unfinished
         # The same trouble as last time is not told again.
-        if not (web_down and (monitor.get('attention') or {}).get('code') == ATTENTION_WEB_SEARCH):
+        if not trouble or (monitor.get('attention') or {}).get('code') != trouble:
             monitor['attention'] = None
 
     group = find_group_by_id(group_id) or group
@@ -782,8 +943,8 @@ def _run(services, group, run_id, started_at, settings):
         update_monitor(group_id, change)
     if result['stopped_by'] == ATTENTION_READ_ONLY:
         need_attention(group, ATTENTION_READ_ONLY, run_id)
-    elif web_down:
-        need_attention(group, ATTENTION_WEB_SEARCH, run_id)
+    elif trouble:
+        need_attention(group, trouble, run_id)
     saved = result['saved']
     if saved:
         notify_managers(
@@ -794,8 +955,9 @@ def _run(services, group, run_id, started_at, settings):
         log_workspace_monitoring_event('run', group_id=group_id, details={
             'run_id': run_id, 'new_documents': len(documents), 'findings': saved, 'tokens': result['tokens']['total'],
             **({'web_searches': web['searches']} if web else {}),
+            **({'agent_requests': agents['checked'] + agents['failed']} if agents else {}),
         })
-    message = _summary(len(documents), web and web['checked'], saved)
+    message = _summary(len(documents), web and web['checked'], agents, saved)
     if result['stopped_by'] == ATTENTION_READ_ONLY:
         message += ' It stopped because the group can no longer be changed.'
     elif not finished:
@@ -803,9 +965,9 @@ def _run(services, group, run_id, started_at, settings):
     elif window['more']:
         message += ' More new documents are waiting for the next run.'
     elif result['stopped_by']:
-        message += ' It reached its limit, so the next run will search for the remaining follow-ups.'
-    elif web and web['waiting'] and not web_down:
-        message += ' The next run will search for the remaining follow-ups.'
+        message += ' It reached its limit, so the next run will check the remaining follow-ups.'
+    elif (web and web['waiting'] and not web_down) or (agents and agents['waiting'] and not agents['down']):
+        message += ' The next run will check the remaining follow-ups.'
     if web_down:
         message += ' The web search failed, so the next run will try again.'
     elif web and web['failed']:
@@ -815,8 +977,15 @@ def _run(services, group, run_id, started_at, settings):
         )
     elif web and not web['allowed']:
         message += ' The web wasn\'t searched because your administrator doesn\'t currently allow it.'
+    if agents and not agents['allowed']:
+        message += ' No agent was asked because your administrator doesn\'t currently allow it.'
+    elif agents and (agents['failed'] or agents['down']):
+        names = [agent['name'] or 'An agent that was removed' for agent in agents['each'] if agent['failed'] or agent['down']]
+        message += f' {" and ".join([", ".join(names[:-1]), names[-1]] if names[1:] else names)} couldn\'t answer everything, so the next run will ask again.'
     mark = plan['mark']
-    everything = finished and not window['more'] and not (web and (web['waiting'] or web['failed']))
+    everything = finished and not window['more'] and not any(
+        source['waiting'] or source['failed'] or source['down'] for source in (web, agents) if source
+    )
     return {
         'status': (
             'skipped' if not documents and not looked_up else 'completed' if everything else 'completed_partial'

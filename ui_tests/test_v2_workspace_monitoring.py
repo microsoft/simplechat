@@ -1,7 +1,7 @@
 # test_v2_workspace_monitoring.py
 """
 Browser test for the Monitoring section of a group workspace.
-Version: 1.0.482
+Version: 1.0.490
 Implemented in: 1.0.473
 
 This test ensures that the section appears only while the server reports it, that findings can be
@@ -9,7 +9,8 @@ accepted, dismissed, put back and reviewed several at once, that only the Owner 
 that the setup says what monitoring can't do and saves only what was changed, and that the page
 always says why monitoring isn't doing its work: a limit, an Owner who left, the agreement, a
 failed run or an archived group. It also covers the web search: its setup, a finding from a web
-page and what a run searched for. It uses the built local bundle with intercepted APIs.
+page and what a run searched for. For the group's agents it covers choosing them, what each one can
+use, a finding from one and what a run asked. It uses the built local bundle with intercepted APIs.
 """
 
 import copy
@@ -32,7 +33,7 @@ API = "/api/groups/group-a/monitoring"
 FOLLOW_UPS_API = "/api/groups/group-a/follow-ups"
 ADAM = {"user_id": "adam", "display_name": "Adam Admin"}
 LIMITS = {"max_tokens_per_run": 1_000_000, "max_documents_per_run": 25, "max_run_minutes": 30,
-          "max_outside_checks_per_run": 25}
+          "max_outside_checks_per_run": 25, "max_tool_calls_per_request": 8}
 SCHEDULE = {"kind": "calendar", "frequency": "weekdays", "days_of_week": [], "day_of_month": None,
             "time_of_day": "06:00", "timezone": "UTC"}
 SIGNED = "The signed amendment 3 arrived <img src=x onerror=alert(1)>"
@@ -40,6 +41,22 @@ CLASH = "The new schedule gives a different closing date than the lease"
 INSURED = "A renewed insurance certificate was added"
 PUBLISHED = "The final stormwater rule was published and takes effect on 1 July"
 WEB_OFF = {"on": False, "how_often": "weekly", "follow_ups": "chosen"}
+AGENTS_OFF = {"agent_ids": [], "how_often": "weekly", "follow_ups": "chosen"}
+OWNED = "The registry shows a new owner for Delta Fabrication"
+SIGN_IN = "This action needs a person to sign in, and nobody is there when monitoring runs."
+
+
+def action(identifier, name, reason=None):
+    return {"id": identifier, "name": name, "left_out": reason, "message": SIGN_IN if reason else None}
+
+
+REGISTRY = {"id": "a1", "name": "Registry <b>lookup</b>", "description": "Finds companies and owners.", "refused": None,
+            "actions": [action("api", "Registry API")]}
+ARCHIVE = {"id": "a2", "name": "Contract Archive", "description": "", "refused": None,
+           "actions": [action("db", "Contracts database"), action("mail", "Team mailbox", "action_needs_sign_in")]}
+REMOTE = {"id": "a3", "name": "Policy Researcher", "description": "", "actions": [], "refused": {
+    "code": "agent_runs_elsewhere", "message": "This agent runs in another service, so monitoring can't make sure that it only looks things up."}}
+GROUP_AGENTS = [ARCHIVE, REMOTE, REGISTRY]
 
 
 def monitoring_run(identifier="run-1", **values):
@@ -60,6 +77,7 @@ class MonitoringFixture(GroupSettingsFixture):
         self.monitoring = {
             "state": "on", "schedule": dict(SCHEDULE), "compare_earlier": True, "what_matters": "", "limits": {},
             "web_search": {**WEB_OFF, "allowed": False, "open_follow_ups": None, "covered_follow_ups": None},
+            "agents": {**AGENTS_OFF, "allowed": False, "open_follow_ups": None, "covered_follow_ups": None, "selected": [], "most": 5},
             "effective_limits": LIMITS, "highest_limits": LIMITS,
             "allowed_frequencies": ["daily", "weekdays", "weekly", "monthly"],
             "runs_as": {"user_id": "olga", "display_name": "Olga Owner"}, "attention": None, "blocked": None,
@@ -84,6 +102,22 @@ class MonitoringFixture(GroupSettingsFixture):
         self.runs = [monitoring_run(work={
             "tokens": {"follow_ups": 15000, "earlier": 6000, "web": 4000, "total": 25000},
             "web": {"allowed": True, "checked": 2, "failed": 1, "failed_searches": 1, "searches": 4, "waiting": 0}})]
+
+    def ask_agents(self, *chosen):
+        """The administrator allows agents, and the Owner chose these. One of them found something."""
+        self.monitoring["agents"] = {
+            **AGENTS_OFF, "agent_ids": [agent["id"] for agent in chosen], "allowed": True, "open_follow_ups": 12,
+            "covered_follow_ups": {"chosen": 9, "all": 11}, "selected": list(chosen), "most": 2}
+        record = {"address": "2026-10-03-7781", "title": "Change of owner <i>filing</i>", "source_date": "2026-10-03T00:00:00+00:00"}
+        self.add("g", OWNED, "Did Delta change ownership?", quotes=[{**record, "text": "New owner: Harbor Holdings."}], trigger={
+            **record, "kind": "agent", "agent_id": "a1", "agent_name": REGISTRY["name"], "looked_up": True, "round": 0,
+            "family_id": "agent:a1:2026-10-03-7781"})
+        each = {"refused": None, "waiting": 0}
+        self.runs = [monitoring_run(work={
+            "tokens": {"follow_ups": 15000, "earlier": 6000, "agents": 9000, "total": 30000},
+            "agents": {"allowed": True, "checked": 2, "failed": 1, "waiting": 0, "each": [
+                {**each, "id": "a1", "name": REGISTRY["name"], "checked": 1, "failed": 0},
+                {**each, "id": "a2", "name": "Contract Archive", "checked": 1, "failed": 1}]}})]
 
     def set_on(self, on):
         self.configure("group-a", role=self.role)
@@ -162,18 +196,38 @@ class MonitoringFixture(GroupSettingsFixture):
                 return
             rule, partner = ({"follow_up_id": "f-w", "follow_up_title": "Final stormwater rule"},
                              {"follow_up_id": "f-a", "follow_up_title": "Signed copy of amendment 3"})
-            route.fulfill(json={"run": self.runs[0], "searches": [
+            asked = [
+                {"id": f"q{number}", "source": f"agent:{agent['id']}", "agent_id": agent["id"], "agent_name": agent["name"], "text": "{}",
+                 "at": "2026-12-22T11:03:00Z", "state": state, "failure": None, "addresses": [], "has_tools": True, "results": results,
+                 "tool_calls": calls, "refused_calls": refused, "without_reference": 0, "without_source": unusable, **about,
+                 "left_out": [{"id": "mail", "name": "Team mailbox", "reason": "action_needs_sign_in"}] if agent is ARCHIVE else []}
+                for number, (agent, state, results, calls, refused, unusable, about) in enumerate((
+                    (REGISTRY, "answered", 2, 3, [], 1, rule), (ARCHIVE, "answered", 0, 8, ["db-remove_row"], 0, rule),
+                    (ARCHIVE, "failed", None, None, None, None, partner)))] if self.runs[0]["monitoring"].get("agents") else []
+            route.fulfill(json={"run": self.runs[0], "searches": asked + [
                 {"id": str(number), "source": "web", "text": text, "at": "2026-12-22T11:02:00Z", "state": state,
                  "results": results, "failure": None, "addresses": [], **about}
                 for number, (text, state, results, about) in enumerate((
                     ("stormwater rule <i>final</i>", "answered", 6, rule), ("stormwater rule date", "answered", 0, rule),
                     ("amendment 3", "failed", None, partner), ("amendment three", "sent", None, partner)))]})
+        elif rest == "agents":
+            if self.next_error:
+                (status, message), self.next_error = self.next_error, None
+                route.fulfill(status=status, json={"error": message})
+                return
+            route.fulfill(json={"allowed": True, "agents": GROUP_AGENTS})
+        elif rest.startswith("agents/"):
+            agent = copy.deepcopy(next(row for row in GROUP_AGENTS if row["id"] == rest.split("/")[1]))
+            for row in agent["actions"]:
+                row.update(lookups=None if row["left_out"] else 4, held_back=None if row["left_out"] else 2)
+            route.fulfill(json={"agent": agent})
         elif rest == "look-back":
             route.fulfill(json={"days": int(query["days"]), "documents": 60, "more": False})
         elif rest == "findings/summary":
             rows = [row for row in self.findings.values() if row["state"] == query["state"]]
             route.fulfill(json={"state": query["state"], "total": len(rows),
-                                "web": sum(row["trigger"]["kind"] == "web" for row in rows), "follow_ups": [
+                                "web": sum(row["trigger"]["kind"] == "web" for row in rows),
+                                "agents": sum(row["trigger"]["kind"] == "agent" for row in rows), "follow_ups": [
                 {"id": row["subject"]["id"], "title": row["subject"]["title"], "count": 1} for row in rows if row["follow_up_id"]]})
         elif rest == "findings":
             rows = [self.shown(name) for name, row in self.findings.items() if row["state"] == query["state"]
@@ -197,6 +251,9 @@ class MonitoringFixture(GroupSettingsFixture):
             values = {name: value for name, value in body.items() if name != "revision"}
             if "web_search" in values:
                 values["web_search"] = {**self.monitoring["web_search"], **values["web_search"]}
+            if "agents" in values:
+                values["agents"] = {**self.monitoring["agents"], **values["agents"], "selected": [
+                    agent for agent in GROUP_AGENTS if agent["id"] in values["agents"]["agent_ids"]]}
             self.monitoring.update(values, revision="r2")
         elif rest == "run":
             self.monitoring["active_run_id"] = "run-2"
@@ -480,7 +537,7 @@ def test_a_run_shows_what_it_searched_for(ui, theme, width, height):
     expect(runs.get_by_text("1 search failed")).to_be_visible()
     ui.next_error = (500, "Try again later.")
     runs.get_by_role("button", name="4 web searches for 3 follow-ups").click()
-    runs.get_by_role("button", name="Retry searches").click()
+    runs.get_by_role("button", name="Retry", exact=True).click()
     rows = runs.get_by_role("row")
     expect(rows).to_have_count(5)
     expect(rows.nth(0)).to_contain_text("Sent to the web search")
@@ -508,9 +565,9 @@ def test_the_owner_chooses_which_follow_ups_are_searched(ui, theme, width, heigh
     expect(choices.get_by_text("11 of 12 follow-ups right now")).to_be_visible()
     setup.get_by_label("How often to search for each follow-up").select_option("every_run")
     expect(summary).to_contain_text("Search the web on every run for all open follow-ups.")
-    setup.get_by_label("Most follow-ups searched per run").fill("99")
-    expect(setup.get_by_role("alert")).to_contain_text("Most follow-ups searched per run must be a whole number from 1 to 25.")
-    setup.get_by_label("Most follow-ups searched per run").fill("")
+    setup.get_by_label("Most outside checks per run").fill("99")
+    expect(setup.get_by_role("alert")).to_contain_text("Most outside checks per run must be a whole number from 1 to 25.")
+    setup.get_by_label("Most outside checks per run").fill("")
     choices.scroll_into_view_if_needed()
     shot(ui, f"setup-web-{theme}-{width}")
     setup.get_by_role("button", name="Save", exact=True).click()
@@ -531,6 +588,138 @@ def test_the_web_search_the_administrator_took_back_can_only_be_turned_off(ui):
     expect(setup.get_by_text("Saved.")).to_be_visible()
     assert ui.sent[-1][2]["web_search"]["on"] is False
     expect(setup.get_by_text("Search the web for follow-ups")).to_have_count(0)
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 1200), ("dark", 390, 844)])
+def test_the_owner_chooses_agents(ui, theme, width, height):
+    ui.ask_agents()
+    ui.next_error = (500, "Try again later.")
+    ui.open(f"{PAGE}?view=setup", theme=theme, width=width, height=height)
+    setup, summary = ui.page.get_by_test_id("monitoring-setup"), ui.page.get_by_test_id("monitoring-summary")
+    expect(setup.get_by_text("Search the web for follow-ups")).to_have_count(0)
+    expect(setup.get_by_label("Most lookups per request")).to_have_count(0)
+    expect(summary).not_to_contain_text("Ask")
+    setup.get_by_role("button", name="Add an agent").click()
+    dialog = ui.page.get_by_role("dialog", name="Add an agent")
+    dialog.get_by_role("button", name="Retry agents").click()
+    offered = dialog.get_by_role("list", name="Agents to add")
+    expect(offered.get_by_text("Registry <b>lookup</b>")).to_be_visible()
+    # What is left out is said before the agent is added.
+    expect(offered.get_by_text(SIGN_IN)).to_be_visible()
+    expect(offered.get_by_text(REMOTE["refused"]["message"])).to_be_visible()
+    expect(offered.get_by_role("button", name="Add Policy Researcher")).to_be_disabled()
+    shot(ui, f"agents-add-{theme}-{width}")
+    offered.get_by_role("button", name="Add Contract Archive").click()
+    expect(offered.get_by_role("button", name="Remove Contract Archive")).to_be_focused()
+    offered.get_by_role("button", name="Remove Contract Archive").click()
+    offered.get_by_role("button", name="Add Contract Archive").click()
+    offered.get_by_role("button", name="Add Registry").click()
+    expect(dialog.get_by_text("Monitoring can ask up to 2 agents. Remove one to add another.")).to_be_visible()
+    dialog.get_by_role("button", name="Done").click()
+
+    chosen = setup.get_by_role("list", name="Chosen agents")
+    expect(chosen.get_by_text("1 action left out")).to_be_visible()
+    expect(chosen.get_by_text("Can use its action", exact=True)).to_be_visible()
+    chosen.get_by_role("button", name="Contract Archive", exact=True).click()
+    expect(chosen.get_by_text("4 lookups. 2 functions that may change something are left out.")).to_be_visible()
+    choices = setup.get_by_role("group", name="Which follow-ups should agents be asked about?")
+    expect(choices.get_by_text("9 of 12 follow-ups right now")).to_be_visible()
+    choices.get_by_role("radio", name=re.compile("^All open follow-ups")).check()
+    setup.get_by_label("How often to ask about each follow-up").select_option("monthly")
+    setup.get_by_label("Most lookups per request").fill("9")
+    expect(setup.get_by_role("alert")).to_contain_text("Most lookups per request must be a whole number from 1 to 8.")
+    setup.get_by_label("Most lookups per request").fill("5")
+    expect(setup.get_by_label("Most outside checks per run")).to_be_visible()
+    expect(summary).to_contain_text("Ask 2 agents once a month about all open follow-ups.")
+    expect(setup.get_by_text("It can only read this workspace and ask the agents you chose.")).to_be_visible()
+    chosen.scroll_into_view_if_needed()
+    shot(ui, f"setup-agents-{theme}-{width}")
+    setup.get_by_role("button", name="Save", exact=True).click()
+    expect(setup.get_by_text("Saved.")).to_be_visible()
+    assert ui.sent == [("PUT", "", {"agents": {"agent_ids": ["a2", "a1"], "how_often": "monthly", "follow_ups": "all"},
+                                    "limits": {"max_tool_calls_per_request": 5}, "revision": "r1"})]
+    # A chosen agent isn't offered again.
+    setup.get_by_role("button", name="Add an agent").click()
+    expect(offered.get_by_role("listitem").filter(has_text="Policy Researcher")).to_be_visible()
+    expect(offered.get_by_text("Contract Archive")).to_have_count(0)
+
+
+def test_agents_that_cant_be_asked_any_more_can_be_removed(ui):
+    missing = {"id": "gone", "name": "", "description": "", "actions": [], "refused": {
+        "code": "agent_missing", "message": "This agent is no longer in the group."}}
+    ui.ask_agents(REGISTRY, missing)
+    ui.open(f"{PAGE}?view=setup")
+    setup = ui.page.get_by_test_id("monitoring-setup")
+    chosen = setup.get_by_role("list", name="Chosen agents")
+    expect(chosen.get_by_text("Can't be asked")).to_be_visible()
+    chosen.get_by_role("button", name="An agent that was removed", exact=True).click()
+    expect(chosen.get_by_text("This agent is no longer in the group.")).to_be_visible()
+    chosen.get_by_role("button", name="Remove An agent that was removed").click()
+    setup.get_by_role("button", name="Save", exact=True).click()
+    expect(setup.get_by_text("Saved.")).to_be_visible()
+    assert ui.sent[-1][2]["agents"]["agent_ids"] == ["a1"]
+
+    ui.monitoring["agents"].update(allowed=False, selected=[], open_follow_ups=None, covered_follow_ups=None)
+    ui.open(f"{PAGE}?view=setup")
+    expect(setup.get_by_text("Your administrator doesn't currently allow monitoring to ask agents.")).to_be_visible()
+    expect(setup.get_by_role("button", name="Add an agent")).to_have_count(0)
+    setup.get_by_role("button", name="Remove it").click()
+    setup.get_by_role("button", name="Save", exact=True).click()
+    expect(setup.get_by_text("Your administrator doesn't currently allow monitoring to ask agents.")).to_have_count(0)
+    assert ui.sent[-1][2]["agents"]["agent_ids"] == []
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_a_finding_from_an_agent_shows_its_reference(ui, theme, width, height):
+    ui.ask_agents(REGISTRY)
+    ui.open(PAGE, theme=theme, width=width, height=height)
+    section(ui).get_by_role("button", name=re.compile(r"^New document\s*2$")).click()
+    expect(section(ui).get_by_text(OWNED)).to_have_count(0)
+    section(ui).get_by_role("button", name=re.compile(r"^Agents\s*1$")).click()
+    expect(finding(ui).get_by_text(OWNED)).to_be_visible()
+    based_on = finding(ui).get_by_role("region", name="What it is based on")
+    expect(based_on.get_by_text("New owner: Harbor Holdings.")).to_be_visible()
+    expect(based_on.get_by_text(re.compile(r"^Change of owner <i>filing</i>, reference 2026-10-03-7781, .*3"))).to_be_visible()
+    expect(based_on.get_by_text("Registry <b>lookup</b> reported this from the record above.")).to_be_visible()
+    expect(finding(ui).get_by_text(re.compile("^Registry <b>lookup</b>, found "))).to_be_visible()
+    expect(finding(ui).get_by_role("region", name="The web page")).to_have_count(0)
+    shot(ui, f"agent-finding-{theme}-{width}")
+
+
+def test_a_finding_an_agent_did_not_look_up_says_so(ui):
+    ui.ask_agents(REGISTRY)
+    ui.findings["g"]["trigger"].update(looked_up=False, title="2026-10-03-7781", source_date="")
+    ui.open(f"{PAGE}?finding=g")
+    based_on = finding(ui).get_by_role("region", name="What it is based on")
+    expect(based_on.get_by_text("Reference 2026-10-03-7781", exact=True)).to_be_visible()
+    expect(based_on.get_by_text("gave this reference without looking it up, so check it before you rely on it.")).to_be_visible()
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_a_run_shows_what_each_agent_was_asked(ui, theme, width, height):
+    ui.ask_agents(REGISTRY, ARCHIVE)
+    ui.runs[0]["monitoring"]["web"] = {"allowed": True, "checked": 2, "failed": 0, "failed_searches": 0, "searches": 4, "waiting": 0}
+    ui.monitoring["attention"] = {"code": "agents_failed", "since": "2026-12-22T11:03:00Z", "run_id": "run-1", "message": ""}
+    ui.open(f"{PAGE}?view=runs", theme=theme, width=width, height=height)
+    expect(ui.page.get_by_test_id("monitoring-notice")).to_contain_text("An agent couldn't answer in the run on")
+    runs = section(ui).get_by_role("list", name="Runs")
+    expect(runs).to_contain_text("3 findings from 4 new documents, the web, and 2 agents")
+    expect(runs.get_by_text("1 request failed")).to_be_visible()
+    runs.get_by_role("button", name="3 requests to 2 agents").click()
+    registry = runs.get_by_role("region", name="Registry <b>lookup</b>")
+    expect(registry.get_by_role("row")).to_have_count(2)
+    expect(registry.get_by_role("row").nth(1)).to_contain_text("2 records, 1 without a source that could be checked")
+    expect(registry.get_by_role("link", name="Final stormwater rule")).to_have_attribute("href", re.compile(r"/follow-ups\?follow_up=f-w$"))
+    archive = runs.get_by_role("region", name="Contract Archive")
+    expect(archive.get_by_text("Team mailbox was left out because it needs someone to sign in.")).to_have_count(1)
+    expect(archive.get_by_role("row").nth(1)).to_contain_text("8 lookups")
+    expect(archive.get_by_role("row").nth(1)).to_contain_text("1 call stopped for not being a lookup")
+    expect(archive.get_by_role("row").nth(2)).to_contain_text("Failed. The next run tries again.")
+    shot(ui, f"run-agents-{theme}-{width}")
+    # The two lists don't mix.
+    runs.get_by_role("button", name="4 web searches for 2 follow-ups").click()
+    expect(archive).to_have_count(0)
+    expect(runs.get_by_role("row")).to_have_count(5)
 
 
 def test_the_section_follows_the_server(ui):

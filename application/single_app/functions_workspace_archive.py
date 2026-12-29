@@ -53,6 +53,7 @@ from functions_workspace_archive_package import (
 )
 from functions_workspace_monitoring_policy import (
     RECORD_FINDING, RECORD_MONITOR, RECORD_OUTSIDE_CHECK, RECORD_OUTSIDE_SEARCH, RECORD_SEEN_RESULT,
+    SOURCE_WEB,
 )
 from functions_workspace_archive_state import workspace_archive_enabled
 from functions_workspace_conversation_usage import (
@@ -561,13 +562,16 @@ def _write_monitoring(item, plan, files, _source_blobs):
     item['index'] = {'count': len(findings)}
     files.json('monitoring/monitor.json', next((row for row in records if row['record_type'] == RECORD_MONITOR), None))
     files.lines('monitoring/findings.jsonl', findings)
-    # Only a group whose monitoring searched the web has these.
-    for record_type, name in (
-        (RECORD_OUTSIDE_SEARCH, 'web_searches'), (RECORD_SEEN_RESULT, 'web_results'), (RECORD_OUTSIDE_CHECK, 'web_checks'),
+    # Only a group whose monitoring searched the web, or asked an agent, has these.
+    for record_type, of_web, of_agents in (
+        (RECORD_OUTSIDE_SEARCH, 'web_searches', 'agent_requests'), (RECORD_SEEN_RESULT, 'web_results', 'agent_results'),
+        (RECORD_OUTSIDE_CHECK, 'web_checks', 'agent_checks'),
     ):
         rows = sorted((row for row in records if row['record_type'] == record_type), key=lambda row: row['id'])
-        if rows:
-            files.lines(f'monitoring/{name}.jsonl', rows)
+        for name, from_web in ((of_web, True), (of_agents, False)):
+            named = [row for row in rows if (row['source'] == SOURCE_WEB) is from_web]
+            if named:
+                files.lines(f'monitoring/{name}.jsonl', named)
     return _written_unless_changed(item, _state_of(stored))
 
 
