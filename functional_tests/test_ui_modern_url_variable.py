@@ -132,7 +132,7 @@ def test_the_interface_is_labeled_classic_not_legacy():
     for label in ('"Legacy and modern"', '"Legacy only"', '"label": "Legacy"}'):
         assert label not in fields, label
     pane = read("application", "single_app", "templates", "admin", "_panes", "branding.html")
-    assert ">Classic and modern<" in pane and ">Classic only<" in pane and ">Classic<" in pane
+    assert ">Classic and modern{% if modern_ui_missing %}" in pane and ">Classic only<" in pane and ">Classic<" in pane
     assert "Legacy" not in pane
     sidebar = read("application", "v2_ui", "src", "components", "layout", "Sidebar.tsx")
     assert "Switch to classic UI" in sidebar and "legacy" not in sidebar.lower()

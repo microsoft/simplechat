@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.424)**
+
+#### User Interface Enhancements
+
+*   **SimpleChat Says When The Modern UI Isn't Installed**
+    *   On a site deployed without the modern UI, **Switch to modern UI** in the account menu is now greyed out and says it is not installed. Administrators get a link to the setup steps, and other users are asked to contact their administrator.
+    *   The Appearance settings in Admin Settings show a warning with the same link and mark the modern choices as not installed. You can still change them, and they take effect once the modern UI is installed.
+    *   The manual deployment and upgrade guides now include the step that builds the modern UI before a native Python deployment. Container deployments build it automatically.
+    *   (Ref: `_ui_switch.html`, `branding.html`, `functions_v2_bundle.py`, `route_frontend_v2.py`, `test_modern_ui_not_installed.py`, `installing-and-deploying-application-code.md`)
+
 ### **(v1.0.419)**
 
 #### Bug Fixes

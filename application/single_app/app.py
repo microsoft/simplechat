@@ -626,6 +626,7 @@ def get_request_settings():
 @app.context_processor
 def inject_settings():
     from functions_ui_mode import get_ui_policy
+    from functions_v2_bundle import get_modern_ui_install_context
     from ui_routing import resolve_v2_target
 
     settings = get_request_settings()
@@ -660,6 +661,7 @@ def inject_settings():
     return dict(
         ui_policy=ui_policy,
         modern_ui_switch_path=ui_target["path"] if ui_target else "/v2",
+        **get_modern_ui_install_context(),
         app_settings=public_settings,
         user_settings=user_settings,
         custom_pages_nav=custom_pages_nav,

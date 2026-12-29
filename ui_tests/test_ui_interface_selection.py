@@ -1,11 +1,13 @@
 # test_ui_interface_selection.py
 """Browser coverage for classic switching, Appearance controls and modern pre-auth terms.
 
-Version: 0.261.449
+Version: 1.0.424
 Implemented in: 0.261.449
 """
 
+import os
 from pathlib import Path
+import re
 import sys
 from urllib.parse import urlsplit
 
@@ -86,6 +88,62 @@ def test_classic_appearance_exposes_the_shared_policy_choices(page):
     available.select_option("classic")
     expect(available).to_have_value("classic")
     expect(page.get_by_label("Default interface")).to_have_value("modern")
+
+
+SETUP_URL = "https://microsoft.github.io/simplechat/deploy/manual/setup"
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("roles", [["Admin"], ["User"]])
+def test_classic_explains_a_modern_ui_that_is_not_installed(page, width, roles):
+    page.set_viewport_size({"width": width, "height": 900})
+    missing = {"modern_ui_installed": False, "modern_ui_setup_url": SETUP_URL}
+    switch_html = render(
+        "_ui_switch.html", ui_policy={"can_switch": True}, modern_ui_switch_path="/v2",
+        session={"user": {"roles": roles}}, **missing,
+    )
+    pane = render("admin/_panes/branding.html", settings={}, admin_landing_tab="branding", **missing)
+    body = (
+        '<!doctype html><html lang="en"><link rel="stylesheet" href="/static/css/bootstrap.min.css"><body>'
+        '<div class="dropdown-menu show position-static">' + switch_html + "</div>" + pane
+        + '<script src="/static/js/ui-switch.js"></script></body></html>'
+    )
+
+    def handle(route):
+        path = urlsplit(route.request.url).path
+        if path.startswith("/static/"):
+            route.fulfill(path=str(STATIC / path.removeprefix("/static/")))
+        else:
+            route.fulfill(content_type="text/html", body=body)
+
+    page.route("**/*", handle)
+    page.goto(f"{ORIGIN}/chats")
+    switch = page.get_by_role("button", name="Switch to modern UI")
+    expect(switch).to_be_disabled()
+    expect(switch).to_have_accessible_description(re.compile("Not installed on this site"))
+    link = page.get_by_role("link", name="How to add it")
+    if roles == ["Admin"]:
+        expect(link).to_have_attribute("href", SETUP_URL)
+    else:
+        expect(link).to_have_count(0)
+        expect(page.get_by_text("Ask your administrator to add it.")).to_be_visible()
+
+    notice = page.locator("#modern-ui-missing-notice")
+    expect(notice).to_contain_text("The modern UI isn't installed.")
+    expect(notice.get_by_role("link", name="How to add the modern UI")).to_have_attribute("href", SETUP_URL)
+    available = page.get_by_label("Available interfaces")
+    expect(available).to_be_enabled()
+    expect(available.locator("option")).to_have_text(
+        ["Classic and modern (modern not installed)", "Modern only (not installed)", "Classic only"]
+    )
+    available.select_option("modern")
+    expect(available).to_have_value("modern")
+    expect(page.get_by_label("Default interface").locator("option")).to_have_text(["Modern (not installed)", "Classic"])
+    folder = os.environ.get("UI_SHOTS")
+    if folder:
+        available.select_option("both")
+        page.locator(".dropdown-menu").screenshot(path=f"{folder}/menu-{roles[0]}-{width}.png")
+        page.locator("#appearance-section").screenshot(path=f"{folder}/appearance-{width}.png")
 
 
 @pytest.mark.parametrize("width", [390, 1280])
