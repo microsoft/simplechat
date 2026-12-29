@@ -114,6 +114,8 @@ PRIVATE_DOCUMENT_FIELDS = frozenset({
     # recomputed from the stored origin, plus an access-checked origin_summary that only
     # a single-document detail read attaches after projection.
     "origin", "origin_kind", "origin_summary",
+    # Who added or removed each tag, for File Sync. It names people and sync sources.
+    "tag_sources",
 })
 # A pending generated artifact stays held, but the group review surface still
 # needs to say who requested it. Both allow-lists must name the same fields.

@@ -102,6 +102,11 @@ opens a classic page.
 
 The source appears in the Sync list. Imported files later appear on the workspace **Documents** tab with fixed or folder tags.
 
+You can add your own tags to a synced document, and later syncs keep them. If you
+remove one of the source's tags from a document, it stays removed. If you change
+the source's tags, the next sync replaces the ones it added. Tags that were on a
+document before version 1.0.492 stay until someone removes them.
+
 ## Azure Files endpoint requirements
 
 From version **0.261.314**, use a canonical Azure Files URL such as

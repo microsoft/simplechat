@@ -331,6 +331,8 @@ def management(environment):
 
     from test_public_document_read_apis import load_real_module
 
+    # Loaded for each environment, so it calls this environment's documents module.
+    load_real_module(patch, "functions_document_tagging")
     env.management = load_real_module(patch, "functions_public_document_management")
     route = load_real_module(patch, "route_backend_public_document_management")
     env.route_management = route

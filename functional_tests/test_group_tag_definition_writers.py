@@ -48,6 +48,7 @@ from test_support.app_source import definitions as source_definitions, refusing_
 from test_support.group_directory_harness import PEOPLE, group_directory_environment, person
 
 
+tag_sources = __import__("functions_document_tag_sources")
 GROUP = "group-1"
 TAGS = "/api/group_documents/tags"
 DEFINED = {"color": "#112233", "created_at": "2026-09-01T00:00:00+00:00"}
@@ -103,6 +104,11 @@ class GroupDocuments:
             raise RuntimeError("The document store is unavailable.")
         self.records[document_id]["tags"] = list(tags)
 
+    def save_document_tags(self, change, *, document_id, user_id, group_id):
+        """``functions_document_tagging.save_document_tags`` over these records, without its retry."""
+        tags = change(self.records[document_id]).get("tags")
+        self.update_document(document_id, group_id, user_id, tags)
+
     def tags(self):
         return {document_id: record["tags"] for document_id, record in self.records.items()}
 
@@ -153,6 +159,8 @@ def tag_environment():
             "WorkspaceAgreementError": sys.modules["functions_workspace_agreement_policy"].WorkspaceAgreementError,
             "cosmos_group_documents_container": documents,
             "invalidate_group_search_cache": lambda group_id: events.append(("invalidate", group_id)),
+            "save_document_tags": documents.save_document_tags,
+            "remove_tags": tag_sources.remove_tags, "rename_tag": tag_sources.rename_tag,
             "log_route_exception": lambda context, exc, extra=None: events.append(("route_error", context)),
         }
         routes = source_definitions(

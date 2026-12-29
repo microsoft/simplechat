@@ -243,6 +243,8 @@
     "functions_document_status": "base",
     "functions_document_style": "base",
     "functions_document_tag_filters": "base",
+    "functions_document_tag_sources": "base",
+    "functions_document_tagging": "services",
     "functions_document_transform": "base",
     "functions_document_transform_docx": "base",
     "functions_document_transform_pptx": "base",

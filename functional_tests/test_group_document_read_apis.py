@@ -367,6 +367,8 @@ def environment(monkeypatch):
                 scoped.setitem(sys.modules, name, module_stub(name, **values))
             load_real_module(scoped, "functions_group_document_policy")
             group_access = load_real_module(scoped, "functions_group_document_access")
+            # Loaded for each environment, so it calls this environment's documents module.
+            load_real_module(scoped, "functions_document_tagging")
             management = load_real_module(scoped, "functions_group_document_management")
             load_real_module(scoped, "functions_group_document_projection_fence")
             group_publication_view = load_real_module(scoped, "functions_group_document_publication_view")
