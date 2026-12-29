@@ -143,13 +143,17 @@ export function WorkflowAgentPicker({
             ))}
         </select>
     );
+    const emptyAgentsHelp = options.agents.length === 0
+        ? 'No agents are available in this workspace yet. Add an agent here, or enable global agents (and "Add Global Agents and Actions to Workspaces" when Workspace Mode is on) in Admin Settings.'
+        : undefined;
     if (variant === 'field') {
-        return <WorkflowField label={label} htmlFor={id} width="standard">{select}</WorkflowField>;
+        return <WorkflowField label={label} htmlFor={id} width="standard" help={emptyAgentsHelp}>{select}</WorkflowField>;
     }
     return (
         <label className="text-sm text-text-2">
             {label}
             {select}
+            {emptyAgentsHelp ? <span className="mt-1 block text-xs text-text-3">{emptyAgentsHelp}</span> : null}
         </label>
     );
 }

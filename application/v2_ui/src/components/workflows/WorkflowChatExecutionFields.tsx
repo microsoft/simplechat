@@ -84,7 +84,11 @@ export function WorkflowChatExecutionFields({
                                         : { ...value, required_capabilities: next });
                                 }} />
                             <span className="min-w-0 break-words">{choice.label}
-                                {!choice.available ? <span className="mt-0.5 block text-xs text-warn">{choice.reason || 'Unavailable in this workspace'}</span> : null}
+                                {!choice.available ? <span className="mt-0.5 block text-xs text-warn">
+                                    {choice.reason === 'no_accessible_agents'
+                                        ? 'No agents are available in this workspace. Add one here, or enable global agents (and "Add Global Agents and Actions to Workspaces" when Workspace Mode is on) in Admin Settings.'
+                                        : (choice.reason || 'Unavailable in this workspace')}
+                                </span> : null}
                             </span>
                         </label>;
                     })}

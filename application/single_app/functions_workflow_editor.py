@@ -285,14 +285,14 @@ def get_workflow_editor_options(user_id, settings, *, group_id=""):
         role = assert_group_role(user_id, group_id, allowed_roles=GROUP_WORKFLOW_MEMBER_ROLES)
         agents = (
             get_group_workflow_agent_options(group_id, settings=settings)
-            if settings.get("enable_semantic_kernel") and settings.get("allow_group_agents") else []
+            if settings.get("enable_semantic_kernel") else []
         )
         endpoints = group_endpoints(group_id, settings)
         can_manage = role in get_group_workflow_management_roles(settings)
     else:
         agents = (
             _build_selectable_agents(user_id, settings)
-            if settings.get("enable_semantic_kernel") and settings.get("allow_user_agents") else []
+            if settings.get("enable_semantic_kernel") else []
         )
         endpoints = personal_endpoints(user_id, settings)
         can_manage = True
