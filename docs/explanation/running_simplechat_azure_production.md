@@ -66,7 +66,7 @@ python3 -m gunicorn -c /app/gunicorn.conf.py app:app
 
 ## Native Python App Service Option
 
-If you intentionally deploy SimpleChat as a native Python App Service instead of using the repo container image, deploy the `application/single_app` folder and set the web startup command explicitly.
+If you intentionally deploy SimpleChat as a native Python App Service instead of using the repo container image, [build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}), deploy the `application/single_app` folder and set the web startup command explicitly.
 
 Use this Startup command:
 

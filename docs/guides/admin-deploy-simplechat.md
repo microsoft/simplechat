@@ -55,7 +55,7 @@ Follow the selected reference guide from start to finish. For the current AZD pa
 
 ## Step 4: Keep startup behavior aligned with the runtime
 
-Container-based deployments through AZD, Azure CLI with PowerShell, Bicep, and Terraform use the container entrypoint to start Gunicorn. Do not add the native Python startup command to those App Services. Native Python deployments must deploy the `application/single_app` folder and use the startup command documented in [Manual deployment notes]({{ '/reference/deploy/manual_deploy/' | relative_url }}).
+Container-based deployments through AZD, Azure CLI with PowerShell, Bicep, and Terraform use the container entrypoint to start Gunicorn. Do not add the native Python startup command to those App Services. Native Python deployments must [build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}), deploy the `application/single_app` folder and use the startup command documented in [Manual deployment notes]({{ '/reference/deploy/manual_deploy/' | relative_url }}).
 
 ## Step 5: Complete first-boot checks
 
