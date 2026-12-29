@@ -231,9 +231,36 @@ def ensure_m365_execution_record(context):
     return record
 
 
-def attach_m365_message_provenance(message):
+def _message_provenance_context():
+    """The Microsoft 365 context a chat reply is saved with, or None when it used no such action."""
     context = get_m365_execution_context()
-    if context is None or not context.action_configs:
+    return context if context is not None and context.action_configs else None
+
+
+def reply_open_m365_action_ids(viewer_user_id, conversation_id):
+    """The approval cards the reply being finished will carry that still have a button.
+
+    The ids come from the collector that ``attach_m365_message_provenance`` saves on the reply, and
+    the buttons from the record each card is drawn from.
+    """
+    context = _message_provenance_context()
+    if context is None:
+        return []
+    # Imported here, like the collector below: only a turn that used such an action needs them.
+    from functions_m365_action_cards import pending_action_ids_for_message
+    from functions_msgraph_pending_actions import open_pending_action_ids
+
+    action_ids = pending_action_ids_for_message({
+        "conversation_id": conversation_id, "metadata": {"m365_request_id": context.request_id},
+    })
+    return open_pending_action_ids(
+        viewer_user_id, conversation_id, action_ids, request_id=context.request_id,
+    )
+
+
+def attach_m365_message_provenance(message):
+    context = _message_provenance_context()
+    if context is None:
         return message
     policies = {}
     for action in context.action_configs.values():

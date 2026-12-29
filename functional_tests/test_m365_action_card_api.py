@@ -227,6 +227,40 @@ def test_cancel_stops_without_remote_calls_and_is_not_a_recall(cards):
     assert cards.writes == []
 
 
+BUTTONS = ("can_approve", "can_edit", "can_send_now", "can_cancel")
+
+
+@pytest.mark.parametrize("case", ["pending", "sent", "cancelled", "changed", "viewer"])
+def test_the_step_after_the_answer_is_told_of_a_card_exactly_while_it_has_a_button(cards, case):
+    """From 1.0.425. The card is read through its own route, the step from ``open_pending_action_ids``."""
+    created = cards.create(shared=case == "viewer")
+    if case in ("sent", "cancelled"):
+        path = "send-now" if case == "sent" else "cancel"
+        response = cards.client.post(
+            f"/api/msgraph/pending-actions/{created['id']}/{path}",
+            json={"expected_version": created["version"]}, headers=cards.headers,
+        )
+        assert response.status_code == 200
+    elif case == "changed":
+        action = cards.container.read_item(created["id"], "owner")
+        action["graph_payload"]["subject"] = "Not the reviewed subject"
+        cards.container.upsert_item(body=action)
+    viewer = "viewer" if case == "viewer" else "owner"
+    cards.sign_in(viewer)
+    listed = cards.client.get("/api/msgraph/pending-actions?conversation_id=conversation")
+    shown = {card["id"] for card in listed.get_json()["pending_actions"] if any(card[name] for name in BUTTONS)}
+    told = cards.service.open_pending_action_ids(viewer, "conversation", [created["id"], "unrelated"])
+    assert set(told) == shown
+    assert bool(told) is (case in ("pending", "changed"))
+    assert cards.service.open_pending_action_ids(viewer, "conversation", []) == []
+
+
+def test_more_cards_than_one_read_takes_are_all_checked(cards):
+    created = cards.create()
+    ids = [f"other-{number}" for number in range(100)] + [created["id"]]
+    assert cards.service.open_pending_action_ids("owner", "conversation", ids) == [created["id"]]
+
+
 def test_csrf_revision_and_owner_checks_precede_delivery(cards):
     created = cards.create()
     path = f"/api/msgraph/pending-actions/{created['id']}/send-now"
