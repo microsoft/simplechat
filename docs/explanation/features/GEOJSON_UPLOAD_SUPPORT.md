@@ -126,8 +126,8 @@ document record, so it has no fields.
 | `functions_mixed_source_orchestration.py` | `.geojson` counts as a narrative source for orchestration source selection. |
 | `functions_workflow_document_selection.py`, `application/v2_ui/src/lib/workflowDocumentSelection.ts` | A workflow can select documents by the `geojson` file type. |
 | `content_screening/document_scans.py` | When content screening is on, it reads `.geojson` as JSON text, the same way it reads `.json`. |
-| `templates/chats.html`, `application/v2_ui/src/lib/chatUploads.ts` | The chat file pickers accept `.geojson`. Pasted or dropped `application/geo+json` files are named `.geojson`. |
-| Workspace icons (`workspace-documents.js`, `group_workspaces.html`, `public_workspace.js`, `documentPresentation.tsx`) | GeoJSON documents show a map-pin icon. |
+| `application/v2_ui/src/lib/chatUploads.ts` | The V2 chat's file picker accepts `.geojson`. Pasted or dropped `application/geo+json` files are named `.geojson`. |
+| Workspace icons in V2 (`documentPresentation.tsx`) | GeoJSON documents show a map-pin icon. |
 
 ### File structure
 
@@ -172,3 +172,4 @@ file types.
 - An area on the map takes one ring. For a polygon with holes, or a `MultiPolygon`, the model
   passes each outer ring as its own area.
 - The Microsoft 365 file extraction path does not handle `.geojson` yet.
+- The classic chat's file picker doesn't list map files. The classic workspace pages take them and show the general file icon.

@@ -134,8 +134,7 @@ Opening the largest index took 0.5 seconds and 75 MB. These numbers do not inclu
 
 ## Map export
 
-A shared map downloads as GeoJSON or KML from its panel in V2 and its page in the classic chat. An inline map downloads as
-GeoJSON.
+In the V2 interface, a shared map downloads as GeoJSON or KML from its panel, and an inline map downloads as GeoJSON.
 
 ```mermaid
 flowchart LR
@@ -231,14 +230,15 @@ never has to copy a buffer's coordinates from one call into the next.
 - `functional_tests/test_geospatial_feature_store.py`: what is kept, range reads, filters, paging, ranking, access, upload and
   deletion, and a comparison with a full search of 4,000 random places, at the poles and the 180th meridian
 - `functional_tests/test_geospatial_plugin.py`: the functions, logging, registration and the switch
-- `ui_tests/test_workspace_geospatial_action_modal.py`: the classic wizard
+- `ui_tests/test_classic_modern_only_actions.py`: the classic wizard leaves the action to the V2 interface
 - `functional_tests/test_shared_map_export.py`: both formats, earlier versions, hostile text, access and refusals
 - `functional_tests/test_action_published_files.py`: who may save, what a plan may promise, repeats, and what the answer lists
-- `functional_tests/test_v2_map_download_logic.mjs`: an inline map gives the same file in both chats
-- `ui_tests/test_shared_map_download.py`: both menus in a browser
+- `functional_tests/test_v2_map_download_logic.mjs`: what an inline map's file holds
+- `ui_tests/test_shared_map_download.py`: the menu in a browser
 
 ### Known limitations
 
+- The action is set up and changed in the V2 interface only, and so are its admin settings.
 - The map server keeps a polygon's outer ring only, so an exported area has no holes.
 - A ring is taken as its smaller side, so a shape larger than half the Earth is measured wrongly.
 - Datum changes use the best transformation that needs no grid file. Its accuracy is stated when PROJ states one.

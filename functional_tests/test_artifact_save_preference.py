@@ -6,7 +6,7 @@ Version: 1.0.372
 Implemented in: 1.0.372
 
 This test ensures that the choice accepts always, ask and never and nothing else, that someone who never
-chose is asked every time, that saving it keeps other settings, and that both interfaces write the same key.
+chose is asked every time, that saving it keeps other settings, and that V2 writes the same key.
 """
 
 import re
@@ -55,21 +55,13 @@ def test_a_value_that_is_not_text_is_not_a_choice(value):
     assert is_artifact_save_mode(value) is False
 
 
-def test_both_interfaces_offer_the_same_three_choices_under_the_same_key():
+def test_v2_offers_the_same_three_choices_under_the_same_key():
     shared = (V2 / "lib" / "artifactSaveMode.ts").read_text(encoding="utf-8")
     modes = re.search(r"ARTIFACT_SAVE_MODES: readonly ArtifactSaveMode\[\] = \[(.*?)\]", shared).group(1)
     assert set(re.findall(r"'(\w+)'", modes)) == set(ARTIFACT_SAVE_MODES)
     settings = (V2 / "lib" / "userSettings.ts").read_text(encoding="utf-8")
     writable = re.search(r"WRITABLE_USER_SETTING_KEYS = \[(.*?)\] as const", settings, re.DOTALL).group(1)
     assert f"'{ARTIFACT_SAVE_MODE_SETTING}'" in writable
-
-    select = (APP / "templates" / "_artifact_save_mode_select.html").read_text(encoding="utf-8")
-    assert set(re.findall(r'<option value="(\w+)"', select)) == set(ARTIFACT_SAVE_MODES)
-    script = (APP / "static" / "js" / "artifact-save-preference.js").read_text(encoding="utf-8")
-    assert f"const SETTING_KEY = '{ARTIFACT_SAVE_MODE_SETTING}';" in script
-    for page in ("profile.html", "workspace.html"):
-        template = (APP / "templates" / page).read_text(encoding="utf-8")
-        assert "{% include '_artifact_save_mode_select.html' %}" in template and "js/artifact-save-preference.js" in template
 
 
 if __name__ == "__main__":

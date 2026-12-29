@@ -527,7 +527,7 @@
                 </a>
                 {% if admin_tab.sections %}
                 <ul class="nav flex-column ms-3" style="display: none;" id="{{ admin_tab.id }}-submenu">
-                  {% for admin_section in admin_tab.sections %}
+                  {% for admin_section in admin_tab.sections if not admin_section.v2_only %}
                   {% if not admin_section.condition
                         or (admin_section.condition == 'enable_agent_template_gallery' and app_settings.enable_agent_template_gallery)
                         or (admin_section.condition == 'mcp_ui_enabled' and mcp_ui_enabled) %}

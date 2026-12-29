@@ -44,8 +44,8 @@ Approvals create a checkpoint before sensitive actions execute. Use this page wh
 
 8. For templates, use **Agent Template Approvals** and its status filters.
 
-Generated files that members save to a group are not on this page. They wait above the group's
-documents, grouped by conversation. See
+Generated files that members save to a group are not on this page. In the V2 interface they wait above
+the group's documents, grouped by conversation. See
 [Reuse a generated file]({{ '/guides/reuse-generated-files/' | relative_url }}).
 
 ## In the Modern interface

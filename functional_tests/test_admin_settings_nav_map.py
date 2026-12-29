@@ -101,9 +101,13 @@ def test_every_nav_destination_exists():
     )
     aliases = dict(re.findall(r"'([^']+)'\s*:\s*'([^']+)'", alias_body.group(1)))
 
+    # A V2-only section has no classic card, and the classic sidebar leaves it out.
+    classic_sections = [
+        section["id"] for _, tab in iter_tabs() for section in tab["sections"] if not section.get("v2_only")
+    ]
     missing_sections = sorted(
         section_id
-        for section_id in get_section_ids()
+        for section_id in classic_sections
         if aliases.get(section_id, section_id) not in element_ids
     )
     assert not missing_sections, (

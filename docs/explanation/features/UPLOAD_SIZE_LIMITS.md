@@ -48,9 +48,9 @@ plus 16 MiB for the multipart framing around the file.
 
 ### Where a file is refused
 
-1. **In the browser.** Both interfaces check the same table before sending: classic
-   `static/js/upload-size-limits.js`, V2 `lib/uploadSizeLimits.ts`. V2 sends the files that fit; the
-   classic workspace pages ask for a new selection.
+1. **In the browser.** The V2 interface checks the same table before sending
+   (`lib/uploadSizeLimits.ts`) and sends the files that fit. The classic pages have no such check, so
+   there the server refuses the file.
 2. **On `Content-Length`, before the body is read.** Any request over the request ceiling, and a chat
    upload over the general limit. A chat upload carries exactly one file, so the header settles it.
 3. **While the body arrives.** A workspace request may carry several files, so its total says nothing
@@ -86,8 +86,8 @@ A refused request gets HTTP 413 with JSON:
 | `functions_upload_limits.py` | The table, the messages, the request class |
 | `functions_settings.py` | Defaults and `get_max_file_size_bytes`, the one reader of `max_file_size_mb` |
 | `config.py`, `app.py` | The request ceiling, the request class and the 413 handler |
-| `admin_settings_fields.py`, `templates/admin/_panes/extraction.html` | The admin fields |
-| `route_backend_v2.py`, `app.py` | Send the table to V2 and to the classic pages |
+| `admin_settings_fields.py` | The admin fields, in the V2 admin settings |
+| `route_backend_v2.py` | Sends the table to V2 |
 
 ## Usage
 
@@ -158,7 +158,7 @@ it takes much longer to index than these times show.
    upload. Use a real PDF as well to test an upload followed by its processing.
 4. Before each upload, note free space in the temporary folder (`df -h /tmp /sc-temp-files`) and the
    memory of the worker processes. Sample both every few seconds until the document is queued.
-5. Upload each file to a personal workspace in V2, then in the classic interface. Record the result, the
+5. Upload each file to a personal workspace in V2. Record the result, the
    time and the connection's upload speed.
 6. Upload the 5000 MB file twice at the same time from two sessions, and check that other pages answer
    while both run.

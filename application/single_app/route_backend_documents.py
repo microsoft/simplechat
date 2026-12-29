@@ -5,6 +5,7 @@ from functions_workspace_artifacts import (
     apply_system_tags,
     document_name_identity,
     is_system_tag,
+    without_saved_items_if_asked,
 )
 from content_screening.access import (
     assert_blob_available,
@@ -1148,6 +1149,7 @@ def register_route_backend_documents(bp):
             # Narrow to the requested standing view before counting, so the total the client
             # paginates against describes the view it is actually looking at.
             current_docs = filter_documents_by_place(current_docs, place_filter, user_id)
+            current_docs = without_saved_items_if_asked(current_docs, request.args)
             total_count = len(current_docs)
             docs = current_docs[offset:offset + page_size]
 

@@ -10,6 +10,7 @@ from functions_workspace_artifacts import (
     apply_system_tags,
     document_name_identity,
     is_system_tag,
+    without_saved_items_if_asked,
 )
 from content_screening.access import (
     assert_current_request_sources_available,
@@ -1251,6 +1252,7 @@ def register_route_backend_group_documents(bp):
                     source_query_metrics=source_query_metrics,
                     context='api_get_group_documents',
                 )
+            current_docs = without_saved_items_if_asked(current_docs, request.args)
             total_count = len(current_docs)
             docs = current_docs[offset:offset + page_size]
 

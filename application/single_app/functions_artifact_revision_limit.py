@@ -37,12 +37,3 @@ def get_artifact_revision_limit(settings):
         return validate_artifact_revision_limit(value)
     except PublicValueError:
         return ARTIFACT_REVISION_LIMIT_DEFAULT
-
-
-def clamp_artifact_revision_limit(value, settings):
-    """The classic form's value held to the range, or the limit in force when it isn't a number."""
-    try:
-        number = int(str(value).strip())
-    except ValueError:
-        return get_artifact_revision_limit(settings)
-    return min(ARTIFACT_REVISION_LIMIT_MAX, max(ARTIFACT_REVISION_LIMIT_MIN, number))

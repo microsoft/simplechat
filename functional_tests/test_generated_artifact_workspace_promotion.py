@@ -99,12 +99,14 @@ def test_workspace_promotion_ui_wiring() -> None:
     group_workspace_content = read_text(GROUP_WORKSPACE_FILE)
     public_workspace_content = read_text(PUBLIC_WORKSPACE_FILE)
 
-    save_control_content = read_text(CHAT_MESSAGES_FILE.with_name("chat-workspace-save.js"))
-    assert "createWorkspaceSaveControl(outputMetadata, fileName" in chat_messages_content, (
-        "Expected generated artifact cards to draw the Save to workspace control."
+    assert "resolveGeneratedArtifactPromotionTarget" in chat_messages_content, (
+        "Expected chat-messages.js to resolve a single workspace target for artifact promotion."
     )
-    assert "Save to workspace" in save_control_content and "/api/chat_artifacts/promote" in save_control_content, (
-        "Expected the control to save through the backend promotion route."
+    assert "Add to Workspace" in chat_messages_content, (
+        "Expected generated artifact cards to render an Add to Workspace action."
+    )
+    assert "/api/chat_artifacts/promote" in chat_messages_content, (
+        "Expected generated artifact cards to call the backend promotion route."
     )
 
     assert "approveGroupGeneratedArtifactDocument" in group_workspace_content, (

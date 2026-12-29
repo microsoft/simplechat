@@ -899,10 +899,7 @@
                 <i class="bi bi-folder-symlink"></i> Folders + Cards
               </label>
             </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <label class="small text-muted" for="workspace-artifact-save-mode">Files made in chat</label>
-              {% set save_mode_select_id = 'workspace-artifact-save-mode' %}
-              {% include '_artifact_save_mode_select.html' %}
+            <div class="d-flex align-items-center gap-2">
               <button type="button" class="btn btn-sm btn-outline-secondary" id="workspace-toggle-selection-btn">
                 <i class="bi bi-check2-square me-1"></i>Multi-select
               </button>
@@ -2587,7 +2584,6 @@
   <script type="module" src="{{ url_for('static', filename='js/workspace/workspace_model_endpoints.js') }}"></script>
   {% endif %}
    <script src="/static/js/simplemde/simplemde.min.js"></script>
-   <script src="{{ url_for('static', filename='js/upload-size-limits.js') }}?v={{ config['VERSION'] }}"></script>
 
   <script>
     // Pass settings/flags needed by JS
@@ -2611,7 +2607,7 @@
       workflow_max_tasks: {{ settings.workflow_max_tasks|default(50, true)|tojson }},
       enable_workflow_alert_sounds: {{ settings.get('enable_workflow_alert_sounds', True)|tojson }}
     };
-    window.uploadSizeLimits = {{ upload_size_limits | tojson }};
+    window.max_file_size_mb = {{ settings.max_file_size_mb | default(16) }};
     
     // Pass current user ID for ownership checks
     window.current_user_id = "{{ session.get('user', {}).get('oid', '') }}";
@@ -2764,7 +2760,6 @@
     });
   </script>
 
-  <script type="module" src="{{ url_for('static', filename='js/artifact-save-preference.js') }}?v={{ config['VERSION'] }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/workspace/workspace-utils.js') }}?v={{ config['VERSION'] }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/workspace/workspace-documents.js') }}?v={{ config['VERSION'] }}"></script>
   <script src="{{ url_for('static', filename='js/workspace/workspace-documents-sharing.js') }}?v={{ config['VERSION'] }}"></script>

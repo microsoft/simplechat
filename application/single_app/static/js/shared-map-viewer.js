@@ -1,18 +1,14 @@
 // shared-map-viewer.js
-// The classic interface's full-page viewer for a shared map, opened from a conversation or from Documents.
+// The classic interface's full-page viewer for a conversation's shared map.
 //
 // The map is read from SimpleChat's shared-map routes, which check that the signed-in person can
-// open the conversation or the document before they reach the map server. Following the map live, the page listens
+// open the conversation before they reach the map server. Following the map live, the page listens
 // to its change events and redraws each new version, outlining what changed for a few seconds. The
 // timeline replays the map at any earlier version, and each phase can be shown or hidden.
 //
 // Every label, description, category and field is action output, so it is only ever written with
 // textContent. Tiles come only from SimpleChat's tile route, and the map is drawn on black where a
 // tile is missing.
-//
-// The list of changes, with undo and restore, is in shared-map-history.js.
-
-import { createMapHistory } from "./shared-map-history.js";
 
 const MAP_ID_PATTERN = /^map-[0-9a-f]{20}$/;
 const PHASE_ID_PATTERN = /^P\d{1,3}$/;
@@ -27,12 +23,6 @@ const TIMELINE_DELAY_MILLISECONDS = 250;
 const root = document.getElementById("shared-map-viewer");
 const mapId = root?.dataset.mapId || "";
 const conversationId = root?.dataset.conversationId || "";
-const documentId = root?.dataset.documentId || "";
-const workspace = root?.dataset.workspace || "personal";
-const FROZEN_NOTICES = {
-    deleted: "This map is no longer in the workspace. You see the last version shown here.",
-    unshared: "This map is no longer shared with you. You see the last version shown here.",
-};
 const state = {
     asOfVersion: Number(root?.dataset.asOfVersion) || null,
     snapshot: null,
@@ -70,15 +60,8 @@ function hideAlert() {
     element("shared-map-alert").classList.add("d-none");
 }
 
-/** How the reader reaches the map: through its document, or through a conversation that shows it. */
-function accessQuery() {
-    return new URLSearchParams(documentId
-        ? { document_id: documentId, workspace }
-        : { conversation_id: conversationId });
-}
-
 function snapshotUrl() {
-    const query = accessQuery();
+    const query = new URLSearchParams({ conversation_id: conversationId });
     if (state.asOfVersion) {
         query.set("as_of_version", String(state.asOfVersion));
     }
@@ -86,8 +69,7 @@ function snapshotUrl() {
 }
 
 function eventsUrl(sinceVersion) {
-    const query = accessQuery();
-    query.set("since_version", String(Math.max(0, sinceVersion)));
+    const query = new URLSearchParams({ conversation_id: conversationId, since_version: String(Math.max(0, sinceVersion)) });
     return `/api/shared-maps/${encodeURIComponent(mapId)}/events?${query.toString()}`;
 }
 
@@ -169,11 +151,6 @@ function readSnapshot(raw) {
         asOfVersion: finite(raw.as_of_version) || finite(raw.version) || 1,
         phases,
         features: readFeatures(raw),
-        canRestore: raw.access?.live !== false && raw.archived !== true && raw.access?.can_restore === true,
-        restoring: raw.restoring ? { toVersion: finite(raw.restoring.to_version) || 0, undoes: safeText(raw.restoring.undoes) } : null,
-        notice: raw.access?.live === false
-            ? FROZEN_NOTICES[raw.access.frozen_reason] || FROZEN_NOTICES.deleted
-            : raw.archived === true ? "This map was deleted from the workspace, so it can no longer change." : "",
     };
 }
 
@@ -348,51 +325,6 @@ function drawFeatures() {
 /* The side panel                                                           */
 /* ------------------------------------------------------------------------ */
 
-function shownPhases() {
-    return (state.snapshot?.phases || []).map((phase) => phase.id).filter((phaseId) => !state.hiddenPhases.has(phaseId));
-}
-
-function renderDownload() {
-    element("shared-map-download").disabled = shownPhases().length === 0;
-}
-
-/** Download the version and phases on screen. The server checks access again and writes the file. */
-async function downloadMap(format) {
-    if (state.downloading) {
-        return;
-    }
-    const phases = shownPhases();
-    const query = accessQuery();
-    query.set("format", format);
-    query.set("as_of_version", String(state.snapshot.asOfVersion));
-    if (phases.length !== state.snapshot.phases.length) {
-        query.set("phases", phases.join(","));
-    }
-    // The button stays on: Bootstrap does not close the menu of one that is turned off.
-    state.downloading = true;
-    try {
-        const response = await fetch(`/api/shared-maps/${encodeURIComponent(mapId)}/export?${query}`, { credentials: "same-origin" });
-        if (!response.ok) {
-            const body = await response.json().catch(() => null);
-            showAlert(safeText(body?.error, "The map could not be downloaded."));
-            return;
-        }
-        const named = /filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"/.exec(response.headers.get("Content-Disposition") || "");
-        const url = URL.createObjectURL(await response.blob());
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${named ? named[1] : "map"}.${format}`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-    } catch {
-        showAlert("The map could not be downloaded.");
-    } finally {
-        state.downloading = false;
-    }
-}
-
 function renderPhases() {
     const container = element("shared-map-phases");
     const rows = state.snapshot.phases.map((phase) => {
@@ -411,7 +343,6 @@ function renderPhases() {
             }
             drawFeatures();
             renderLegendAndList();
-            renderDownload();
         });
         const label = document.createElement("label");
         label.className = "form-check-label small d-flex align-items-center gap-1 flex-grow-1 text-truncate";
@@ -466,10 +397,9 @@ function renderLegendAndList() {
 function renderHeader() {
     const snapshot = state.snapshot;
     element("shared-map-title").textContent = snapshot.title;
-    const version = state.asOfVersion
-        ? `Version ${snapshot.asOfVersion} of ${snapshot.version}`
-        : `Version ${snapshot.version}`;
-    element("shared-map-subtitle").textContent = snapshot.summary ? `${version} · ${snapshot.summary}` : version;
+    element("shared-map-subtitle").textContent = state.asOfVersion
+        ? `Version ${snapshot.asOfVersion} of ${snapshot.version} · ${snapshot.summary}`
+        : `Version ${snapshot.version} · ${snapshot.summary}`;
     element("shared-map-attribution").textContent = snapshot.attribution ? `Azure Maps · ${snapshot.attribution}` : "Azure Maps";
     const timeline = element("shared-map-timeline");
     timeline.max = String(snapshot.version);
@@ -506,11 +436,7 @@ async function loadSnapshot({ highlightSince = null } = {}) {
         state.highlighted = highlightSince === null
             ? new Set()
             : new Set(snapshot.features.filter((feature) => feature.updatedVersion > highlightSince).map((feature) => feature.id));
-        if (snapshot.notice) {
-            showAlert(snapshot.notice);
-        } else {
-            hideAlert();
-        }
+        hideAlert();
         if (!olMap) {
             try {
                 createMap(snapshot);
@@ -520,15 +446,8 @@ async function loadSnapshot({ highlightSince = null } = {}) {
         }
         renderHeader();
         renderPhases();
-        renderDownload();
         renderLegendAndList();
         drawFeatures();
-        if (historyVersion !== snapshot.version) {
-            historyVersion = snapshot.version;
-            mapHistory.load();
-        } else {
-            mapHistory.render();
-        }
         if (state.highlighted.size > 0) {
             window.setTimeout(() => {
                 state.highlighted = new Set();
@@ -545,8 +464,8 @@ let redrawTimer = null;
 function followLive() {
     state.eventSource?.close();
     state.eventSource = null;
-    if (state.asOfVersion || state.snapshot?.notice || typeof EventSource === "undefined") {
-        setLiveBadge(state.snapshot?.notice ? "No longer updated" : state.asOfVersion ? "Replay" : "Live updates off", false);
+    if (state.asOfVersion || typeof EventSource === "undefined") {
+        setLiveBadge(state.asOfVersion ? "Replay" : "Live updates off", false);
         return;
     }
     setLiveBadge("Connecting", false);
@@ -573,27 +492,13 @@ function followLive() {
 
 let timelineTimer = null;
 
-const mapHistory = createMapHistory({
-    mapId,
-    accessQuery,
-    getView: () => ({
-        version: state.snapshot?.version || 0,
-        shownVersion: state.snapshot?.asOfVersion || 0,
-        canRestore: state.snapshot?.canRestore === true,
-        restoring: state.snapshot?.restoring || null,
-    }),
-    showVersion: (version) => showVersion(version),
-    onChanged: () => loadSnapshot(),
-});
-let historyVersion = 0;
-
 function showVersion(version) {
     state.asOfVersion = version && state.snapshot && version < state.lastVersion ? version : null;
     loadSnapshot().then(followLive);
 }
 
 function start() {
-    if (!root || !MAP_ID_PATTERN.test(mapId) || (!conversationId && !documentId)) {
+    if (!root || !MAP_ID_PATTERN.test(mapId) || !conversationId) {
         showAlert("This map link is not valid.");
         return;
     }
@@ -603,9 +508,6 @@ function start() {
         timelineTimer = window.setTimeout(() => showVersion(version), TIMELINE_DELAY_MILLISECONDS);
     });
     element("shared-map-back-to-live").addEventListener("click", () => showVersion(null));
-    root.querySelectorAll("[data-map-export]").forEach((item) => {
-        item.addEventListener("click", () => downloadMap(item.dataset.mapExport));
-    });
     loadSnapshot().then(followLive);
 }
 

@@ -51,6 +51,9 @@ Draws maps in chat from places, routes and areas an agent knows about. The actio
 
 Choose the **Map source** in Configuration. For Azure Maps, choose the **Azure Maps service** the account is in, set up **Authentication** with a subscription key or [managed identity](#sign-in-with-managed-identity), then run the connection check from the same section after the credential is present. For the shared map server, Authentication shows no key field: SimpleChat reaches the map server with its own identity, and the map server reaches Azure Maps with its own. Actions saved before the choice existed use Azure Maps.
 
+The service, managed identity and location lookups are chosen in the V2 interface. The classic wizard offers the map source and
+a subscription key, and saving an action there keeps those choices.
+
 Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 
 ## Sign in with managed identity

@@ -362,12 +362,6 @@ function getDocumentCardIcon(fileName = "") {
         md: 'bi-file-earmark-richtext',
         html: 'bi-filetype-html',
         json: 'bi-filetype-json',
-        geojson: 'bi-geo-alt',
-        kml: 'bi-geo-alt',
-        kmz: 'bi-geo-alt',
-        gpx: 'bi-geo-alt',
-        gpkg: 'bi-geo-alt',
-        zip: 'bi-geo-alt',
         xml: 'bi-filetype-xml'
     };
 
@@ -486,7 +480,7 @@ function getDocumentExtractionModeBadge(doc) {
 
 function getDocumentReprocessDropdownItems(doc) {
     if (!supportsExtractionModeChange(doc)) {
-        return window.DocumentCoordinateSystem?.menuItemHtml(doc, 'personal', '') || '';
+        return '';
     }
 
     const docId = escapeHtml(String(doc.id || ''));
@@ -615,7 +609,7 @@ function createDocumentCard(doc) {
     if (access.requiresApproval) {
         statusBadge = '<span class="badge bg-warning text-dark">Pending Approval</span>';
     } else if (hasError) {
-        statusBadge = window.DocumentCoordinateSystem?.badgeHtml(doc) || '<span class="badge bg-danger">Error</span>';
+        statusBadge = `<span class="badge bg-danger">${window.DocumentStatus.stoppedLabel(docStatus)}</span>`;
     } else if (!isComplete) {
         statusBadge = `<span class="badge bg-info text-dark">Processing ${pct.toFixed(0)}%</span>`;
     }
@@ -627,7 +621,6 @@ function createDocumentCard(doc) {
                 <i class="bi bi-check-circle me-1"></i>Approve
             </button>`;
     } else if (isComplete && !hasError && access.hasApprovedAccess) {
-        primaryButtonsHtml += window.WorkspaceArtifacts?.viewButtonHtml(doc, "personal") || '';
         primaryButtonsHtml += `
             <button class="btn btn-sm btn-primary me-1" onclick="window.redirectToChat('${docId}')">
                 <i class="bi bi-chat-dots me-1"></i>Chat
@@ -652,7 +645,7 @@ function createDocumentCard(doc) {
                 <li><a class="dropdown-item" href="#" onclick="window.onEditDocument('${docId}'); return false;">
                     <i class="bi bi-pencil-fill me-2"></i>Edit Metadata
                 </a></li>`;
-            if (personalWorkspaceFileDownloadsEnabled && !window.WorkspaceArtifacts?.isArtifact(doc)) {
+            if (personalWorkspaceFileDownloadsEnabled) {
                 dropdownItems += `
                 <li><a class="dropdown-item" href="#" onclick="window.downloadDocumentFile('${docId}', event); return false;">
                     <i class="bi bi-download me-2"></i>Download file
@@ -660,7 +653,7 @@ function createDocumentCard(doc) {
             }
         }
 
-        if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
+        if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
             dropdownItems += `
                 <li><a class="dropdown-item" href="#" onclick="window.onExtractMetadata('${docId}', event); return false;">
                     <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -711,7 +704,7 @@ function createDocumentCard(doc) {
         : '';
 
     const progressHtml = hasError
-        ? window.DocumentCoordinateSystem?.noticeHtml(doc, 'personal', '', access.isOwner) || `<div class="alert alert-danger py-2 px-3 small mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(docStatus || 'Processing error')}</div>`
+        ? `<div class="alert alert-danger py-2 px-3 small mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(window.DocumentStatus.stoppedText(docStatus || 'Processing error'))}</div>`
         : (!isComplete
             ? `<div class="document-item-card__progress"><div class="progress" style="height: 10px;"><div class="progress-bar progress-bar-striped progress-bar-animated bg-info" role="progressbar" style="width: ${pct}%" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div></div><span class="document-item-card__progress-label">${escapeHtml(docStatus)} (${pct.toFixed(0)}%)</span></div>`
             : '');
@@ -725,7 +718,7 @@ function createDocumentCard(doc) {
                     <div class="document-item-card__check">
                         <input type="checkbox" class="form-check-input document-checkbox${checkboxClass}" data-document-id="${docId}" ${selected ? 'checked' : ''} />
                     </div>
-                    <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.iconClass(doc) || getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
+                    <div class="item-card-icon"><i class="bi ${getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
                     <div class="document-item-card__title-wrap">
                         <div class="document-item-card__eyebrow">Personal document</div>
                         <h6 class="card-title mb-1" title="${escapeHtml(displayTitle)}">${escapeHtml(truncateDocumentText(displayTitle, 60))}</h6>
@@ -1478,10 +1471,13 @@ async function uploadWorkspaceFiles(files) {
    }
 
    // Client-side file size validation
+   const maxFileSizeMB = window.max_file_size_mb || 16; // Default to 16MB if not set
+   const maxFileSizeBytes = maxFileSizeMB * 1024 * 1024;
+   
    for (const file of files) {
-       const refusal = window.uploadSizeRefusal(file);
-       if (refusal) {
-           showToast(refusal, 'warning');
+       if (file.size > maxFileSizeBytes) {
+           const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
+           showToast(`File "${file.name}" (${fileSizeMB} MB) exceeds the maximum allowed size of ${maxFileSizeMB} MB. Please select a smaller file.`, 'warning');
            return;
        }
    }
@@ -1668,8 +1664,6 @@ if (fileInput && uploadArea && uploadStatusSpan) {
 
 // ------------- Document Functions -------------
 
-document.addEventListener("coordinate-system-chosen", () => fetchUserDocuments());
-
 function fetchUserDocuments() {
     if (!documentsTableBody) return; // Don't proceed if table body isn't found
 
@@ -1719,6 +1713,8 @@ function fetchUserDocuments() {
     if (docsSharedOnlyFilter && docsSharedOnlyFilter.checked) {
         params.append('shared_only', 'true');
     }
+    // Saved maps, charts, diagrams and images are opened in the modern UI.
+    params.append('saved_items', 'exclude');
     // Add sort parameters
     if (docsSortBy !== '_ts') {
         params.append('sort_by', docsSortBy);
@@ -1822,7 +1818,7 @@ function renderDocumentRow(doc) {
                 `<button class="btn btn-link p-0" onclick="window.toggleDetails('${docId}')" title="Show/Hide Details">
                     <span id="arrow-icon-${docId}" class="bi bi-chevron-right"></span>
                     </button>` :
-                    (hasError ? `<span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span>`
+                    (hasError ? `<span class="text-danger" title="${escapeHtml(window.DocumentStatus.stoppedText(docStatus, 'Processing Error: '))}"><i class="bi bi-exclamation-triangle-fill"></i></span>`
                              : `<span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span>`)
             }
             </span>
@@ -1864,7 +1860,7 @@ function renderDocumentRow(doc) {
         `;
         
         // Add Extract Metadata option if enabled
-        if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
+        if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
             actionsDropdown += `
                 <li><a class="dropdown-item" href="#" onclick="window.onExtractMetadata('${docId}', event); return false;">
                     <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -1882,7 +1878,7 @@ function renderDocumentRow(doc) {
                 <i class="bi bi-chat-dots-fill me-2"></i>Chat
             </a></li>
         `;
-        if (personalWorkspaceFileDownloadsEnabled && !window.WorkspaceArtifacts?.isArtifact(doc)) {
+        if (personalWorkspaceFileDownloadsEnabled) {
             actionsDropdown += `
                 <li><a class="dropdown-item" href="#" onclick="window.downloadDocumentFile('${docId}', event); return false;">
                     <i class="bi bi-download me-2"></i>Download file
@@ -1971,11 +1967,11 @@ function renderDocumentRow(doc) {
     // xss-check: ignore reviewed legacy document row shell; document fields are escaped and action fragments are built by local helpers.
     docRow.innerHTML = `
         ${firstColumnHtml}
-        <td class="align-middle document-file-cell" title="${escapeHtml(doc.file_name || "")}">${getDocumentSyncBadgeHtml(doc, true)}${window.WorkspaceArtifacts?.iconHtml(doc) || ''}${escapeHtml(doc.file_name || "")}</td>
+        <td class="align-middle document-file-cell" title="${escapeHtml(doc.file_name || "")}">${getDocumentSyncBadgeHtml(doc, true)}${escapeHtml(doc.file_name || "")}</td>
         <td class="align-middle document-title-cell" title="${escapeHtml(doc.title || "")}">${escapeHtml(doc.title || "N/A")}</td>
         <td class="align-middle document-actions-cell">
             ${approvalButton}
-            ${chatButton ? window.WorkspaceArtifacts?.viewButtonHtml(doc, "personal") || '' : ''}${chatButton}
+            ${chatButton}
             ${actionsDropdown}
         </td>
     `;
@@ -2033,7 +2029,7 @@ function renderDocumentRow(doc) {
             `;
 
         // Check window flag before rendering extract button - CORRECTED CHECK
-        if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
+        if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
             detailsHtml += `
                 <button class="btn btn-sm btn-warning" onclick="window.onExtractMetadata('${docId}', event)" title="Re-run Metadata Extraction">
                     <i class="bi bi-magic"></i> Extract Metadata
@@ -2065,12 +2061,11 @@ function renderDocumentRow(doc) {
         statusRow.id = `status-row-${docId}`;
         statusRow.classList.add("document-status-row");
         if (hasError) {
-             // xss-check: ignore - text from the document is escaped, by escapeHtml() or by textContent in DocumentCoordinateSystem.
              statusRow.innerHTML = `
                 <td colspan="4">
-                    ${window.DocumentCoordinateSystem?.noticeHtml(doc, 'personal', '', isOwner) || `<div class="alert alert-danger alert-sm py-1 px-2 mb-0 small" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i> Error: ${escapeHtml(docStatus)}
-                    </div>`}
+                    <div class="alert alert-danger alert-sm py-1 px-2 mb-0 small" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i> ${escapeHtml(window.DocumentStatus.stoppedText(docStatus, 'Error: '))}
+                    </div>
                 </td>`;
         } else if (pct < 100) { // Still processing
              statusRow.innerHTML = `

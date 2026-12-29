@@ -350,6 +350,8 @@ Values outside the range are clamped on save rather than rejected.
 
 ### Geospatial {#geospatial-card}
 
+This section is in the V2 admin settings only.
+
 Since **1.0.386**, agents can compute distances, areas, buffers and overlaps, and
 convert coordinates between systems. The work is done inside SimpleChat and
 nothing is sent to another service.
@@ -372,9 +374,11 @@ sees the features, including people who can't open the file itself.
 | Enable Geospatial Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created, and existing actions stay saved but don't run. | On | `enable_geospatial_action` |
 | Most vertices per geometry | The largest shape an agent can pass to one calculation. | 20,000 | `geospatial_max_vertices`; 100–100,000. |
 | Most features per answer | The most features of a map file one call can return. Counts and totals always cover every match. | 500 | `geospatial_max_features_returned`; 1–500. |
-| Draw Uploaded Map Files on Maps | Lets agents draw a map file as a layer, and serves its features to people's browsers. While it's off, maps show no data layers. | On | `enable_map_data_layers`. Needs **Enhanced Citations**, and map server 0.11.0 or later for shared maps, or 0.14.0 to draw a file an agent saved. This switch is in the V2 admin settings only. |
+| Draw Uploaded Map Files on Maps | Lets agents draw a map file as a layer, and serves its features to people's browsers. While it's off, maps show no data layers. | On | `enable_map_data_layers`. Needs **Enhanced Citations**, and map server 0.11.0 or later for shared maps, or 0.14.0 to draw a file an agent saved. |
 
 ### Planetary Computer {#planetary-computer-card}
+
+This section is in the V2 admin settings only.
 
 Since **1.0.364**, agents can search satellite imagery, elevation, land cover and
 other Earth-observation data by place and date. An action reads Microsoft's
@@ -396,6 +400,8 @@ for what agents can do.
 | Most scenes per search | The most scenes any action can return from one search. | 50 | `planetary_computer_max_scenes_per_search`; 1–50. An action can set a lower limit. |
 
 ### Imagery Layers on Maps {#map-imagery-card}
+
+This section is in the V2 admin settings only.
 
 Since **1.0.417**, SimpleChat can serve imagery layers, such as a satellite
 scene, to maps. It reads them from the catalogs your Planetary Computer actions
@@ -471,10 +477,12 @@ live updates and tiles.
 | Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. Downloading a map needs map server 0.13.0 or later. | Off | `enable_shared_map_server` |
 | Map server URL | Where SimpleChat reaches the map server. | Empty | `shared_map_server_url`; must use https (http only on localhost), with no query, fragment or credentials. Shared maps stay off until both this and the token audience are set. |
 | Token audience | The map server's application ID URI, which SimpleChat requests its token for. | Empty | `shared_map_server_audience`; a trailing `/.default` is removed. |
-| Allow Ask AI on Maps | Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map in an answer in its editor. | Off | `enable_map_ask_ai` |
-| Allow Restoring Map Versions | Lets a map's owner, or an Owner or Admin of its group, undo a change or restore an earlier version of a shared map. | On | `enable_map_restore` |
+| Allow Ask AI on Maps | Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map in an answer in its editor. | Off | `enable_map_ask_ai`; V2 admin settings only |
+| Allow Restoring Map Versions | Lets a map's owner, or an Owner or Admin of its group, undo a change or restore an earlier version of a shared map. | On | `enable_map_restore`; V2 admin settings only |
 
 ### Azure Maps Location Lookups {#azure-maps-lookups-card}
+
+This section is in the V2 admin settings only.
 
 Since **1.0.346**, Azure Maps actions can look up places, addresses, nearby places, routes, reachable areas and time
 zones. Each action chooses which of them it offers; this section allows them for the deployment and limits how many

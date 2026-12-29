@@ -258,7 +258,7 @@ def test_the_type_is_registered_with_nothing_to_configure():
     assert rules.geospatial_setting_errors(saved) == []
     assert [path for _message, path in rules.geospatial_setting_errors({"endpoint": "https://example.com"})] == ["endpoint", "auth.type"]
     for path in (
-        "functions_governance.py", "static/js/admin/admin_governance.js", "../v2_ui/src/lib/governance.ts",
+        "functions_governance.py", "../v2_ui/src/lib/governance.ts",
     ):
         source = (APP / path).read_text("utf-8")
         assert "geospatial" in source and "Geospatial" in source, path

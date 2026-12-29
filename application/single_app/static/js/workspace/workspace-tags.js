@@ -384,7 +384,7 @@ async function renderGridView() {
 
     // Get all documents to count untagged
     try {
-        const docsResponse = await fetch('/api/documents?page_size=1000');
+        const docsResponse = await fetch('/api/documents?page_size=1000&saved_items=exclude');
         const docsData = await docsResponse.json();
         const allDocs = docsData.documents || [];
 
@@ -664,13 +664,13 @@ function buildFolderDocumentsTable(docs) {
                     </button>
                 </span>`;
         } else if (hasError) {
-            firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${selectedDocuments.has(docId) ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
+            firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${selectedDocuments.has(docId) ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="${escapeHtml(window.DocumentStatus.stoppedText(docStatus, 'Processing Error: '))}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
         } else {
             firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${selectedDocuments.has(docId) ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span></span>`;
         }
 
-        // Chat button, or the choice a map file is waiting for
-        let chatButton = window.DocumentCoordinateSystem?.buttonHtml(doc, 'personal', '', isOwner) || '';
+        // Chat button
+        let chatButton = '';
         if (isComplete && !hasError) {
             chatButton = `
                 <button class="btn btn-sm btn-primary me-1 action-btn-wide text-start"
@@ -700,7 +700,7 @@ function buildFolderDocumentsTable(docs) {
                             <i class="bi bi-pencil-fill me-2"></i>Edit Metadata
                         </a></li>`;
 
-            if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
+            if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
                 actionsDropdown += `
                         <li><a class="dropdown-item" href="#" onclick="window.onExtractMetadata('${docId}', event); return false;">
                             <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -755,9 +755,9 @@ function buildFolderDocumentsTable(docs) {
         html += `
             <tr>
                 <td class="align-middle">${firstColHtml}</td>
-                <td class="align-middle" title="${escapeHtml(doc.file_name || '')}">${getDocumentSyncBadgeHtml(doc, true)}${window.WorkspaceArtifacts?.iconHtml(doc) || ''}${escapeHtml(doc.file_name || '')}</td>
+                <td class="align-middle" title="${escapeHtml(doc.file_name || '')}">${getDocumentSyncBadgeHtml(doc, true)}${escapeHtml(doc.file_name || '')}</td>
                 <td class="align-middle" title="${escapeHtml(doc.title || '')}">${escapeHtml(doc.title || 'N/A')}</td>
-                <td class="align-middle">${chatButton ? window.WorkspaceArtifacts?.viewButtonHtml(doc, "personal") || '' : ''}${chatButton}${actionsDropdown}</td>
+                <td class="align-middle">${chatButton}${actionsDropdown}</td>
             </tr>`;
     });
 
@@ -928,7 +928,7 @@ async function renderFolderContents(tagName) {
             // Fetch all and filter client-side for untagged
             const untaggedParams = new URLSearchParams({ page_size: 1000 });
             if (folderSearchTerm) untaggedParams.append('search', folderSearchTerm);
-            const allResponse = await fetch(`/api/documents?${untaggedParams.toString()}`);
+            const allResponse = await fetch(`/api/documents?saved_items=exclude&${untaggedParams.toString()}`);
             const allData = await allResponse.json();
             const allUntagged = (allData.documents || []).filter(
                 doc => !doc.tags || doc.tags.length === 0
@@ -955,7 +955,7 @@ async function renderFolderContents(tagName) {
             if (folderSearchTerm) params.append('search', folderSearchTerm);
             if (folderSortBy !== '_ts') params.append('sort_by', folderSortBy);
             if (folderSortOrder !== 'desc') params.append('sort_order', folderSortOrder);
-            const response = await fetch(`/api/documents?${params.toString()}`);
+            const response = await fetch(`/api/documents?saved_items=exclude&${params.toString()}`);
             const data = await response.json();
             docs = data.documents || [];
             totalCount = data.total_count || docs.length;
@@ -969,7 +969,7 @@ async function renderFolderContents(tagName) {
             if (folderSearchTerm) params.append('search', folderSearchTerm);
             if (folderSortBy !== '_ts') params.append('sort_by', folderSortBy);
             if (folderSortOrder !== 'desc') params.append('sort_order', folderSortOrder);
-            const response = await fetch(`/api/documents?${params.toString()}`);
+            const response = await fetch(`/api/documents?saved_items=exclude&${params.toString()}`);
             const data = await response.json();
             docs = data.documents || [];
             totalCount = data.total_count || docs.length;
@@ -983,7 +983,7 @@ async function renderFolderContents(tagName) {
             if (folderSearchTerm) params.append('search', folderSearchTerm);
             if (folderSortBy !== '_ts') params.append('sort_by', folderSortBy);
             if (folderSortOrder !== 'desc') params.append('sort_order', folderSortOrder);
-            const response = await fetch(`/api/documents?${params.toString()}`);
+            const response = await fetch(`/api/documents?saved_items=exclude&${params.toString()}`);
             const data = await response.json();
             docs = data.documents || [];
             totalCount = data.total_count || docs.length;

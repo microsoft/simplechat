@@ -8,7 +8,7 @@ Dependencies: the artifact publication service (`functions_artifact_publication.
 
 ## Overview
 
-Each person chooses what happens to the files a conversation makes for them, such as Word, Excel, PowerPoint, CSV and Markdown files:
+This is part of the V2 interface. Each person chooses what happens to the files a conversation makes for them, such as Word, Excel, PowerPoint, CSV and Markdown files:
 
 | Choice | What happens |
 | --- | --- |
@@ -16,7 +16,7 @@ Each person chooses what happens to the files a conversation makes for them, suc
 | **Always save** | Each new file is saved as soon as it is ready. |
 | **Never save** | No button is shown. **Save to workspace** stays in the file's menu. |
 
-The button replaces **Add to workspace**. It saves in one press, without a dialog, and says how far the file got. That state is read from the server, so it survives a reload and is the same in both interfaces.
+The button replaces **Add to workspace**. It saves in one press, without a dialog, and says how far the file got. That state is read from the server, so it survives a reload.
 
 A saved file is an ordinary document: extracted, indexed, searchable, and shown with its origin. Since version **1.0.408** the same choice and button cover charts and diagrams, which become items with a shared history: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md#charts-diagrams-and-images). Since version **1.0.474** they cover generated images too.
 
@@ -43,7 +43,7 @@ flowchart TD
 
 `artifactSaveMode` in the person's settings holds `always`, `ask` or `never`. A missing value reads as `ask`, so nothing changes for existing users until they choose. There is no administrator switch.
 
-It is changed in **User Settings > Preferences > Files from conversations**, in the header of **My workspace > Documents**, and in the classic profile and workspace pages.
+It is changed in **User Settings > Preferences > Files from conversations** and in the header of **My workspace > Documents**, both in the V2 interface.
 
 ### Automatic saves
 
@@ -109,7 +109,6 @@ The group gets one unread notification per conversation, not one per file. It is
 | `SaveToWorkspaceControl.tsx`, `workspaceSaves.ts`, `workspaceSaveStore.ts` | The V2 button |
 | `GroupSaveRequestsPanel.tsx`, `groupSaveRequests.ts` | The V2 group list |
 | `ArtifactSaveModeChoice.tsx`, `artifactSaveMode.ts` | The V2 choice |
-| `chat-workspace-save.js`, `group-save-requests.js`, `artifact-save-preference.js` | The same in the classic interface |
 
 ## Upgrade
 
@@ -120,9 +119,10 @@ No data is migrated and no Cosmos DB container is added. A file added to a works
 - `functional_tests/test_artifact_save_preference.py`: the three values, the default, rejection of anything else.
 - `functional_tests/test_generated_file_workspace_saves.py`: automatic saves, roles, notices, decisions, states and routes.
 - `functional_tests/test_v2_artifact_actions.py` and its TypeScript logic checks.
-- `ui_tests/test_v2_artifact_actions.py` and `ui_tests/test_classic_workspace_saves.py`.
+- `ui_tests/test_v2_artifact_actions.py`.
+- `functional_tests/test_classic_pages_without_geospatial.py`: the classic **Add to Workspace** button against this route.
 
 ## Known limitations
 
-- "Saved to workspace" in the classic interface opens the workspace page, not the document itself.
+- The classic interface keeps its **Add to Workspace** button, which asks where to save. It doesn't show the choice or how far a file got. The choice still applies to people who use it: with **Always save**, their files are saved.
 - A saved file's document can still fail to process. Its row in the documents list says so.

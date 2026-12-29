@@ -847,8 +847,6 @@ app_settings.app_title }} {% endblock %} {% block head %}
           </div>
         </div>
 
-        <section id="group-save-requests" class="mb-3 d-none" aria-label="Files waiting for approval"></section>
-
         <!-- Bulk Actions Bar (shown when documents are selected) -->
         <div id="groupBulkActionsBar" class="alert alert-info py-2 mb-2" style="display: none;">
           <div class="d-flex align-items-center justify-content-between">
@@ -2610,7 +2608,6 @@ app_settings.app_title }} {% endblock %} {% block head %}
 {% block scripts %}
 <!-- SimpleMDE -->
 <script src="/static/js/simplemde/simplemde.min.js"></script>
-<script src="{{ url_for('static', filename='js/upload-size-limits.js') }}?v={{ config['VERSION'] }}"></script>
 
 <!-- Include group document sharing JS -->
 <script src="/static/js/workspace/group-documents-sharing.js"></script>
@@ -2641,7 +2638,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
     window.enable_extract_meta_data = "{{ enable_extract_meta_data | tojson }}";
     window.enable_video_file_support = "{{ enable_video_file_support | tojson }}";
     window.enable_audio_file_support = "{{ enable_audio_file_support | tojson }}";
-    window.uploadSizeLimits = {{ upload_size_limits | tojson }};
+    window.max_file_size_mb = {{ settings.max_file_size_mb | default(16) }};
 </script>
 
 <script>
@@ -3393,10 +3390,13 @@ app_settings.app_title }} {% endblock %} {% block head %}
     }
 
     // Client-side file size validation
+    const maxFileSizeMB = window.max_file_size_mb || 16; // Default to 16MB if not set
+    const maxFileSizeBytes = maxFileSizeMB * 1024 * 1024;
+
     for (const file of files) {
-        const refusal = window.uploadSizeRefusal(file);
-        if (refusal) {
-            showToast(refusal, 'warning');
+        if (file.size > maxFileSizeBytes) {
+            const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
+            showToast(`File "${file.name}" (${fileSizeMB} MB) exceeds the maximum allowed size of ${maxFileSizeMB} MB. Please select a smaller file.`, 'warning');
             return;
         }
     }
@@ -3689,12 +3689,6 @@ app_settings.app_title }} {% endblock %} {% block head %}
       md: 'bi-file-earmark-richtext',
       html: 'bi-filetype-html',
       json: 'bi-filetype-json',
-      geojson: 'bi-geo-alt',
-      kml: 'bi-geo-alt',
-      kmz: 'bi-geo-alt',
-      gpx: 'bi-geo-alt',
-      gpkg: 'bi-geo-alt',
-      zip: 'bi-geo-alt',
       xml: 'bi-filetype-xml'
     };
 
@@ -3831,7 +3825,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
 
   function getGroupDocumentReprocessDropdownItems(doc) {
     if (!supportsGroupExtractionModeChange(doc)) {
-      return window.DocumentCoordinateSystem?.menuItemHtml(doc, 'group', activeGroupId) || '';
+      return '';
     }
 
     const docId = escapeGroupHtml(String(doc.id || ''));
@@ -4086,7 +4080,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
     if (access.requiresApproval) {
       statusBadge = '<span class="badge bg-warning text-dark">Pending Approval</span>';
     } else if (hasError) {
-      statusBadge = window.DocumentCoordinateSystem?.badgeHtml(doc) || '<span class="badge bg-danger">Error</span>';
+      statusBadge = `<span class="badge bg-danger">${window.DocumentStatus.stoppedLabel(docStatus)}</span>`;
     } else if (!isComplete) {
       statusBadge = `<span class="badge bg-info text-dark">Processing ${pct.toFixed(0)}%</span>`;
     } else if (!canChat) {
@@ -4100,7 +4094,6 @@ app_settings.app_title }} {% endblock %} {% block head %}
           <i class="bi bi-check-circle me-1"></i>Approve
         </button>`;
     } else if (isComplete && !hasError && canChat) {
-      primaryButtonsHtml += window.WorkspaceArtifacts?.viewButtonHtml(doc, `group:${activeGroupId}`) || '';
       primaryButtonsHtml += `
         <button class="btn btn-sm btn-primary me-1" onclick="searchGroupDocumentInChat('${docId}')">
           <i class="bi bi-chat-dots me-1"></i>Chat
@@ -4127,7 +4120,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
           </a></li>`;
       }
 
-      if (canDownloadGroupDocuments() && !window.WorkspaceArtifacts?.isArtifact(doc)) {
+      if (canDownloadGroupDocuments()) {
         dropdownItems += `
           <li><a class="dropdown-item" href="#" onclick="downloadGroupDocumentFile('${docId}', event); return false;">
             <i class="bi bi-download me-2"></i>Download file
@@ -4141,7 +4134,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
           </a></li>`;
       }
 
-      if (canManage && canModify && !window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
+      if (canManage && canModify && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
         dropdownItems += `
           <li><a class="dropdown-item" href="#" onclick="onExtractGroupMetadata('${docId}', event); return false;">
             <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -4197,7 +4190,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
       : '';
 
     const progressHtml = hasError
-      ? window.DocumentCoordinateSystem?.noticeHtml(doc, 'group', activeGroupId, canDelete) || `<div class="alert alert-danger py-2 px-3 small mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeGroupHtml(docStatus || 'Processing error')}</div>`
+      ? `<div class="alert alert-danger py-2 px-3 small mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeGroupHtml(window.DocumentStatus.stoppedText(docStatus || 'Processing error'))}</div>`
       : (!isComplete
         ? `<div class="document-item-card__progress"><div class="progress" style="height: 10px;"><div class="progress-bar progress-bar-striped progress-bar-animated bg-info" role="progressbar" style="width: ${pct}%" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div></div><span class="document-item-card__progress-label">${escapeGroupHtml(docStatus)} (${pct.toFixed(0)}%)</span></div>`
         : '');
@@ -4211,7 +4204,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
             <div class="document-item-card__check">
               <input type="checkbox" class="form-check-input document-checkbox${checkboxClass}" data-document-id="${docId}" ${selected ? 'checked' : ''} />
             </div>
-            <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.iconClass(doc) || getGroupDocumentIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
+            <div class="item-card-icon"><i class="bi ${getGroupDocumentIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
             <div class="document-item-card__title-wrap">
               <div class="document-item-card__eyebrow">Group document</div>
               <h6 class="card-title mb-1"></h6>
@@ -5519,23 +5512,8 @@ app_settings.app_title }} {% endblock %} {% block head %}
   // Make the function globally available for other components to use
   window.onGroupDocsClearFilters = onGroupDocsClearFilters;
 
-  document.addEventListener("coordinate-system-chosen", () => fetchGroupDocuments());
-
-  function showGroupSaveRequests() {
-    const container = document.getElementById("group-save-requests");
-    const groupId = activeGroupId;
-    if (!container || !groupId) return;
-    import("{{ url_for('static', filename='js/workspace/group-save-requests.js') }}?v={{ config['VERSION'] }}")
-      .then(module => module.loadGroupSaveRequests(container, groupId, {
-        onDecided: refreshCurrentGroupDocumentView,
-        showMessage: showGroupWorkspaceMessage,
-      }))
-      .catch(error => console.error("The files waiting for approval could not be shown.", error));
-  }
-
   function fetchGroupDocuments() {
     if (!groupDocumentsTableBody || !activeGroupId) return; // Need table and active group
-    showGroupSaveRequests();
 
     groupDocumentsTableBody.innerHTML = `
       <tr class="table-loading-row">
@@ -5584,7 +5562,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
 
     console.log("Fetching group documents with params:", params.toString());
 
-    fetch(`/api/group_documents?${params.toString()}`) // Use group endpoint
+    fetch(`/api/group_documents?saved_items=exclude&${params.toString()}`) // Use group endpoint
       .then((response) =>
         response.ok
           ? response.json()
@@ -6174,7 +6152,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
                 `<button class="btn btn-link p-0" onclick="toggleGroupDetails('${docId}')" title="Show/Hide Details">
                     <span id="group-arrow-icon-${docId}" class="bi bi-chevron-right"></span>
                     </button>` :
-                    (hasError ? `<span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span>`
+                    (hasError ? `<span class="text-danger" title="${escapeHtml(window.DocumentStatus.stoppedText(docStatus, 'Processing Error: '))}"><i class="bi bi-exclamation-triangle-fill"></i></span>`
                              : `<span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span>`)
             }
             </span>
@@ -6221,7 +6199,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
             `;
 
             // Add Extract Metadata option if enabled
-            if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
+            if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
                 actionsDropdown += `
                     <li><a class="dropdown-item" href="#" onclick="onExtractGroupMetadata('${docId}', event); return false;">
                         <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -6240,7 +6218,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
                 </a></li>
             `;
         }
-        if (canDownloadGroupDocuments() && !window.WorkspaceArtifacts?.isArtifact(doc)) {
+        if (canDownloadGroupDocuments()) {
           actionsDropdown += `
             <li><a class="dropdown-item" href="#" onclick="downloadGroupDocumentFile('${docId}', event); return false;">
               <i class="bi bi-download me-2"></i>Download file
@@ -6326,11 +6304,11 @@ app_settings.app_title }} {% endblock %} {% block head %}
     // xss-check: ignore reviewed legacy group document row shell; document fields are escaped and action fragments are built by local helpers.
     docRow.innerHTML = `
         ${firstColumnHtml}
-      <td class="align-middle document-file-cell" title="${escapeHtml(doc.file_name || "")}">${getGroupDocumentSyncBadgeHtml(doc, true)}${window.WorkspaceArtifacts?.iconHtml(doc) || ''}${escapeHtml(doc.file_name || "")}</td>
+      <td class="align-middle document-file-cell" title="${escapeHtml(doc.file_name || "")}">${getGroupDocumentSyncBadgeHtml(doc, true)}${escapeHtml(doc.file_name || "")}</td>
       <td class="align-middle document-title-cell" title="${escapeHtml(doc.title || "")}">${escapeHtml(doc.title || "N/A")}</td>
       <td class="align-middle document-actions-cell">
         ${approvalButton}
-            ${chatButton ? window.WorkspaceArtifacts?.viewButtonHtml(doc, `group:${activeGroupId}`) || '' : ''}${chatButton}
+            ${chatButton}
             ${actionsDropdown}
         </td>
     `;
@@ -6420,10 +6398,10 @@ app_settings.app_title }} {% endblock %} {% block head %}
       if (canManage && canModify) {
         detailsHtml += `
                   <button class="btn btn-sm btn-info" onclick="onEditGroupDocument('${docId}')" title="Edit Metadata"> <i class="bi bi-pencil-fill"></i> Edit Metadata </button>`;
-        if (!window.WorkspaceArtifacts?.isArtifact(doc) && (
+        if (
           window.enable_extract_meta_data === true ||
           window.enable_extract_meta_data === "true"
-        )) {
+        ) {
           detailsHtml += `
                       <button class="btn btn-sm btn-warning" onclick="onExtractGroupMetadata('${docId}', event)" title="Re-run Metadata Extraction"> <i class="bi bi-magic"></i> Extract Metadata </button>`;
         }
@@ -6448,11 +6426,9 @@ app_settings.app_title }} {% endblock %} {% block head %}
       statusRow.id = `group-status-row-${docId}`; // Distinct prefix
       statusRow.classList.add("document-status-row");
       if (hasError) {
-        const canChooseSystem = canManage && access.isOwnerGroup && (groupStatus === 'active' || groupStatus === 'upload_disabled');
-        // xss-check: ignore - text from the document is escaped, by escapeHtml() or by textContent in DocumentCoordinateSystem.
-        statusRow.innerHTML = `<td colspan="4">${window.DocumentCoordinateSystem?.noticeHtml(doc, 'group', activeGroupId, canChooseSystem) || `<div class="alert alert-danger alert-sm py-1 px-2 mb-0 small"><i class="bi bi-exclamation-triangle-fill me-1"></i> Error: ${escapeHtml(
-          docStatus
-        )}</div>`}</td>`;
+        statusRow.innerHTML = `<td colspan="4"><div class="alert alert-danger alert-sm py-1 px-2 mb-0 small"><i class="bi bi-exclamation-triangle-fill me-1"></i> ${escapeHtml(
+          window.DocumentStatus.stoppedText(docStatus, 'Error: ')
+        )}</div></td>`;
       } else if (pct < 100) {
         // Still processing
         statusRow.innerHTML = `<td colspan="4"> <div class="progress" style="height: 10px;" title="Status: ${escapeHtml(
@@ -6885,10 +6861,13 @@ app_settings.app_title }} {% endblock %} {% block head %}
     }
 
     // Client-side file size validation
+    const maxFileSizeMB = window.max_file_size_mb || 16; // Default to 16MB if not set
+    const maxFileSizeBytes = maxFileSizeMB * 1024 * 1024;
+
     for (const file of files) {
-        const refusal = window.uploadSizeRefusal(file);
-        if (refusal) {
-            showToast(refusal, 'warning');
+        if (file.size > maxFileSizeBytes) {
+            const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
+            showToast(`File "${file.name}" (${fileSizeMB} MB) exceeds the maximum allowed size of ${maxFileSizeMB} MB. Please select a smaller file.`, 'warning');
             return;
         }
     }
@@ -7999,7 +7978,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
     container.innerHTML = '<div class="col-12 text-center text-muted py-5"><div class="spinner-border spinner-border-sm me-2" role="status"><span class="visually-hidden">Loading...</span></div>Loading tag folders...</div>';
 
     try {
-      const docsResponse = await fetch(`/api/group_documents?page_size=1000`);
+      const docsResponse = await fetch(`/api/group_documents?saved_items=exclude&page_size=1000`);
       const docsData = await docsResponse.json();
       const allDocs = docsData.documents || [];
       const untaggedCount = allDocs.filter(doc => !doc.tags || doc.tags.length === 0).length;
@@ -8169,16 +8148,13 @@ app_settings.app_title }} {% endblock %} {% block head %}
       if (isComplete && !hasError) {
         firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><button class="btn btn-link p-0" onclick="onEditGroupDocument('${docId}')" title="View Metadata"><span class="bi bi-chevron-right"></span></button></span>`;
       } else if (hasError) {
-        firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
+        firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="${escapeHtml(window.DocumentStatus.stoppedText(docStatus, 'Processing Error: '))}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
       } else {
         firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span></span>`;
       }
 
-      // Chat button, or the choice a map file is waiting for
-      let chatButton = window.DocumentCoordinateSystem?.buttonHtml(
-        doc, 'group', activeGroupId,
-        canManage && access.isOwnerGroup && (groupStatus === 'active' || groupStatus === 'upload_disabled'),
-      ) || '';
+      // Chat button
+      let chatButton = '';
       if (isComplete && !hasError && canChat) {
         chatButton = `<button class="btn btn-sm btn-primary me-1 action-btn-wide text-start" onclick="searchGroupDocumentInChat('${docId}')" title="Open Chat for Document" aria-label="Open Chat for Document: ${escapeHtml(doc.file_name || 'Untitled')}"><i class="bi bi-chat-dots-fill me-1" aria-hidden="true"></i>Chat</button>`;
       }
@@ -8194,7 +8170,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
 
         if (canModify) {
           actionsDropdown += `<li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="#" onclick="onEditGroupDocument('${docId}'); return false;"><i class="bi bi-pencil-fill me-2"></i>Edit Metadata</a></li>`;
-          if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
+          if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
             actionsDropdown += `<li><a class="dropdown-item" href="#" onclick="onExtractGroupMetadata('${docId}', event); return false;"><i class="bi bi-magic me-2"></i>Extract Metadata</a></li>`;
           }
           actionsDropdown += getGroupDocumentReprocessDropdownItems(doc);
@@ -8230,7 +8206,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
         <td class="align-middle">${firstColHtml}</td>
         <td class="align-middle" title="${escapeHtml(doc.file_name || '')}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getGroupDocumentSyncBadgeHtml(doc, true)}${escapeHtml(doc.file_name || '')}</td>
         <td class="align-middle" title="${escapeHtml(doc.title || '')}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(doc.title || 'N/A')}</td>
-        <td class="align-middle">${approvalButton}${chatButton ? window.WorkspaceArtifacts?.viewButtonHtml(doc, `group:${activeGroupId}`) || '' : ''}${chatButton}${actionsDropdown}</td>
+        <td class="align-middle">${approvalButton}${chatButton}${actionsDropdown}</td>
       </tr>`;
     });
     html += '</tbody></table>';
@@ -8278,7 +8254,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
     try {
       let docs, totalCount;
       if (tagName === '__untagged__') {
-        const resp = await fetch(`/api/group_documents?page_size=1000${groupFolderSearchTerm ? '&search=' + encodeURIComponent(groupFolderSearchTerm) : ''}`);
+        const resp = await fetch(`/api/group_documents?saved_items=exclude&page_size=1000${groupFolderSearchTerm ? '&search=' + encodeURIComponent(groupFolderSearchTerm) : ''}`);
         const data = await resp.json();
         let allUntagged = (data.documents || []).filter(d => !d.tags || d.tags.length === 0);
         if (groupFolderSortBy !== '_ts') {
@@ -8297,7 +8273,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
         if (groupFolderSearchTerm) params.append('search', groupFolderSearchTerm);
         if (groupFolderSortBy !== '_ts') params.append('sort_by', groupFolderSortBy);
         if (groupFolderSortOrder !== 'desc') params.append('sort_order', groupFolderSortOrder);
-        const resp = await fetch(`/api/group_documents?${params.toString()}`);
+        const resp = await fetch(`/api/group_documents?saved_items=exclude&${params.toString()}`);
         const data = await resp.json();
         docs = data.documents || []; totalCount = data.total_count || docs.length;
       } else if (isClassification) {
@@ -8305,7 +8281,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
         if (groupFolderSearchTerm) params.append('search', groupFolderSearchTerm);
         if (groupFolderSortBy !== '_ts') params.append('sort_by', groupFolderSortBy);
         if (groupFolderSortOrder !== 'desc') params.append('sort_order', groupFolderSortOrder);
-        const resp = await fetch(`/api/group_documents?${params.toString()}`);
+        const resp = await fetch(`/api/group_documents?saved_items=exclude&${params.toString()}`);
         const data = await resp.json();
         docs = data.documents || []; totalCount = data.total_count || docs.length;
       } else {
@@ -8313,7 +8289,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
         if (groupFolderSearchTerm) params.append('search', groupFolderSearchTerm);
         if (groupFolderSortBy !== '_ts') params.append('sort_by', groupFolderSortBy);
         if (groupFolderSortOrder !== 'desc') params.append('sort_order', groupFolderSortOrder);
-        const resp = await fetch(`/api/group_documents?${params.toString()}`);
+        const resp = await fetch(`/api/group_documents?saved_items=exclude&${params.toString()}`);
         const data = await resp.json();
         docs = data.documents || []; totalCount = data.total_count || docs.length;
       }

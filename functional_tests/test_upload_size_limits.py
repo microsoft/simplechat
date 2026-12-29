@@ -60,11 +60,7 @@ def test_a_saved_general_limit_is_kept():
 
 def test_no_reader_keeps_its_own_fallback():
     pattern = re.compile(r"""max_file_size_mb['"]?\s*(?:,\s*16|\)\s*\*|\|\|)|max_file_size_mb \| default""")
-    sources = [
-        path for folder, glob in ((APP_ROOT, "*.py"), (APP_ROOT / "templates", "**/*.html"))
-        for path in folder.glob(glob)
-    ] + list((APP_ROOT / "static" / "js").glob("**/*.js"))
-    offenders = [path.name for path in sources if pattern.search(path.read_text(encoding="utf-8"))]
+    offenders = [path.name for path in APP_ROOT.glob("*.py") if pattern.search(path.read_text(encoding="utf-8"))]
     assert not offenders, offenders
 
 
@@ -77,18 +73,15 @@ def test_the_ceiling_holds_the_largest_allowed_file():
 def test_admin_fields_match_the_enforced_limits():
     fields = {field["key"]: field for field in admin_settings_fields.ADMIN_SETTINGS_FIELDS["file-size-limit-section"]}
     assert fields["max_file_size_mb"]["default"] == fields["max_file_size_mb"]["max"] == 5000
-    pane = (APP_ROOT / "templates/admin/_panes/extraction.html").read_text(encoding="utf-8")
-    assert 'id="max_file_size_mb" name="max_file_size_mb" min="1" max="5000"' in pane
     adjustable = [category for category in limits.ALL_UPLOAD_SIZE_CATEGORIES if category.setting]
     assert {category.setting for category in adjustable} == set(functions_settings.UPLOAD_CATEGORY_LIMIT_DEFAULTS)
     assert set(fields) == {
         "max_file_size_mb", "enable_geotiff_processing", "enable_large_geospatial_uploads", *functions_settings.LARGE_UPLOAD_LIMITS,
     } | {category.setting for category in adjustable}
-    assert fields["enable_geotiff_processing"]["default"] is True and 'name="enable_geotiff_processing"' in pane
+    assert fields["enable_geotiff_processing"]["default"] is True
     for category in adjustable:
         assert fields[category.setting]["default"] == category.default_mb
         assert fields[category.setting]["max"] == category.max_mb
-        assert f'name="{category.setting}" min="1" max="{category.max_mb}"' in pane
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -296,7 +289,7 @@ def test_app_applies_the_ceiling_and_request_class():
     assert "@app.errorhandler(413)" in source
 
 
-def test_both_pickers_refuse_with_the_server_message():
+def test_the_v2_picker_refuses_with_the_server_message():
     logic = Path(__file__).parent / "test_support" / "upload_size_limits_probe.mjs"
     cases = [
         ("report.docx", 620 * MB), ("report.docx", 500 * MB), ("report.docx", 500 * MB + 1),

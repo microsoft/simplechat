@@ -108,8 +108,8 @@ never guesses one, because a wrong system puts every feature in the wrong place.
 
 ![The choice in the V2 details pane: a search for "utm 18n", the matching system selected, and where it puts the file]({{ '/images/choose-coordinate-system.png' | relative_url }})
 
-1. Open the choice. In the V2 interface, select the document and look under **Coordinate system**. In
-   the classic interface, select **Choose coordinate system** on the document.
+1. In the V2 interface, select the document and look under **Coordinate system**. The classic interface shows the
+   file as stopped and says why, but the choice is made in V2.
 2. Search by name, area or EPSG code, for example `utm 18n`, `pennsylvania` or `32618`.
 3. Select a system. If the file gives its extent, you see where that system would put it. Check that this is the
    right part of the world.
@@ -126,7 +126,7 @@ whoever made it. These clues help you check an answer, but don't settle it:
 | Up to about 20 million either way | Web Mercator (`EPSG:3857`), used by web maps |
 | Other large numbers | A national or state grid, in metres or feet |
 
-To correct a choice later, use **Change coordinate system** in the document's details (V2) or its menu (classic).
+To correct a choice later, use **Change coordinate system** in the document's details.
 It is offered only for a file that names no system itself.
 
 You can choose for your own files. In a group or public workspace, Owners, Admins and Document Managers can.

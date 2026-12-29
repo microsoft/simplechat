@@ -1,24 +1,15 @@
 // test_v2_map_download_logic.mjs
 // Version: 1.0.449
 // Implemented in: 1.0.449
-// Runs the real map download helpers of both chats: an inline map becomes the same GeoJSON in each,
+// Runs the real map download helpers of the V2 chat: an inline map becomes GeoJSON,
 // text and odd field names stay data, and a download is named only by a plain file name.
 
 import './test_support/tsResolve.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { inlineMapFileName, inlineMapGeoJson, sharedMapExportFileName } = await import('../application/v2_ui/src/lib/mapDownload.ts');
 const { readInlineMap, AZURE_MAPS_RENDER_TYPE, TILE_PROXY_PATH } = await import('../application/v2_ui/src/lib/inlineMaps.ts');
 const { sharedMapExportPath } = await import('../application/v2_ui/src/lib/sharedMaps.ts');
-
-// The classic function is taken from its module, whose other imports need a browser.
-const classicSource = fs.readFileSync(path.join(root, 'application/single_app/static/js/chat/chat-inline-maps.js'), 'utf-8');
-const start = classicSource.indexOf('function inlineMapGeoJson(payload)');
-const classicGeoJson = new Function(`${classicSource.slice(start, classicSource.indexOf('\nfunction ', start))}; return inlineMapGeoJson;`)();
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const payload = {
@@ -52,18 +43,7 @@ check('an inline map becomes a feature collection with closed rings', () => {
     assert.ok(!inlineMapGeoJson(map).includes('photos.example'));
 });
 
-check('both chats write the same file', () => {
-    assert.deepEqual(JSON.parse(classicGeoJson(payload)), JSON.parse(inlineMapGeoJson(map)));
-});
-
-check('a field name is only a name, and what is not a place is left out', () => {
-    const odd = { title: '', markers: [
-        { label: 'A', latitude: 1, longitude: 2, fields: [{ label: '__proto__', value: 'x' }] },
-        { label: 'B', latitude: 95, longitude: 2 }, { label: 'C' }, null,
-    ], paths: [{ coordinates: [[1, 2]] }], areas: 'none' };
-    const written = classicGeoJson(odd);
-    assert.equal(JSON.parse(written).features.length, 1);
-    assert.ok(written.includes('"__proto__":"x"'));
+check('a field name is only a name', () => {
     assert.ok(inlineMapGeoJson({ ...map, markers: [{ ...map.markers[0], fields: [{ label: '__proto__', value: 'x' }] }] }).includes('"__proto__":"x"'));
     assert.equal({}.x, undefined);
 });

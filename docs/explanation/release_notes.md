@@ -2,6 +2,23 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.487)**
+
+#### User Interface Enhancements
+
+*   **Map and Saved Item Features Are in the V2 Interface**
+    *   The map, imagery and saved item features below are for the V2 interface. The classic pages work as they did before them, so two sets of controls no longer have to be kept in step.
+    *   In the classic interface, generated files keep **Add to Workspace**, and shared maps keep their page. Saved maps, charts, diagrams and images aren't in the classic document lists.
+    *   A map file that doesn't name its coordinate system shows as stopped in the classic lists, with the reason. The system is chosen in V2.
+    *   The classic action wizard doesn't offer the **Geospatial** and **Planetary Computer** types. Saving an **Azure Maps** action there keeps its service, sign-in and location lookups.
+    *   (Ref: `document-status.js`, `workspace-documents.js`, `plugin_modal_stepper.js`, `functions_workspace_artifacts.py`, `test_classic_pages_without_geospatial.py`, `test_classic_modern_only_actions.py`, `CLASSIC_PAGES_WITHOUT_GEOSPATIAL_FIX.md`)
+
+#### Bug Fixes
+
+*   **Saving Classic Admin Settings Keeps What Was Set in V2**
+    *   The Geospatial, Planetary Computer, imagery and location lookup sections, the limits per file type, the GeoTIFF switch and **Versions Kept Per Saved Item** are in the V2 admin settings only. Saving the classic page leaves each of them as it was.
+    *   (Ref: `route_frontend_admin_settings.py`, `admin_settings_fields.py`, `admin_settings_nav.py`, `test_classic_admin_save_keeps_v2_settings.py`, `CLASSIC_PAGES_WITHOUT_GEOSPATIAL_FIX.md`)
+
 ### **(v1.0.486)**
 
 #### New Features
@@ -161,7 +178,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Download a Map as GeoJSON or KML**
-    *   A shared map has a **Download** menu in both interfaces. It saves the places, routes and areas at the version and with the phases on screen, as GeoJSON for GIS tools or KML for Google Earth.
+    *   A shared map has a **Download** menu in the V2 interface. It saves the places, routes and areas at the version and with the phases on screen, as GeoJSON for GIS tools or KML for Google Earth.
     *   A map in a reply has **Download GeoJSON** below it.
     *   A file leaves out imagery, photos and the names of the people who added places, and says what it left out.
     *   Someone whose access to a map ended downloads only the last version they could see.
@@ -197,7 +214,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Shared Maps Have a History You Can Go Back Through**
-    *   A shared map's side panel has a new **History** tab that lists every change: what it did, who made it, when, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as it was after any change on screen. The classic map viewer has the same list.
+    *   A shared map's side panel has a new **History** tab that lists every change: what it did, who made it, when, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as it was after any change on screen.
     *   **Undo this change** takes back one change, and leaves alone anything a later change also touched. **Restore this version** puts the map's places, routes, areas, imagery layers and basemap back exactly as they were. Both ask first, are recorded as new changes, and can be undone.
     *   A personal map's owner, and the Owner and Admins of a group, can undo and restore. Document Managers can still change a group's map through an agent but can't roll it back. Everyone who can open a map sees its history.
     *   Phases, their names, and the map's title stay as they are, because the map keeps no earlier versions of them.
@@ -336,14 +353,14 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Save a Chart or Diagram Once and Use It in Many Conversations**
-    *   Charts and diagrams in a reply now have **Save to workspace**, in both interfaces, and follow each person's choice to save always, when asked or never. A saved one is listed in Documents with its own icon and a `chart` or `diagram` tag.
+    *   Charts and diagrams in a reply now have **Save to workspace** in the V2 interface, and follow each person's choice to save always, when asked or never. A saved one is listed in Documents with its own icon and a `chart` or `diagram` tag.
     *   Every conversation that shows it shows the same current version, and an edit in one shows in the others. All earlier versions move with it, and History says who made each one and where. A conversation the reader can't open is not named.
     *   If two people change it at once, the second one is told who changed it and keeps their draft. They can look at the other version, then save theirs as the newest or use the other.
     *   It can be selected as a source or opened with **Chat**, shared, duplicated, renamed, and found by search. A chart the model revises is offered as a new version of the saved one and is never added by itself.
     *   A group member's save waits for approval, and the approval is for the version the approver saw. Owners, Admins and Document Managers save directly.
     *   Deleting it, or losing access to it, leaves each conversation the version it last showed.
     *   New admin setting **Versions Kept Per Saved Item**, from 20 to 50, 30 by default. A new Cosmos DB container, `workspace_artifact_content`, is created at start-up. Existing charts and diagrams stay as they are until someone saves them.
-    *   Charts and diagrams can't be saved to a public workspace. Editing one from the classic interface opens the modern one.
+    *   Charts and diagrams can't be saved to a public workspace.
     *   (Ref: `functions_saved_blocks.py`, `functions_artifact_content.py`, `functions_saved_block_jobs.py`, `route_backend_saved_blocks.py`, `SaveBlockControl.tsx`, `SavedBlockView.tsx`, `chat-workspace-save.js`, `test_saved_block_artifacts.py`, `test_artifact_content_store.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 
 ### **(v1.0.407)**
@@ -405,7 +422,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Choose the Coordinate System of a Map File That Doesn't Name One**
     *   A shapefile without its `.prj`, a GeoPackage layer with no system or a GeoJSON file with a linked `crs` is now kept in the workspace with the status **Coordinate system needed**, where before the upload was refused. Nothing is guessed.
     *   Search for the system by name, area or EPSG code, see where it would put the file, then select **Use this system**. The stored file is read again and indexed. A system that doesn't fit the coordinates returns the file to waiting, with the reason.
-    *   It works in personal, group and public workspaces, in the V2 and classic interfaces. Owners, Admins and Document Managers choose in a shared workspace. The choice can be changed later for a file that names no system itself.
+    *   It works in personal, group and public workspaces, in the V2 interface. Owners, Admins and Document Managers choose in a shared workspace. The choice can be changed later for a file that names no system itself.
     *   These files are listed with the errors in document filters. A chat attachment with no workspace copy, and an installation without Blob Storage, still need a file that names its system.
     *   (Ref: `functions_coordinate_systems.py`, `functions_document_coordinate_system.py`, `route_backend_coordinate_systems.py`, `functions_geospatial_convert.py`, `CoordinateSystemSection.tsx`, `document-coordinate-system.js`, `GEOSPATIAL_VECTOR_FORMATS.md`, `test_geospatial_coordinate_system_choice.py`, [#2272](https://github.com/microsoft/simplechat/issues/2272))
 
@@ -492,7 +509,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Choose Whether Generated Files Are Saved to Your Workspace**
-    *   Each person chooses **Always save**, **Ask every time** or **Never save** for files a conversation makes, such as Word, Excel and PowerPoint files. It is **Ask every time** until changed, so nothing is saved by itself for existing users. The choice is in User Settings and in the header of My workspace documents, in both interfaces.
+    *   Each person chooses **Always save**, **Ask every time** or **Never save** for files a conversation makes, such as Word, Excel and PowerPoint files. It is **Ask every time** until changed, so nothing is saved by itself for existing users. The choice is in User Settings and in the header of My workspace documents, in the V2 interface.
     *   **Save to workspace** replaces **Add to workspace** and saves in one press, without a dialog. Orchestrated files have it too. A menu beside it reaches other workspaces.
     *   The card says how far a file got, also after a reload: saved, with a link to the document; waiting for approval, with **Cancel request**; not approved, with **Save to my workspace**; or why it cannot be saved.
     *   A public workspace conversation now saves to the person's own workspace. The public workspace is in the menu.
@@ -619,7 +636,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Uploads up to 5 GB by Default, with a Limit for Each File Type**
     *   A new deployment accepts files up to 5000 MB; the default was 150 MB. **An existing deployment keeps the limit it has saved** until an admin changes it. Before you raise it, read the sizing guidance under **Knowledge > Document Extraction > Maximum File Size**.
     *   Office files, pictures, spreadsheets, GeoJSON, audio and video have limits of their own, set beside the general one, because the service that reads them has a lower limit. **These also apply to existing deployments.** If yours allows more than 64 MB, note that pictures now stop at 64 MB unless you raise that limit.
-    *   A file over its limit is refused before it is sent, in both interfaces and now also in the classic chat, with a message that gives the limit and the reason. The server applies the same limits while the file arrives, instead of after it has been received in full.
+    *   In the V2 interface, a file over its limit is refused before it is sent, with a message that gives the limit and the reason. The server applies the same limits while the file arrives, instead of after it has been received in full.
     *   The application now refuses any request over 5 GB. An oversized upload is answered with HTTP 413 and JSON; a chat upload over the limit was answered with 400 before. When one file of a multi-file request is over its limit, the whole request is refused.
     *   (Ref: `functions_upload_limits.py`, `functions_settings.py`, `app.py`, `config.py`, `admin_settings_fields.py`, `upload-size-limits.js`, `uploadSizeLimits.ts`, `test_upload_size_limits.py`, `UPLOAD_SIZE_LIMITS.md`)
 
