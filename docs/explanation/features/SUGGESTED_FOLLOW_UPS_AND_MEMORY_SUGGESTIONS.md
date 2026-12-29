@@ -52,14 +52,17 @@ The model receives JSON with:
 
 - `allowed`: which outputs are permitted this turn (follow-ups, memory changes).
 - `latest_user_message` and up to six recent user messages.
-- `answer`: its `text` (up to 32,000 characters), whether that `text_is_excerpt`, and the
+- `answer`: its `text` (up to 8,000 characters), whether that `text_is_excerpt`, and the
   answer's `total_chars`.
-- `files`: each file of the answer, with its name, format and state (`ready`,
-  `being_prepared` or `not_made`).
-- `open_actions`: the cards on the answer that have their own buttons (`workflow_proposal`,
-  `workflow_change`, `workflow_handoff`, `m365_approval`, `form`, `sign_in`).
+- `files`: up to 20 files of the answer, with their name, format and state (`ready`,
+  `being_prepared`, `not_made` or `unavailable`), by the rule behind the reply's own line about
+  each file. `files_are_excerpt` and `total_files` say when there are more.
+- `open_actions`: the cards on the answer that have a button now (`workflow_proposal`,
+  `workflow_change`, `workflow_handoff`, `m365_approval`, `form`, `sign_in`), by each card's own
+  rule. A normal chat reply can carry only `m365_approval`.
 - `saved_memories`: id, type and value of up to 60 of the person's memories in the scope
-  this turn read from.
+  this turn read from. They are given with memory suggestions off too, because a follow-up
+  question can draw on them.
 - `work_done` (orchestration only): the plan summary and each enabled step's title and
   status.
 
@@ -125,7 +128,7 @@ The result is saved on the assistant message as `metadata.follow_through`:
 An update or removal also keeps `previous_value` and `previous_memory_type`, so **Undo**
 can restore them. It reaches both interfaces through the existing done frame of the chat
 stream and the `orchestration_done` frame; no new stream event was added. An entry saved
-before 1.0.421 may also carry `requested`, which is no longer read in V2.
+before 1.0.421 may also carry `requested`, which is no longer read.
 
 ### Decision API
 
@@ -161,7 +164,7 @@ Responses: `200 {"entry": {...}, "follow_through": {...}}`, or `{"error", "code"
 | `enable_suggested_follow_ups` | On | Admin > Chat Experience > Follow-up Questions |
 | `enable_memory_suggestions` | On | Admin > Chat Experience > Fact Memory; needs Fact Memory |
 | `suggestedFollowUpsEnabled` | On | Per user |
-| `memorySuggestionsEnabled` | On | Per user |
+| `memorySuggestionsEnabled` | On | Per user. Only a stored `false` turns either switch off |
 
 Either preference can also be turned off from the chat: **Turn off suggestions** at the end of
 the question row, and **Don't suggest memories** beside an offer. Both write the per-user
@@ -183,8 +186,8 @@ action saves memories with that tool, which this feature does not change.
 3. Mention a detail in passing ("I'm preparing for the board review on Friday"). With
    memory suggestions on, a line offers to save it. Choose **Save**, **Edit** to change the
    wording first, or **Not now**.
-4. Turn either feature off from the chat, under Settings > Preferences > Memory and data (Profile > Chat
-   Suggestions in the classic interface), or for everyone in Admin Settings.
+4. Turn either feature off from the chat, under User Settings > Preferences > Memory and data (Profile >
+   Settings > Chat Suggestions in the classic interface), or for everyone in Admin Settings.
 
 ## Testing and validation
 
@@ -206,4 +209,6 @@ action saves memories with that tool, which this feature does not change.
 Cost: one extra model call per answered turn, on the conversation's model, with a small
 JSON reply. Known limits: if the message changes between a decision being applied and the
 message being saved, the memory change stays and the route returns `409 message_changed`;
-choosing the same decision again is refused rather than repeated.
+choosing the same decision again is refused rather than repeated. A Save applies to the memory as
+it is at that moment, so a change made since the offer is overwritten without a notice, and adding
+a value that is already saved makes a second copy.

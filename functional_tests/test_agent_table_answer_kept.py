@@ -315,19 +315,38 @@ def test_the_follow_through_pass_reads_the_agents_answer():
     """It reads the reply as it was before the status is added, so it judges the reply and not the
     job's status. From 1.0.421 it runs once the reply's files are made, on a copy taken before."""
     source = CHAT_ROUTE_FILE.read_text(encoding="utf-8")
-    copies, statuses, passes = {}, {}, []
+    copies, statuses, passes, handoffs, pass_lines, checks, saves = {}, {}, [], {}, [], [], []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name) and any(
             isinstance(target, ast.Name) and target.id == "answer_text" for target in node.targets
         ):
             copies[node.value.id] = node.lineno
+        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and (
+            getattr(node.value.func, "id", "") == "_build_assistant_file_output_handoff"
+        ):
+            handoffs[node.targets[0].id] = node.lineno
+        elif isinstance(node, ast.Assign) and any(
+            getattr(target, "id", "") == "fresh_finalization_manifest" for target in node.targets
+        ):
+            checks.append(node.lineno)
+        elif isinstance(node, ast.Assign) and any(
+            getattr(target, "id", "") == "agent_runtime_metadata" for target in node.targets
+        ):
+            saves.append(node.lineno)
         elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "note_tabular_background_work":
             statuses.update({name.id: node.lineno for name in node.args[:1] if isinstance(name, ast.Name)})
         elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "run_chat_turn_follow_through":
             passes.append({item.arg: item.value for item in node.keywords}["answer"].id)
+            pass_lines.append(node.lineno)
     assert set(copies) == {"ai_message", "accumulated_content"}
     assert all(copies[reply] < statuses[reply] for reply in copies)
     assert passes == ["answer_text", "answer_text"]
+    # A JSON or XML file takes the place of the reply's text, so the copy comes before that too.
+    assert all(copies[reply] < handoffs[reply] for reply in copies)
+    # In the stream the pass, which waits for a model, comes before the last check of the reply's
+    # sources: nothing slow may come between that check and the save.
+    stream_pass, last_check = max(pass_lines), max(checks)
+    assert copies["accumulated_content"] < stream_pass < last_check < max(saves)
 
 
 def _read_table(direct_output=None):

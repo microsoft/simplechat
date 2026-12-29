@@ -68,9 +68,7 @@ def test_the_plan_modules_reach_the_step_module_only_from_inside_a_function():
         "functions_orchestration_workflow_step_preparers": [("prepare_workflow_handoff_arguments", False)],
         "functions_orchestration_executor": [("rebuild_workflow_handoff", False)],
         # The note in the reply, and whether its card is open for the after-answer step (from 1.0.421).
-        "functions_orchestration_execution": [
-            ("WORKFLOW_HANDOFF_STATUS_READY", False), ("workflow_handoff_note", False),
-        ],
+        "functions_orchestration_execution": [("workflow_handoff_note", False)],
         "functions_orchestration_adapters": [("adapter_workflow_handoff", False)],
     }
     for name, reached in expected.items():

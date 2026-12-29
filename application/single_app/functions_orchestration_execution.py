@@ -196,6 +196,7 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_capability_allowlist import (
     CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
     CAPABILITY_WORKFLOW_RESULTS,
     CapabilityResolutionError,
 )
@@ -241,6 +242,11 @@ from functions_workflow_context import (
 )
 from functions_task_completeness import (
     SETTLED_MADE, SETTLED_NOT_MADE, settle_awaited,
+)
+from functions_turn_follow_through import (
+    FILE_BEING_PREPARED, FILE_NOT_MADE, FILE_READY, FILE_UNAVAILABLE,
+    OPEN_ACTION_FORM, OPEN_ACTION_M365_APPROVAL, OPEN_ACTION_SIGN_IN,
+    OPEN_ACTION_WORKFLOW_CHANGE, OPEN_ACTION_WORKFLOW_HANDOFF, OPEN_ACTION_WORKFLOW_PROPOSAL,
 )
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
@@ -749,6 +755,28 @@ def _readable_size(size_bytes):
     return f"{size:.1f}".rstrip("0").rstrip(".") + f" {units[0]}"
 
 
+def _output_format(output):
+    """A file's format, else the ending of its name; empty when the name has none."""
+    stem, _, ending = str(output.get("file_name") or "").rpartition(".")
+    return str(output.get("output_format") or (ending if stem else ""))
+
+
+def _output_file_state(output, delivered_output_ids):
+    """What the reply can say of one file: the rule behind its line and the step after the answer.
+
+    A file is ready only when it is completed, delivered with this answer, and the person's access
+    to it was confirmed.
+    """
+    state = output.get("state")
+    if output.get("available") is False or (
+        state == "completed" and output.get("output_id") not in delivered_output_ids
+    ):
+        return FILE_UNAVAILABLE
+    if state == "completed":
+        return FILE_READY
+    return FILE_BEING_PREPARED if state in _WAITING_OUTPUT_STATES else FILE_NOT_MADE
+
+
 def settle_answer_checks(execution_steps, outputs, delivered_output_ids):
     """The run's step records with each answer check settled against the files the run produced.
 
@@ -768,8 +796,7 @@ def settle_answer_checks(execution_steps, outputs, delivered_output_ids):
     """
     made = {
         output.get("step_id") for output in outputs or ()
-        if isinstance(output, dict) and output.get("state") == "completed"
-        and output.get("available") is not False and output.get("output_id") in delivered_output_ids
+        if isinstance(output, dict) and _output_file_state(output, delivered_output_ids) == FILE_READY
     }
     completed = {
         row.get("step_id") for row in execution_steps or ()
@@ -798,25 +825,22 @@ def _delivery_summary(outputs, artifacts):
     lines = []
     for output in outputs:
         name = re.sub(r"([\\`*{}\[\]()#+.!_<>|~-])", r"\\\1", output["file_name"])
-        state = output["state"]
-        if output.get("available") is False or (
-            state == "completed" and output["output_id"] not in delivered
-        ):
+        state, shown = output["state"], _output_file_state(output, delivered)
+        if shown == FILE_UNAVAILABLE:
             detail = "unavailable; current access could not be verified"
-        elif state == "completed":
+        elif shown == FILE_READY:
             # The facts a person reads off a file: rows where the file is a list of records, and
             # its size. A document reports zero records, and nobody counts characters or bytes.
             facts = []
             rows, size = output.get("row_count"), output.get("size_bytes")
-            file_format = str(output.get("output_format") or output["file_name"].rpartition(".")[2])
-            if type(rows) is int and rows >= 0 and file_format.strip(". ").lower() in _RECORD_FORMATS:
+            if type(rows) is int and rows >= 0 and _output_format(output).strip(". ").lower() in _RECORD_FORMATS:
                 facts.append(f"{rows:,} {'row' if rows == 1 else 'rows'}")
             if type(size) is int and size >= 0:
                 facts.append(_readable_size(size))
             detail = "ready" + (f" ({', '.join(facts)})" if facts else "")
         elif state == "retry_scheduled":
             detail = "waiting for an automatic file retry"
-        elif state in _WAITING_OUTPUT_STATES:
+        elif shown == FILE_BEING_PREPARED:
             detail = "waiting for file preparation"
         elif state == "cancelled":
             detail = "cancelled"
@@ -2085,30 +2109,38 @@ class HarnessExecution:
                 )
 
     def _open_actions(self, current, pending_results):
-        """The kinds of card on this answer that have their own buttons, for the pass after it."""
-        from functions_orchestration_workflows import WORKFLOW_PROPOSAL_STATUS_READY
-        from functions_turn_follow_through import (
-            OPEN_ACTION_FORM, OPEN_ACTION_M365_APPROVAL, OPEN_ACTION_SIGN_IN,
-            OPEN_ACTION_WORKFLOW_CHANGE, OPEN_ACTION_WORKFLOW_HANDOFF, OPEN_ACTION_WORKFLOW_PROPOSAL,
-        )
+        """The kinds of card on this answer that have their own buttons, for the pass after it.
 
+        Each card's own module says whether it has one now: a card that expired, or that the
+        person already decided, has none.
+        """
         kinds = set()
-        for step in current.get("execution_steps") or []:
-            proposal = step.get("workflow_proposal") if isinstance(step, dict) else None
-            if isinstance(proposal, dict) and proposal.get("status") == WORKFLOW_PROPOSAL_STATUS_READY:
-                kinds.add(OPEN_ACTION_WORKFLOW_CHANGE if proposal.get("revises") else OPEN_ACTION_WORKFLOW_PROPOSAL)
-        if self._mentions_workflow_handoff():
-            # Imported here, like the run step's module.
-            from functions_orchestration_workflow_handoffs import WORKFLOW_HANDOFF_STATUS_READY
+        capabilities = {step.get("capability_id") for step in current["plan"].get("steps") or []}
+        requester = {
+            "identity": {"user_id": self.record["user_id"], "roles": self.context.user_roles or []},
+            "settings": self.settings,
+        }
+        # The three imports below stay inside the function: only a delivered answer whose plan made
+        # such a card needs these modules, and they load the workflow and Microsoft 365 storage.
+        if CAPABILITY_WORKFLOW_PROPOSE in capabilities:
+            from functions_orchestration_workflow_proposals import KIND_REVISION, open_proposal_kinds
 
-            if any(
-                isinstance(step, dict) and isinstance(step.get("workflow_handoff"), dict)
-                and step["workflow_handoff"].get("status") == WORKFLOW_HANDOFF_STATUS_READY
-                for step in current.get("execution_steps") or []
-            ):
+            kinds.update(
+                OPEN_ACTION_WORKFLOW_CHANGE if kind == KIND_REVISION else OPEN_ACTION_WORKFLOW_PROPOSAL
+                for kind in open_proposal_kinds(current, self._read_conversation(), **requester)
+            )
+        if CAPABILITY_WORKFLOW_HANDOFF in capabilities:
+            from functions_orchestration_workflow_handoff_decisions import handoff_card_open
+
+            if handoff_card_open(current, self._read_conversation(), **requester):
                 kinds.add(OPEN_ACTION_WORKFLOW_HANDOFF)
         if current.get("m365_pending_action_ids"):
-            kinds.add(OPEN_ACTION_M365_APPROVAL)
+            from functions_msgraph_pending_actions import open_pending_action_ids
+
+            if open_pending_action_ids(
+                self.record["user_id"], self.record["conversation_id"], current["m365_pending_action_ids"],
+            ):
+                kinds.add(OPEN_ACTION_M365_APPROVAL)
         waits = {wait.get("kind") for wait in (pending_results or {}).values() if isinstance(wait, dict)}
         if KIND_QUESTION in waits:
             kinds.add(OPEN_ACTION_FORM)
@@ -2137,10 +2169,7 @@ class HarnessExecution:
             return None
         # Imported here, like the run step's modules: only a delivered answer needs them.
         from functions_settings import get_user_settings
-        from functions_turn_follow_through import (
-            FILE_BEING_PREPARED, FILE_NOT_MADE, FILE_READY, resolve_follow_through_options,
-            run_turn_follow_through,
-        )
+        from functions_turn_follow_through import resolve_follow_through_options, run_turn_follow_through
 
         scope = memory.get("scope") if memory.get("status") not in {"disabled", "unavailable"} else None
         user_id = self.record["user_id"]
@@ -2170,13 +2199,8 @@ class HarnessExecution:
         history = snapshot.get("messages") if isinstance(snapshot, dict) else snapshot
         files = [
             {
-                "name": output["file_name"],
-                "format": str(output.get("output_format") or output["file_name"].rpartition(".")[2]),
-                "state": (
-                    FILE_READY if output["output_id"] in delivered
-                    else FILE_BEING_PREPARED if output["state"] in _WAITING_OUTPUT_STATES
-                    else FILE_NOT_MADE
-                ),
+                "name": output["file_name"], "format": _output_format(output),
+                "state": _output_file_state(output, delivered),
             }
             for output in outputs
         ]
@@ -2191,7 +2215,7 @@ class HarnessExecution:
                 and isinstance(message.get("content"), str)
             ],
             work_summary="\n".join(work), files=files,
-            open_actions=self._open_actions(current, pending_results),
+            open_actions=lambda: self._open_actions(current, pending_results),
             log_context={"execution_path": "orchestration", "run_id": self.record["id"]},
         )
         # Counted with the run's other calls outside its steps, under the answer model.
@@ -2288,10 +2312,7 @@ class HarnessExecution:
             }
         if status == "completed" and any(
             output["step_id"] in required_steps
-            and (
-                output["state"] != "completed" or output.get("available") is False
-                or output["output_id"] not in delivered
-            )
+            and _output_file_state(output, delivered) != FILE_READY
             for output in outputs
         ):
             status = "failed"

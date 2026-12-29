@@ -73,6 +73,7 @@ from functions_turn_follow_through import (
     FILE_READY,
     FOLLOW_THROUGH_METADATA_KEY,
     FOLLOW_THROUGH_TIMEOUT_SECONDS,
+    OPEN_ACTION_M365_APPROVAL,
     resolve_follow_through_options,
     run_turn_follow_through,
 )
@@ -541,6 +542,7 @@ from functions_m365_runtime import (
     attach_m365_message_provenance,
     complete_m365_request,
     initialize_m365_chat_context,
+    reply_open_m365_action_ids,
     record_m365_pending,
     preflight_m365_manifests,
     workflow_m365_manifests,
@@ -3765,7 +3767,8 @@ OWED_FILE_NOTE_FORMATS = frozenset({'csv', 'json', 'xml', 'docx', 'pdf'})
 
 
 def _generated_output_failed(output):
-    return str(output.get('status') or '').strip().lower() == 'failed'
+    """An output that ended without its file. A table export its owner stopped says ``canceled``."""
+    return str(output.get('status') or '').strip().lower() in ('failed', 'canceled')
 
 
 def _generated_output_attached(output):
@@ -3787,6 +3790,31 @@ def _generated_output_pending(output):
         and not _generated_output_attached(output)
         and bool(str(output.get('export_run_id') or output.get('run_id') or '').strip())
     )
+
+
+def reply_file_facts(owed_formats, outputs):
+    """The reply's files for the step after the answer, by the rules its own lines are written with.
+
+    ``outputs`` are the file records saved with the reply. A file the turn owed and the server
+    did not make has no record, so it is listed by its format.
+    """
+    return [
+        *(
+            {
+                'name': output.get('file_name') or '', 'format': output.get('output_format') or '',
+                'state': (
+                    FILE_READY if _generated_output_attached(output)
+                    else FILE_BEING_PREPARED if _generated_output_pending(output)
+                    else FILE_NOT_MADE
+                ),
+            }
+            for output in outputs or []
+        ),
+        *(
+            {'name': '', 'format': owed, 'state': FILE_NOT_MADE}
+            for owed in owed_files_not_made(resolve_owed_file_outcome(owed_formats, outputs))
+        ),
+    ]
 
 
 def complete_attached_file_formats(outputs):
@@ -5220,14 +5248,19 @@ def _bound_chat_completion(gpt_client, timeout_seconds):
 def run_chat_turn_follow_through(
     *, user_message, answer, settings, user_settings, conversation_item, user_id, conversation_id,
     scope_type, scope_id, selected_agent, gpt_client, gpt_model, conversation_history=None,
-    generated_files=None,
+    generated_files=None, owed_formats=None,
 ):
     """Follow-ups and offered memory changes for a normal chat turn (functions_turn_follow_through).
 
     An agent turn already had the memory tool attached inline, so its memory is left alone; it
     still gets follow-ups. ``generated_files`` are the reply's file records, as saved with the
-    message: one with neither a message nor a document of its own is a table export that still
-    runs or that ended without a file. Returns ``(metadata or None, usage)``.
+    message, and ``owed_formats`` the files the turn owed.
+
+    Of the cards in ``OPEN_ACTION_KINDS`` such a reply can carry one kind, ``m365_approval``. The
+    workflow cards come from an orchestrated plan only. A form or a sign-in ends a chat turn before
+    it has a reply, so this never runs beside one.
+
+    Returns ``(metadata or None, usage)``.
     """
     options = resolve_follow_through_options(
         settings, user_settings,
@@ -5244,17 +5277,10 @@ def run_chat_turn_follow_through(
         _bound_chat_completion(gpt_client, FOLLOW_THROUGH_TIMEOUT_SECONDS), gpt_model,
         options=options, user_message=user_message, answer=answer, conversation_id=conversation_id,
         scope_type=scope_type, scope_id=scope_id, recent_user_messages=recent_user_messages,
-        files=[
-            {
-                'name': item.get('file_name') or '', 'format': item.get('output_format') or '',
-                'state': (
-                    FILE_READY if item.get('artifact_message_id') or item.get('document_id')
-                    else FILE_NOT_MADE if str(item.get('status') or '').strip().lower() in ('failed', 'canceled')
-                    else FILE_BEING_PREPARED
-                ),
-            }
-            for item in generated_files or []
-        ],
+        files=reply_file_facts(owed_formats, generated_files),
+        open_actions=lambda: (
+            {OPEN_ACTION_M365_APPROVAL} if reply_open_m365_action_ids(user_id, conversation_id) else set()
+        ),
         log_context={'execution_path': 'chat'},
     )
 
@@ -13713,6 +13739,7 @@ def register_route_backend_chats(bp):
                 scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
                 gpt_client=gpt_client, gpt_model=gpt_model, conversation_history=conversation_history_for_api,
                 generated_files=generated_analysis_metadata['generated_analysis_artifacts'],
+                owed_formats=turn_owed_files,
             )
             token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
             source_review_used = _source_review_metadata_used(source_review_result)
@@ -18541,6 +18568,25 @@ def register_route_backend_chats(bp):
                         generated_analysis_artifacts_list + generated_tabular_outputs_list,
                     )
                     accumulated_content = note_owed_file_not_made(accumulated_content, owed_file_outcome)
+                    generated_analysis_metadata = _build_generated_analysis_metadata(
+                        generated_analysis_artifacts=generated_analysis_artifacts_list,
+                        generated_tabular_outputs=generated_tabular_outputs_list,
+                    )
+                    # Follow-up questions and memory offers for this answer (functions_turn_follow_through),
+                    # made once the reply's files are known (from 1.0.421). It asks a model, which can
+                    # take half a minute, so it stays above the check below: nothing slow may come
+                    # between the last check of a reply's sources and its save.
+                    follow_through_metadata, follow_through_usage = run_chat_turn_follow_through(
+                        user_message=user_message, answer=answer_text, settings=settings,
+                        user_settings=get_user_settings(user_id).get('settings', {}),
+                        conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
+                        scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
+                        gpt_client=gpt_client, gpt_model=gpt_model,
+                        conversation_history=conversation_history_for_api,
+                        generated_files=generated_analysis_metadata['generated_analysis_artifacts'],
+                        owed_formats=turn_owed_files,
+                    )
+                    token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
                     if mixed_source_manifest:
                         fresh_finalization_manifest = resolve_authorized_source_manifest(
                             [source.get('document_id') for source in mixed_source_manifest],
@@ -18560,22 +18606,6 @@ def register_route_backend_chats(bp):
                             mode='chat',
                             request_correlation_id=mixed_source_request_correlation_id,
                         )
-                    generated_analysis_metadata = _build_generated_analysis_metadata(
-                        generated_analysis_artifacts=generated_analysis_artifacts_list,
-                        generated_tabular_outputs=generated_tabular_outputs_list,
-                    )
-                    # Follow-up questions and memory offers for this answer (functions_turn_follow_through),
-                    # made once the reply's files are known (from 1.0.421).
-                    follow_through_metadata, follow_through_usage = run_chat_turn_follow_through(
-                        user_message=user_message, answer=answer_text, settings=settings,
-                        user_settings=get_user_settings(user_id).get('settings', {}),
-                        conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
-                        scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
-                        gpt_client=gpt_client, gpt_model=gpt_model,
-                        conversation_history=conversation_history_for_api,
-                        generated_files=generated_analysis_metadata['generated_analysis_artifacts'],
-                    )
-                    token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
                     agent_runtime_metadata = _build_foundry_runtime_metadata(selected_agent) if use_agent_streaming else {}
                     stream_citation_tracking = build_cited_source_subsets(
                         accumulated_content,

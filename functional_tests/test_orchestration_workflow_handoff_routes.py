@@ -796,6 +796,33 @@ def _require_closed(hw, reason, error):
     require_no_leak(hw, *responses)
 
 
+@pytest.mark.parametrize("case", [
+    "pending", "expired", "denied", "queued", "queued_deleted", "tampered", "handoff_off", "allowlist", "shared",
+])
+def test_the_step_after_the_answer_is_told_of_the_card_exactly_while_it_has_a_button(hw, case):
+    """From 1.0.421. The card is read through its own route, the step from the function it calls."""
+    seed_handoff_run(hw, sidecar_changes={"blueprint_digest": "0" * 64} if case == "tampered" else None)
+    login(hw)
+    if case == "expired":
+        hw.clock.now = CREATED_AT + timedelta(days=365)
+    elif case == "denied":
+        expect(deny(hw), 200)
+    elif case.startswith("queued"):
+        expect(accept(hw), 201)
+        if case == "queued_deleted":
+            hw.workflows.items.pop((OWNER, hw.workflow_id))
+    elif case not in ("pending", "tampered"):
+        _close_handoff(hw, case)
+    before = writes(hw)
+    row = only_handoff(hw)
+    told = hw.D.handoff_card_open(
+        deepcopy(run(hw)), conversation_item(hw), identity=identity(), settings=deepcopy(hw.settings),
+    )
+    _same(told, bool(row["actions"]), f"what the step is told of a card that is {row['state']}")
+    _same(told, case in ("pending", "tampered"), f"whether the {case} card has a button")
+    _same(writes(hw), before, "what reading the card writes")
+
+
 @pytest.mark.parametrize(("case", "reason", "error"), GATE_CASES)
 def test_a_closed_gate_discloses_nothing_and_refuses_every_decision(hw, case, reason, error):
     seed_handoff_run(hw)

@@ -142,7 +142,7 @@ something. The offer is saved only when you choose **Save**, and the line then o
 With this switch off, add and change memories in **Fact memory** instead. You can also turn either one off from the chat, with
 **Turn off suggestions** beside the questions or **Don't suggest memories** beside an offer;
 these switches turn it back on. In the classic interface the same switches are on
-**Profile > Chat Suggestions**.
+**Profile > Settings > Chat Suggestions**.
 
 **Retention** sets how long your own conversations and
 documents are kept. You can follow your organization's default, keep them indefinitely, or

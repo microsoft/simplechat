@@ -156,7 +156,8 @@ def test_suggestions_can_be_turned_off_from_the_chat():
     assert "!isChatSuggestionOn('followUps')" in pills
     assert "turnOffChatSuggestion('followUps', 'suggestedFollowUpsEnabled'" in pills
     line = _function_body(source, "function buildMemoryChangeLine(")
-    assert "!isChatSuggestionOn('memoryOffers') && entry.requested !== true" in line
+    assert "status !== 'suggested' || !isChatSuggestionOn('memoryOffers')" in line
+    assert "entry.requested" not in line, "an offer is an offer, whoever started it (from 1.0.421)"
     assert "turnOffChatSuggestion('memoryOffers', 'memorySuggestionsEnabled'" in line
     turn_off = _function_body(source, "async function turnOffChatSuggestion(")
     assert "await saveUserSetting({ [settingKey]: false })" in turn_off

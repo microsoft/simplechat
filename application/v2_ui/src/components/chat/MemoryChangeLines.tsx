@@ -193,7 +193,7 @@ function MemoryChangeLine({
                             <button
                                 type="button"
                                 disabled={posting}
-                                title="Stop offering things to remember. You can turn this back on in Settings."
+                                title="Stop offering things to remember. You can turn this back on in User Settings > Preferences > Memory and data."
                                 onClick={() => void turnOffSuggestions('memorySuggestionsEnabled')}
                                 className={`${LINK_BUTTON} text-text-3 hover:text-text-1`}
                             >

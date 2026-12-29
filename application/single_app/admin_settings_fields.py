@@ -4194,8 +4194,8 @@ ADMIN_SETTINGS_FIELDS = {
                 "Instruction memories apply to every prompt; fact memories are "
                 "recalled only when relevant. This is a chat capability and does "
                 "not require agents or actions. Users manage their own entries "
-                "under Profile > Fact Memory. Existing entries are preserved while "
-                "this is off, but stay inactive."
+                "in their own settings, under Fact Memory. Existing entries are "
+                "preserved while this is off, but stay inactive."
             ),
             "default": True,
         },
@@ -4207,8 +4207,8 @@ ADMIN_SETTINGS_FIELDS = {
                 "After each answer, offers to save details and preferences from the chat to "
                 "memory, and to update or remove a saved memory, including when the user asks "
                 "for it. An offer is saved only when the user chooses Save. When this is off, "
-                "users manage their memories under Profile > Fact Memory. Users can turn this "
-                "off for themselves. Needs Fact Memory."
+                "users manage their memories in their own settings, under Fact Memory. Users can "
+                "turn this off for themselves. Needs Fact Memory."
             ),
             "default": True,
         },

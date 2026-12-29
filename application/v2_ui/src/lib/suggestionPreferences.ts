@@ -1,7 +1,7 @@
 // suggestionPreferences.ts
 // Turning suggestions off from the chat itself, for the person reading it.
 //
-// Writes the same two account preferences as Settings > Preferences > Memory and data, so the
+// Writes the same two account preferences as User Settings > Preferences > Memory and data, so the
 // next answer is made without them and the switch there reads the same.
 
 import { toast } from '../stores/toastStore';
@@ -20,7 +20,7 @@ export type SuggestionPreference = keyof typeof SUGGESTIONS;
 
 /** What the person reads after turning one off: what stopped, and where to turn it on again. */
 export function suggestionsOffNotice(preference: SuggestionPreference): string {
-    return `${SUGGESTIONS[preference]} Turn them back on in Settings > Preferences > Memory and data.`;
+    return `${SUGGESTIONS[preference]} Turn them back on in User Settings > Preferences > Memory and data.`;
 }
 
 async function savePreference(preference: SuggestionPreference, enabled: boolean): Promise<boolean> {

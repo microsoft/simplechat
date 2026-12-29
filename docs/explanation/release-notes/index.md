@@ -663,16 +663,16 @@ This page includes the latest release notes inline. Older release sections are s
 
 #### Bug Fixes
 
-*   **Memories From Chat Are Saved Only When You Choose Save**
+*   **A Memory Offered Under An Answer Is Saved Only When You Choose Save**
     *   The step that runs after an answer could save ordinary task wording as a standing memory, without asking. It now only offers a memory change, in a line under the answer, and saves it when you choose **Save** or **Forget**.
     *   "Please remember that..." gives you the same offer, so it now takes one press.
-    *   With **Suggest Memories** off, no memory change is offered under answers. You can still add and change memories in your settings.
+    *   With **Suggest Memories** off, no memory change is offered under answers. You can still add and change memories in your settings, and suggested questions can still draw on them.
     *   A memory saved earlier still shows **Undo** under its answer. Agents that have the Fact Memory action still save memories themselves, as before.
     *   (Ref: `functions_turn_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `MemoryChangeLines.tsx`, `test_turn_follow_through.py`, `MEMORY_SAVED_WITHOUT_BEING_ASKED_FIX.md`)
 
 *   **Suggested Questions Know What The Answer Contains**
-    *   Suggested questions could ask for the rest of an answer that was complete, for a file that was already attached, or for an approval that a card already offered. The step that writes them is now told when it sees only part of an answer, which files the answer has, and which cards have their own buttons.
-    *   (Ref: `functions_turn_follow_through.py`, `test_orchestration_follow_through_once.py`)
+    *   Suggested questions could ask for the rest of an answer that was complete, for a file that was already attached, or for an approval that a card already offered. The step that writes them is now told when it sees only part of an answer, which files the answer has, and which cards still have a button.
+    *   (Ref: `functions_turn_follow_through.py`, `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflow_handoff_decisions.py`, `functions_msgraph_pending_actions.py`, `test_orchestration_follow_through_once.py`)
 
 ### **(v1.0.419)**
 

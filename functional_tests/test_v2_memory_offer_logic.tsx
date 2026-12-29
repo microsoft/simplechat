@@ -59,7 +59,7 @@ assert.deepEqual(buttons({ requested: true, status: 'saved', memory_id: 'm' }).l
 assert.equal(
     suggestionsOffNotice('memorySuggestionsEnabled'),
     'Memory suggestions are off, even when you ask the chat to remember something. '
-        + 'Turn them back on in Settings > Preferences > Memory and data.',
+        + 'Turn them back on in User Settings > Preferences > Memory and data.',
 );
 
 // Pressing it saves the preference and keeps this notice, with Undo, open for ten seconds. The

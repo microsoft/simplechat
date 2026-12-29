@@ -14,7 +14,8 @@ or remove one. ``decide_memory_change`` does, when the person presses Save, Forg
 Workflows made from chat follow the same rule: the plan proposes and the person's action writes.
 
 The model is told what it is shown as typed facts: whether the answer's text is an excerpt, the
-files the answer has, and the cards on it that have their own buttons.
+files the answer has, and the cards on it that have their own buttons. Each caller reads a file's
+state and a card's buttons from the function that decides what the reply and the card show.
 
 Every reply is checked against a closed set of typed findings; when the reply has any, it goes
 back to the model once with them, and whatever is still invalid after that is left out and logged.
@@ -41,11 +42,10 @@ MAX_MEMORY_CHANGES = 3
 MAX_MEMORY_VALUE_CHARS = 500
 MAX_SAVED_MEMORIES_SHOWN = 60
 MAX_SAVED_MEMORY_CHARS = 400
-# What this call can carry, not what an answer is expected to be. With every other part of the
-# input at its own limit (about 34,000 characters), it keeps the call near 17,000 tokens, which
-# leaves room for the reply and one correction in a 32,000-token context. A longer answer is
-# shown as an excerpt, and the input says so.
-MAX_ANSWER_CHARS = 32000
+# A longer answer is shown as an excerpt, and the input says so. The limit stays small because no
+# context size can be relied on: an administrator may deploy a model with any context, some models
+# in the catalog state none, and the tokens in a character depend on the answer's language.
+MAX_ANSWER_CHARS = 8000
 MAX_USER_MESSAGE_CHARS = 4000
 MAX_RECENT_USER_MESSAGES = 6
 MAX_RECENT_USER_MESSAGE_CHARS = 400
@@ -60,10 +60,12 @@ MEMORY_ACTIONS = ('add', 'update', 'remove')
 MEMORY_TYPES = ('fact', 'instruction')
 FOLLOW_UP_BASES = ('answer', 'memory')
 
-# The state of a file the answer has, as the input gives it.
+# The state of a file the answer has or owed, as the input gives it.
 FILE_READY = 'ready'
 FILE_BEING_PREPARED = 'being_prepared'
 FILE_NOT_MADE = 'not_made'
+# Made, but the person's access to it could not be confirmed, so the reply does not offer it.
+FILE_UNAVAILABLE = 'unavailable'
 
 # The cards on an answer that carry their own buttons, as the input gives them.
 OPEN_ACTION_WORKFLOW_PROPOSAL = 'workflow_proposal'
@@ -192,11 +194,16 @@ def _new_id():
 
 
 class FollowThroughOptions:
-    """What a turn allows, decided by the administrator, the person and the conversation."""
+    """What a turn allows, decided by the administrator, the person and the conversation.
 
-    def __init__(self, *, follow_ups=False, memory_suggestions=False):
+    ``saved_memories`` is whether the saved memories may be read, which a follow-up question can
+    draw on whether or not memory changes are offered. An offer needs them too.
+    """
+
+    def __init__(self, *, follow_ups=False, memory_suggestions=False, saved_memories=False):
         self.follow_ups = bool(follow_ups)
         self.memory_suggestions = bool(memory_suggestions)
+        self.saved_memories = bool(saved_memories) or self.memory_suggestions
 
     @property
     def any(self):
@@ -206,7 +213,21 @@ class FollowThroughOptions:
         return {
             'follow_ups': self.follow_ups,
             'memory_suggestions': self.memory_suggestions,
+            'saved_memories': self.saved_memories,
         }
+
+
+def _person_wants(user_settings, key):
+    """A person's own switch. Only a stored false turns it off, as both settings pages read it."""
+    return (user_settings if isinstance(user_settings, dict) else {}).get(key, True) is not False
+
+
+def memory_suggestions_on(settings, user_settings):
+    """Whether memory changes are offered to this person, and so whether an offer may be saved."""
+    return bool(
+        isinstance(settings, dict) and settings.get('enable_memory_suggestions', False)
+        and _person_wants(user_settings, 'memorySuggestionsEnabled')
+    )
 
 
 def resolve_follow_through_options(settings, user_settings, *, private_conversation, memory_scope_available):
@@ -215,23 +236,19 @@ def resolve_follow_through_options(settings, user_settings, *, private_conversat
     Nothing runs in a conversation other people can read: a follow-up there would be sent as
     the requester, and a memory offer would show their memory to others. An admin switch
     that is missing reads as off; get_settings always supplies both, on by default. With memory
-    suggestions off, no memory change is offered at all.
+    suggestions off, no memory change is offered at all; follow-ups still draw on saved memories.
     """
     settings = settings if isinstance(settings, dict) else {}
-    user_settings = user_settings if isinstance(user_settings, dict) else {}
     if not private_conversation:
         return FollowThroughOptions()
     memory_enabled = bool(settings.get('enable_fact_memory_plugin', False)) and bool(memory_scope_available)
     return FollowThroughOptions(
         follow_ups=(
             settings.get('enable_suggested_follow_ups', False)
-            and user_settings.get('suggestedFollowUpsEnabled', True)
+            and _person_wants(user_settings, 'suggestedFollowUpsEnabled')
         ),
-        memory_suggestions=(
-            memory_enabled
-            and settings.get('enable_memory_suggestions', False)
-            and user_settings.get('memorySuggestionsEnabled', True)
-        ),
+        memory_suggestions=memory_enabled and memory_suggestions_on(settings, user_settings),
+        saved_memories=memory_enabled,
     )
 
 
@@ -256,8 +273,10 @@ def build_follow_through_input(
 
     ``files`` are the answer's files, as ``{'name', 'format', 'state'}`` with a ``FILE_*`` state.
     ``open_actions`` are the ``OPEN_ACTION_*`` kinds of the cards on it with their own buttons.
+    A shortened list of files says so, as a shortened answer does.
     """
     answer = str(answer or '')
+    files = list(files or [])
     payload = {
         'allowed': {
             'follow_ups': options.follow_ups,
@@ -272,15 +291,17 @@ def build_follow_through_input(
         'files': [
             {'name': _clip(item.get('name'), MAX_FILE_NAME_CHARS), 'format': str(item.get('format') or ''),
              'state': item.get('state')}
-            for item in list(files or [])[:MAX_FILES_SHOWN]
+            for item in files[:MAX_FILES_SHOWN]
         ],
+        'files_are_excerpt': len(files) > MAX_FILES_SHOWN,
+        'total_files': len(files),
         'open_actions': [kind for kind in OPEN_ACTION_KINDS if kind in set(open_actions or ())],
         'recent_user_messages': [
             _clip(message, MAX_RECENT_USER_MESSAGE_CHARS)
             for message in list(recent_user_messages or [])[-MAX_RECENT_USER_MESSAGES:]
             if str(message or '').strip()
         ],
-        'saved_memories': _saved_memory_view(saved_memories) if options.memory_suggestions else [],
+        'saved_memories': _saved_memory_view(saved_memories) if options.saved_memories else [],
     }
     if work_summary:
         payload['work_done'] = _clip(work_summary, MAX_WORK_SUMMARY_CHARS)
@@ -462,7 +483,7 @@ def generate_follow_through(
             'follow_up_count': len(follow_ups),
             'memory_change_count': len(changes),
             'answer_is_excerpt': payload['answer']['text_is_excerpt'],
-            'file_count': len(payload['files']),
+            'file_count': payload['total_files'],
             'open_action_kinds': payload['open_actions'],
             'finding_codes': sorted({finding['code'] for finding in findings}),
             'elapsed_ms': int((time.monotonic() - started) * 1000),
@@ -611,6 +632,9 @@ def run_turn_follow_through(
 ):
     """The whole pass for one turn: read the saved memories, ask, and return what to offer.
 
+    ``open_actions`` is called here, and returns the kinds of card on the answer that have their
+    own buttons. When a card cannot be read the pass is left out: it is never told a guess.
+
     Returns ``(metadata or None, usage)``. It reads the memory store and never writes to it.
     Never raises: a turn's answer does not depend on it.
     """
@@ -618,8 +642,9 @@ def run_turn_follow_through(
     if not options.any:
         return None, {}
     try:
+        kinds = open_actions() if open_actions is not None else None
         saved_memories = []
-        if options.memory_suggestions:
+        if options.saved_memories:
             if store is None:
                 from semantic_kernel_fact_memory_store import FactMemoryStore
 
@@ -629,7 +654,7 @@ def run_turn_follow_through(
             create_completion, model, user_message=user_message, answer=answer,
             saved_memories=saved_memories, options=options,
             recent_user_messages=recent_user_messages, work_summary=work_summary,
-            files=files, open_actions=open_actions, log_context=log_context,
+            files=files, open_actions=kinds, log_context=log_context,
         )
         metadata = build_follow_through_metadata(
             generated, saved_memories=saved_memories, scope_type=scope_type, scope_id=scope_id,
@@ -703,9 +728,7 @@ def decide_memory_change(user_id, conversation_id, message_id, change_id, decisi
         raise MemoryDecisionError('memory_scope_unavailable', 403)
     if decision == 'save':
         # An offer left on screen from before suggestions were turned off is not saved.
-        user_settings = (get_user_settings(user_id) or {}).get('settings') or {}
-        if (not settings.get('enable_memory_suggestions', False)
-                or user_settings.get('memorySuggestionsEnabled', True) is False):
+        if not memory_suggestions_on(settings, (get_user_settings(user_id) or {}).get('settings')):
             raise MemoryDecisionError('memory_suggestions_off', 403)
     try:
         updated = apply_memory_decision(

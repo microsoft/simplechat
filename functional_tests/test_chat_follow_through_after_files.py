@@ -9,7 +9,10 @@ This test ensures that moving the after-answer step (functions_turn_follow_throu
 reply's files costs the person nothing. Through the real /api/chat/stream and /api/chat routes:
 
 - the whole answer has reached the person before the step's model call may even start;
-- the step is told the file that was made, and reads the answer rather than a note about files;
+- the step is told the file that was made or could not be made, by the rules the reply's own lines
+  are written with, and reads the answer rather than a note about files;
+- every memory change the step returns is an offer, and it attempts no write to the memory store;
+- it is told of a Microsoft 365 approval card the reply carries while that card has a button;
 - a failure while making the file neither stops the step nor loses the answer;
 - the step runs when the reply makes no file, and its own failure loses nothing.
 """
@@ -32,6 +35,13 @@ TESTS = ROOT / "functional_tests"
 
 ANSWER = "Here are the sites.\n\n| Site | Count |\n| --- | --- |\n| North | 4 |\n| South | 9 |\n"
 FOLLOW_UP = "Which site grew the most?"
+JSON_ANSWER = '[{"site": "North", "count": 4}, {"site": "South", "count": 9}]'
+MEMORY_CHANGES = [
+    {"action": "add", "memory_type": "instruction", "value": "Always use three headings.", "memory_id": "",
+     "requested": True},
+    {"action": "update", "memory_type": "fact", "value": "Leads the site team.", "memory_id": "memory-1",
+     "requested": False},
+]
 
 
 def test_the_step_after_the_files_costs_the_answer_nothing():
@@ -58,20 +68,43 @@ def run_probe():
     from test_support.workflow_result_offline_app import offline_workflow_result_app
 
     assert_app_version_at_least("1.0.421")
-    with offline_workflow_result_app({"enable_suggested_follow_ups": True}) as world:
+    with offline_workflow_result_app({
+        "enable_suggested_follow_ups": True, "enable_memory_suggestions": True, "enable_fact_memory_plugin": True,
+    }) as world:
         chats = world.chats
         # Flask 2's test client still reads the version attribute removed in Werkzeug 3.
         world.stack.enter_context(patch.object(werkzeug, "__version__", version("werkzeug"), create=True))
-        state = SimpleNamespace(steps=[], order=[], answer_seen=threading.Event(), step_fails=False)
+        import semantic_kernel_fact_memory_store as store_module
+
+        state = SimpleNamespace(
+            steps=[], order=[], answer_seen=threading.Event(), step_fails=False, answer=ANSWER, writes=[],
+        )
+        world.stack.enter_context(patch.object(store_module, "generate_embedding", lambda *args, **kwargs: None))
+        world.config.cosmos_agent_facts_container.upsert_item({
+            "id": "memory-1", "scope_id": USER, "scope_type": "user", "memory_type": "fact",
+            "value": "Works on the site team.", "created_at": "2026-12-01T00:00:00Z",
+            "updated_at": "2026-12-01T00:00:00Z",
+        })
+
+        # Counted, not refused: the step catches its own errors, so a refusal alone would not show.
+        def counted(name, write):
+            def attempt(self, *args, **kwargs):
+                state.writes.append(name)
+                return write(self, *args, **kwargs)
+            return attempt
+
+        for name in ("set_fact", "update_fact", "delete_fact"):
+            store = store_module.FactMemoryStore
+            world.stack.enter_context(patch.object(store, name, counted(name, getattr(store, name))))
         usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15)
 
         def complete(**kwargs):
             if kwargs.get("stream"):
                 return iter([
-                    SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=ANSWER))], usage=None),
+                    SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=state.answer))], usage=None),
                     SimpleNamespace(choices=[], usage=usage),
                 ])
-            content = ANSWER
+            content = state.answer
             schema = (kwargs.get("response_format") or {}).get("json_schema") or {}
             if schema.get("name") == "request_intent":
                 content = json.dumps({
@@ -88,7 +121,9 @@ def run_probe():
                 state.order.append("step")
                 if state.step_fails:
                     raise TimeoutError("The model did not answer.")
-                content = json.dumps({"follow_ups": [{"text": FOLLOW_UP, "basis": "answer"}], "memory_changes": []})
+                content = json.dumps({
+                    "follow_ups": [{"text": FOLLOW_UP, "basis": "answer"}], "memory_changes": MEMORY_CHANGES,
+                })
             return SimpleNamespace(
                 choices=[SimpleNamespace(message=SimpleNamespace(content=content), finish_reason="stop")],
                 usage=usage, model="gpt-4o",
@@ -129,6 +164,10 @@ def run_probe():
             state.steps.clear()
             state.order.clear()
             state.answer_seen.clear()
+            state.writes.clear()
+            if state.answer == JSON_ANSWER:
+                # The text of a reply that is itself the file is held back from the stream.
+                state.answer_seen.set()
             request = {
                 "message": "List the sites.", "chat_type": "user", "hybrid_search": False,
                 "web_search_enabled": False, "image_generation": False,
@@ -175,13 +214,33 @@ def run_probe():
             require("South" in saved["content"], f"{route}: the answer was lost")
             follow_through = saved["metadata"]["follow_through"]
             require(follow_through["follow_ups"][0]["text"] == FOLLOW_UP, f"{route}: {follow_through}")
+            require(
+                [(entry["action"], entry["status"]) for entry in follow_through["memory"]]
+                == [("add", "suggested"), ("update", "suggested")], f"{route}: {follow_through}",
+            )
+            require(state.writes == [], f"{route}: the step attempted {state.writes} on the memory store")
+            require(told["saved_memories"][0]["value"] == "Works on the site team.", f"{route}: {told}")
+            require(told["open_actions"] == [], f"{route}: {told}")
 
             # The file cannot be made: the answer is kept and the step still runs.
             upload["fails"] = True
             saved = ask(route)
             require(state.order == ["file", "step"], f"{route}: {state.order} after a failed file")
-            require(state.steps[0]["files"] == [], f"{route}: a file that was not made was reported")
+            require(
+                [(file["format"], file["state"]) for file in state.steps[0]["files"]] == [("csv", "not_made")],
+                f"{route}: the file the reply says was not made was told as {state.steps[0]['files']}",
+            )
             require("South" in saved["content"] and saved["metadata"].get("follow_through"), f"{route}: answer or step lost")
+
+            # The reply is itself a JSON file: the file takes its place, and the step still reads it.
+            state.answer, owed["formats"], upload["fails"] = JSON_ANSWER, ["json"], False
+            saved = ask(route)
+            told = state.steps[0]
+            require(state.order == ["file", "step"], f"{route}: {state.order} for a JSON reply")
+            require("North" not in saved["content"], f"{route}: the file did not take the reply's place")
+            require(told["answer"]["text"] == JSON_ANSWER, f"{route}: the step read {told['answer']}")
+            require([file["state"] for file in told["files"]] == ["ready"], f"{route}: {told['files']}")
+            state.answer = ANSWER
 
             # No file at all.
             owed["formats"], upload["fails"] = [], False
@@ -195,6 +254,80 @@ def run_probe():
             require("South" in saved["content"], f"{route}: a failed step lost the answer")
             require(not saved["metadata"].get("follow_through"), f"{route}: a failed step left a result")
             require(saved["metadata"]["generated_analysis_artifacts"], f"{route}: a failed step lost the file")
+        state.step_fails = False
+        state.answer_seen.set()
+
+        def step_after(conversation_id, **facts):
+            state.steps.clear()
+            chats.run_chat_turn_follow_through(
+                user_message="Export the table.", answer="Here is the table.",
+                settings={"enable_suggested_follow_ups": True}, user_settings={},
+                conversation_item={"id": conversation_id, "user_id": USER}, user_id=USER,
+                conversation_id=conversation_id, scope_type="user", scope_id=USER, selected_agent=object(),
+                gpt_client=model, gpt_model="gpt-4o", **facts,
+            )
+            # With memory changes not allowed here, the reply is corrected once.
+            require(state.steps, "The step was not run.")
+            return state.steps[0]
+
+        # Every state a file record can have, beside the rules the reply's lines are written with.
+        rules = {
+            "ready": chats._generated_output_attached, "not_made": chats._generated_output_failed,
+            "being_prepared": chats._generated_output_pending,
+        }
+        for expected, record in (
+            ("ready", {"artifact_message_id": "file-1"}),
+            ("ready", {"document_id": "document-1"}),
+            ("being_prepared", {"export_run_id": "run-1", "status": "queued"}),
+            ("being_prepared", {"export_run_id": "run-1", "status": "running"}),
+            ("not_made", {"export_run_id": "run-1", "status": "failed"}),
+            ("not_made", {"export_run_id": "run-1", "status": "canceled"}),
+            ("not_made", {"artifact_message_id": "file-1", "status": "failed"}),
+            ("not_made", {"status": "completed"}),
+        ):
+            record = {"file_name": "sites.csv", "output_format": "csv", **record}
+            told = step_after("c-files", generated_files=[record])["files"]
+            require([file["state"] for file in told] == [expected], f"{record}: told {told}")
+            held = [name for name, rule in rules.items() if rule(record)]
+            require(held in ([expected], []) and (held or expected == "not_made"), f"{record}: the reply reads {held}")
+        told = step_after(
+            "c-files", owed_formats=["csv"],
+            generated_files=[{"file_name": "sites.csv", "output_format": "csv", "export_run_id": "r", "status": "canceled"}],
+        )["files"]
+        require({file["state"] for file in told} == {"not_made"}, f"A stopped export was told as {told}")
+
+        # A Microsoft 365 approval card: told while the card has a button, and only for this reply.
+        import functions_msgraph_pending_actions as pending_actions
+        from functions_m365_action_cards import record_pending_action_reference
+        from functions_m365_context import M365ExecutionContext, m365_execution_context
+
+        buttons = {"can_approve": False, "can_edit": False, "can_send_now": False, "can_cancel": False}
+        card = {"id": "action-1", **buttons}
+        reads = []
+
+        def read_cards(viewer, conversation_id, *, request_id=None, action_ids=None):
+            reads.append((viewer, conversation_id, request_id, action_ids))
+            return [card]
+
+        world.stack.enter_context(patch.object(pending_actions, "get_chat_pending_action_cards", read_cards))
+        context = M365ExecutionContext(
+            USER, USER, "tenant", conversation_id="c-card", request_id="request-1",
+            action_configs={"source-action": {"type": "m365_email"}},
+        )
+        with world.web.test_request_context("/api/chat/stream", method="POST"), m365_execution_context(context):
+            require(step_after("c-card")["open_actions"] == [] and reads == [], "No card, so nothing to read.")
+            record_pending_action_reference(
+                {"id": "action-1", "user_id": USER, "conversation_id": "c-card", "request_id": "request-1"},
+            )
+            require(step_after("c-card")["open_actions"] == [], "A card with no button was told as open.")
+            card["can_cancel"] = True
+            require(step_after("c-card")["open_actions"] == ["m365_approval"], "The open card was not told.")
+            require(reads[-1] == (USER, "c-card", "request-1", ["action-1"]), f"Read as {reads[-1]}")
+            saved = chats.attach_m365_message_provenance(
+                {"id": "reply", "conversation_id": "c-card", "role": "assistant", "metadata": {}},
+            )
+            require(saved["metadata"]["m365_pending_action_ids"] == ["action-1"], f"The reply holds {saved}")
+            require(step_after("c-other")["open_actions"] == [], "Another conversation's card was told.")
         require(world.network_attempts == [], f"Network was used: {world.network_attempts}")
     print("Test passed!")
     return True
