@@ -68,8 +68,11 @@ from public_chat_scope import (
     source_admission_error,
 )
 from public_chat_scope_state import PublicChatScopeError, current_public_chat_scope
+from public_error_types import PublicError
 from public_source_policy import current_public_source_policy, public_source_policy_context
 from functions_public_workspaces import resolve_public_chat_workspace_ids
+from functions_case_answer_policy import case_search_use
+from functions_case_chat_search import assert_may_search, assert_plain_question
 from functions_chat_content_checks import (
     CHECK_METADATA, check_chat_content, check_display_text, orchestration_input_text,
     should_withhold_chat_event, strip_private_chat_checks,
@@ -100,6 +103,7 @@ from functions_orchestration_context import (
     CatalogResolutionError,
     ConversationContextError,
     build_capability_request_context as _capability_request_context,
+    case_search_option,
     build_conversation_snapshot,
     build_conversation_signals,
     build_elicitation_user_request,
@@ -1063,6 +1067,7 @@ def _regeneration_request(record, *, require_selection=True):
         'elicitation_references': deepcopy(seeds.get('elicitation_references') or []),
         'conversation_references': deepcopy(seeds.get('conversation_references') or []),
     }
+    body.update(case_search_use(seeds.get('case_group_ids')))
     if seeds.get('agent'):
         body['agent_info'] = agent_request_from_metadata(seeds['agent'])
     if seeds.get('model_routing') == 'auto':
@@ -1178,6 +1183,10 @@ def _authorize_regeneration_request(source, body, user_id, settings, *, override
     if seeds.get('conversation_references'):
         _conversation_resolver()(
             user_id, seeds['conversation_references'], destination_id=source['conversation_id'],
+        )
+    if seeds.get('case_group_ids'):
+        assert_may_search(
+            user_id, _authorize_context_conversation(source['conversation_id'], user_id), seeds['case_group_ids'],
         )
     return result
 
@@ -2763,6 +2772,13 @@ def register_route_backend_orchestration(bp):
                 from functions_group import agreed_request_groups
 
                 seeds['active_group_ids'] = agreed_request_groups(data, seeds['active_group_ids'], user_id)
+            if seeds.get('case_group_ids'):
+                assert_plain_question(data)
+                # A new chat is the person's own. It is read again before anything is searched.
+                assert_may_search(
+                    user_id, _authorize_context_conversation(conversation_id, user_id) if conversation_id
+                    else {'user_id': user_id}, seeds['case_group_ids'],
+                )
         except WorkspaceAgreementError as exc:
             return jsonify(exc.payload()), exc.status_code
         except ModelCatalogError as exc:
@@ -2771,6 +2787,10 @@ def register_route_backend_orchestration(bp):
             return jsonify({'error': exc.public_message, 'error_code': exc.code}), exc.status_code
         except ConversationReferenceError as exc:
             return jsonify({'error': exc.public_message, 'code': exc.code}), exc.status_code
+        except PublicError as exc:
+            return jsonify({
+                'error': exc.public_message, 'code': getattr(exc, 'code', 'case_search_invalid'),
+            }), getattr(exc, 'status_code', 400)
         replan_hint = _text(data.get('replan_hint'), 600)
         answered_record = []
         submission = None
@@ -3609,6 +3629,7 @@ def register_route_backend_orchestration(bp):
                         workflow_planning, answered_record, settings=settings, retained_runs=all_runs,
                         user_id=user_id, conversation_id=resolved_conversation_id, turn_id=turn_id,
                     )),
+                    **case_search_option(seeds),
                     **services.capability_request_bindings(),
                 )
                 capability_request_context['image_reference_documents'] = (

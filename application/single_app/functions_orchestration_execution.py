@@ -112,6 +112,8 @@ from functions_appinsights import (
     exception_log_fields, log_chat_execution_outcome, log_event, workflow_log_context,
 )
 from functions_orchestration_source_manifest import resolve_context_source_manifest
+from functions_case_answer_policy import CASE_CITATIONS
+from functions_orchestration_case_conversations import mark_answer, repeats_cases
 from functions_orchestration_checkpoints import (
     orchestration_answer_message_id, publication_documents_match,
 )
@@ -126,6 +128,7 @@ from functions_orchestration_context import (
     ElicitationContextError,
     authorize_conversation_source_access,
     build_capability_request_context,
+    case_search_option,
     build_elicitation_user_request,
     conversation_context_log_fields,
     conversation_user_urls,
@@ -1054,6 +1057,7 @@ class HarnessExecution:
         request_context = build_capability_request_context(
             user_id, identity, user_message, agents, actions, allowed_user_urls=allowed_urls,
             **workflow_planning_option(workflow_planning),
+            **case_search_option(self.record.get("seeds")),
             **self.services.capability_request_bindings(),
         )
         export_catalog = resolve_admitted_export_catalog(self.services.export_catalog())
@@ -1677,6 +1681,16 @@ class HarnessExecution:
         reader.recheck()
         return value
 
+    def _read_case_search(self, reference):
+        """Where a search of case conversations found something, or nothing when that can't be read."""
+        try:
+            with self.services.results.read_operation():
+                return self._read_gathered_value(reference)
+        except Exception as exc:
+            self._raise_delivery_infrastructure_failure(exc)
+            _log_failure("Case conversation citations could not be read for the answer.", self.record, exc)
+            return {"use": {}, "citations": []}
+
     def _cards_of_an_ended_run(self):
         """The approval cards its finished steps made, or None where that cannot be read.
 
@@ -2115,7 +2129,10 @@ class HarnessExecution:
         options = resolve_follow_through_options(
             self.settings, user_settings,
             private_conversation=(memory.get("audience") or {}).get("kind") == "personal",
-            memory_scope_available=isinstance(scope, dict) and bool(scope.get("id")),
+            # A memory would carry what was found in a case into other chats.
+            memory_scope_available=(
+                isinstance(scope, dict) and bool(scope.get("id")) and not repeats_cases(self.record["conversation_id"])
+            ),
         )
         if not options.any:
             return None
@@ -2685,6 +2702,10 @@ class HarnessExecution:
             "augmented": bool(documents or web or tools or m365_citations),
             **({"m365_citations": m365_citations} if m365_citations else {}),
         }
+        if prepared:
+            document = mark_answer(
+                document, self.record["plan"], self.record.get("seeds"), self.context, self._read_case_search,
+            )
         if output_check.status != "not_required":
             document = (
                 retract_message_content(document, output_check) if output_check.blocked
@@ -2811,6 +2832,7 @@ class HarnessExecution:
         payload.update({
             "metadata": document.get("metadata") or {}, "role": document["role"],
             "replace_content": True, "blocked": blocked,
+            **({CASE_CITATIONS: document[CASE_CITATIONS]} if document.get(CASE_CITATIONS) else {}),
             # The saved record holds the run's outgoing actions as the close keeps them.
             **self._pending_action_payload(saved_record),
             # For the page's token allowance display (from 1.0.291). When it resets is not kept

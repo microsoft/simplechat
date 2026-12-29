@@ -193,6 +193,7 @@ class QuarantineStopTests(ScreeningAccessFixture):
         namespace = {
             FENCE: access.assert_current_request_sources_available,
             "current_request_source_provenance": access.current_request_source_provenance,
+            "g": {}, "note_case_conversations": lambda message, *_noted: message,
             "prepare_checked_reply": lambda *_args, **_kwargs: None,
             "persist_chat_reply": persist_chat_reply,
             "cosmos_messages_container": messages,

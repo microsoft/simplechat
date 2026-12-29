@@ -286,6 +286,14 @@ from functions_prompt_metadata import build_prompt_selection_metadata
 from functions_settings import *
 from functions_model_catalog import ModelCatalogError
 from public_chat_scope_state import PublicChatScopeError
+from functions_case_answer_policy import (
+    CASE_CITATIONS, CASE_SEARCH_USE, case_search_use, first_case_answer, requested_cases,
+)
+from functions_case_chat_search import (
+    assert_may_search, assert_plain_question, gather_case_conversations, note_case_conversations,
+)
+from functions_case_search_index import AzureCaseSearchIndex
+from public_error_types import PublicError
 from functions_conversation_references import ConversationReferenceError
 from functions_conversation_reference_runtime import (
     resolve_conversation_references as _default_resolve_conversation_references,
@@ -4500,6 +4508,8 @@ def _merge_m365_conversation_items(conversation_item, assistant_doc):
 
 def _persist_screened_assistant(message, user_id, settings=None, *, attempt_store=None):
     """Persist provenance, and discard an in-flight result if its source changed."""
+    # Here, because every way an answer can end is saved here: finished, stopped or interrupted.
+    note_case_conversations(message, g.get('case_conversation_history'), g.get('case_conversation_evidence'))
     assert_current_request_sources_available(user_id)
     prepare_checked_reply(message, user_id=user_id, settings=settings)
     sources = current_request_source_provenance()
@@ -5224,17 +5234,18 @@ def _bound_chat_completion(gpt_client, timeout_seconds):
 
 def run_chat_turn_follow_through(
     *, user_message, answer, settings, user_settings, conversation_item, user_id, conversation_id,
-    scope_type, scope_id, selected_agent, gpt_client, gpt_model, conversation_history=None,
+    scope_type, scope_id, selected_agent, gpt_client, gpt_model, conversation_history=None, repeats_cases=False,
 ):
     """Follow-ups and memory changes for a normal chat turn (functions_turn_follow_through).
 
     An agent turn already had the memory tool attached inline, so its memory is left alone; it
-    still gets follow-ups. Returns ``(metadata or None, thoughts, usage)``.
+    still gets follow-ups. So does a chat that searched case conversations (``repeats_cases``): a
+    memory would carry what was found into other chats. Returns ``(metadata or None, thoughts, usage)``.
     """
     options = resolve_follow_through_options(
         settings, user_settings,
         private_conversation=conversation_is_private(conversation_item, user_id),
-        memory_scope_available=bool(scope_id) and selected_agent is None,
+        memory_scope_available=bool(scope_id) and selected_agent is None and not repeats_cases,
     )
     if not options.any:
         return None, [], {}
@@ -5616,6 +5627,20 @@ def _with_chat_link_request(view):
             )
             response.headers["Cache-Control"] = "no-store"
             return response
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def _without_case_search(view):
+    """Refuse a search of case conversations where nothing would carry it out, instead of leaving it out."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        data = request.get_json(silent=True)
+        if isinstance(data, dict) and data.get(CASE_SEARCH_USE) is not None:
+            return jsonify({
+                'error': "This request can't search case conversations. Ask in a chat instead.",
+                'code': 'case_search_not_supported',
+            }), 400
         return view(*args, **kwargs)
     return wrapped
 
@@ -8967,6 +8992,7 @@ def register_route_backend_chats(bp):
     @login_required
     @user_required
     @_with_m365_pending_action_cards
+    @_without_case_search
     def chat_document_action_api():
         payload, status_code = execute_document_action_chat_request()
         return jsonify(payload), status_code
@@ -8975,6 +9001,7 @@ def register_route_backend_chats(bp):
     @swagger_route(security=get_auth_security())
     @login_required
     @user_required
+    @_without_case_search
     def chat_document_action_stream_api():
         user_id = get_current_user_id()
         if not user_id:
@@ -9072,6 +9099,7 @@ def register_route_backend_chats(bp):
     @login_required
     @user_required
     @_with_m365_pending_action_cards
+    @_without_case_search
     def chat_analyze_api():
         payload, status_code = execute_analyze_chat_request()
         return jsonify(payload), status_code
@@ -9080,6 +9108,7 @@ def register_route_backend_chats(bp):
     @swagger_route(security=get_auth_security())
     @login_required
     @user_required
+    @_without_case_search
     def chat_analyze_stream_api():
         user_id = get_current_user_id()
         if not user_id:
@@ -9422,6 +9451,7 @@ def register_route_backend_chats(bp):
         resolve_public_chat_workspace_ids, log_event,
     )
     @_with_m365_pending_action_cards
+    @_without_case_search
     def chat_api():
         publish_background_event = getattr(
             g,
@@ -12285,6 +12315,7 @@ def register_route_backend_chats(bp):
                 all_messages = list(cosmos_messages_container.query_items(
                     query=all_messages_query, parameters=params_all, partition_key=conversation_id, enable_cross_partition_query=True
                 ))
+                g.case_conversation_history = all_messages
                 history_segments = build_conversation_history_segments(
                     all_messages=all_messages,
                     conversation_history_limit=conversation_history_limit,
@@ -13528,6 +13559,7 @@ def register_route_backend_chats(bp):
                 conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
                 scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
                 gpt_client=gpt_client, gpt_model=gpt_model, conversation_history=conversation_history_for_api,
+                repeats_cases=first_case_answer(g.get('case_conversation_history') or []) is not None,
             )
             for thought in follow_through_thoughts:
                 thought_tracker.add_thought(thought['step_type'], thought['content'], thought.get('detail'))
@@ -14055,9 +14087,10 @@ def register_route_backend_chats(bp):
         compatibility_mode = bool(data.get('image_generation'))
         requested_conversation_id = str(data.get('conversation_id') or '').strip() or None
 
+        requested_conversation = None
         if requested_conversation_id:
             try:
-                _authorize_personal_conversation_access(user_id, requested_conversation_id)
+                requested_conversation = _authorize_personal_conversation_access(user_id, requested_conversation_id)
             except LookupError:
                 return jsonify({'error': 'Conversation not found'}), 404
             except PermissionError:
@@ -14065,6 +14098,17 @@ def register_route_backend_chats(bp):
             except Exception as exc:
                 debug_print(f"[STREAMING] Error authorizing conversation {requested_conversation_id}: {exc}")
                 return jsonify({'error': 'Failed to authorize conversation'}), 500
+
+        try:
+            case_group_ids = requested_cases(data.get(CASE_SEARCH_USE))
+            if case_group_ids:
+                assert_plain_question(data)
+                # A new chat is the person's own. It is read again before anything is searched.
+                assert_may_search(user_id, requested_conversation or {'user_id': user_id}, case_group_ids)
+        except PublicError as error:
+            return jsonify({
+                'error': error.public_message, 'code': getattr(error, 'code', 'case_search_invalid'),
+            }), getattr(error, 'status_code', 400)
 
         try:
             initial_scope_context = _get_authorized_chat_scope_context(
@@ -15654,6 +15698,7 @@ def register_route_backend_chats(bp):
                         user_metadata['conversation_references'] = deepcopy(stream_conversation_reference_resolution['references'])
                         if stream_conversation_reference_resolution.get('revision'):
                             user_metadata['conversation_reference_revision'] = stream_conversation_reference_resolution['revision']
+                    user_metadata.update(case_search_use(case_group_ids))
 
                     user_message_doc = {
                         'id': user_message_id,
@@ -15789,6 +15834,23 @@ def register_route_backend_chats(bp):
                             progress=thought_payload.get('progress'),
                         )
                     )
+
+                case_evidence = None
+                if case_group_ids:
+                    yield emit_thought('case_conversation_search', "Searching the workspace's conversations")
+                    try:
+                        case_evidence = gather_case_conversations(
+                            user_id, case_group_ids, user_message, conversation_id=conversation_id,
+                            index=AzureCaseSearchIndex(), user_email=current_user_email,
+                        )
+                    except PublicError as error:
+                        yield build_stream_error_event(
+                            error.public_message, code=getattr(error, 'code', 'case_search_refused'),
+                            conversation_id=conversation_id, user_message_id=user_message_id,
+                        )
+                        return
+                    g.case_conversation_evidence = case_evidence
+                    yield emit_thought('case_conversation_search', case_evidence.describe())
 
                 if (
                     not original_hybrid_search_enabled
@@ -17031,6 +17093,7 @@ def register_route_backend_chats(bp):
                         query=all_messages_query, parameters=params_all,
                         partition_key=conversation_id, enable_cross_partition_query=True
                     ))
+                    g.case_conversation_history = all_messages
                     history_segments = build_conversation_history_segments(
                         all_messages=all_messages,
                         conversation_history_limit=conversation_history_limit,
@@ -17287,6 +17350,7 @@ def register_route_backend_chats(bp):
                         is_mixed_source_chat_search_enabled(settings)
                         and document_context_requested
                         or bool(prior_grounded_source_merge)
+                        or case_evidence is not None
                     ),
                 ):
                     history_grounding_message = build_history_grounding_system_message()
@@ -17310,6 +17374,11 @@ def register_route_backend_chats(bp):
                         stream_conversation_reference_resolution['prompt'],
                     )
                     final_api_source_refs.append('system:conversation_references')
+                if case_evidence:
+                    insert_system_message_after_existing_system_messages(
+                        conversation_history_for_api, case_evidence.prompt,
+                    )
+                    final_api_source_refs.append('system:case_conversations')
 
                 history_debug_info = enrich_history_context_debug_info(
                     history_debug_info,
@@ -17676,6 +17745,7 @@ def register_route_backend_chats(bp):
                             **partial_citation_tracking,
                             'agent_citations': partial_agent_citations,
                             'm365_citations': assistant_doc.get('m365_citations', []) if message_persisted else [],
+                            CASE_CITATIONS: assistant_doc.get(CASE_CITATIONS, []) if message_persisted else [],
                             'model_deployment_name': final_model_used if use_agent_streaming else gpt_model,
                             'model_icon': gpt_model_icon,
                             'agent_display_name': agent_display_name_used if use_agent_streaming else None,
@@ -18439,6 +18509,7 @@ def register_route_backend_chats(bp):
                         scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
                         gpt_client=gpt_client, gpt_model=gpt_model,
                         conversation_history=conversation_history_for_api,
+                        repeats_cases=first_case_answer(g.get('case_conversation_history') or []) is not None,
                     )
                     for thought in follow_through_thoughts:
                         yield emit_thought(thought['step_type'], thought['content'], thought.get('detail'))
@@ -18764,6 +18835,7 @@ def register_route_backend_chats(bp):
                         'deep_research': deep_research_result,
                         'agent_citations': prepared_agent_citations,
                         'm365_citations': assistant_doc.get('m365_citations', []),
+                        CASE_CITATIONS: assistant_doc.get(CASE_CITATIONS, []),
                         'agent_display_name': agent_display_name_used if use_agent_streaming else None,
                         'agent_name': agent_name_used if use_agent_streaming else None,
                         'agent_icon': agent_icon_used if use_agent_streaming else None,
@@ -19040,6 +19112,9 @@ def register_route_backend_chats(bp):
                         hybrid_citations=hybrid_citations_list,
                         web_search_citations=web_search_citations_list,
                         agent_citations=interrupted_agent_citations,
+                        case_conversation_citations=(
+                            assistant_doc.get(CASE_CITATIONS, []) if interrupted_message_persisted else []
+                        ),
                         **interrupted_citation_tracking,
                     )
 

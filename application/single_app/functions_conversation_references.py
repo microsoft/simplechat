@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from cosmos_document_utils import normalize_cosmos_document
+from functions_case_answer_policy import CANT_REUSE, CASE_SEARCH_USE
 from functions_message_deletion import is_soft_deleted_message
 from functions_message_masking import remove_masked_content
 
@@ -185,6 +186,13 @@ class ConversationReferenceService:
         messages = [value for row in projected if (value := _public_message(row)) is not None]
         return messages, partial
 
+    def _repeats_cases(self, conversation_id):
+        """Whether the conversations of a case were searched in this one. Its text then stays in it."""
+        return bool(list(self.messages.query_items(
+            query=f"SELECT TOP 1 c.id FROM c WHERE c.conversation_id = @id AND IS_DEFINED(c.metadata.{CASE_SEARCH_USE})",
+            parameters=[{"name": "@id", "value": conversation_id}], partition_key=conversation_id, max_item_count=1,
+        )))
+
     @staticmethod
     def _descriptor(conversation):
         return {
@@ -223,7 +231,10 @@ class ConversationReferenceService:
                 conversation = self.authorize(user_id, row["id"])
                 descriptor = self._descriptor(conversation)
                 if search_content and terms:
-                    messages, truncated = self._messages(conversation["id"])
+                    # Found by its title alone when its text has to stay in it.
+                    messages, truncated = (
+                        ([], False) if self._repeats_cases(conversation["id"]) else self._messages(conversation["id"])
+                    )
                     partial = partial or truncated
                     matches = [message for message in messages if terms.intersection(re.findall(r"\w+", message["content"].casefold()))]
                     if not matches and not terms.intersection(re.findall(r"\w+", descriptor["title"].casefold())):
@@ -253,6 +264,8 @@ class ConversationReferenceService:
         source_versions = []
         for reference in references:
             conversation = self.authorize(user_id, reference["id"])
+            if self._repeats_cases(reference["id"]):
+                raise ConversationReferenceError("case_answers_stay", CANT_REUSE, 409)
             messages, truncated = self._messages(reference["id"], reference.get("message_ids"))
             partial = partial or truncated
             if reference.get("message_ids") and set(reference["message_ids"]) != {message["message_id"] for message in messages}:

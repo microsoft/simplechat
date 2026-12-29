@@ -102,6 +102,28 @@ def _why_not(user_id, group, settings):
     return ""
 
 
+def offers_case_search(user_id, group, settings):
+    """Whether the page offers this person a search of the group's conversations.
+
+    Only where to show it: each search checks again, and also whether they accepted the agreement.
+    """
+    return case_team_may_search(group, settings) and get_user_role_in_group(group, user_id) in CONTENT_ACCESS_ROLES
+
+
+def refused_searches(user_id, group_ids):
+    """The workspaces this person can't search now, and why. Raises when that can't be told."""
+    settings = get_settings()
+    try:
+        reasons = {group_id: _why_not(user_id, find_group_by_id(group_id), settings) for group_id in group_ids}
+    except Exception as error:
+        log_event(
+            "[CASE_SEARCH] Who may search a case could not be checked.",
+            extra={"user_id": user_id, "error_type": type(error).__name__}, level=logging.ERROR, exceptionTraceback=True,
+        )
+        raise CaseSearchUnavailableError() from error
+    return [{"group_id": group_id, "reason": reason} for group_id, reason in reasons.items() if reason]
+
+
 def _open_entries(group, conversation_id):
     """``(title, entries by id)`` of a conversation right now, or ``None`` when that can't be told."""
     try:
@@ -168,6 +190,7 @@ def _public_result(title, entry, groups):
         "group_id": entry.group_id, "group_name": str(groups[entry.group_id].get("name") or ""),
         "conversation_id": entry.conversation_id, "message_id": entry.turn_message_id,
         "title": title, "text": entry.text, "asked_at": entry.turn_at.isoformat(), "author_id": entry.author_id,
+        "author_name": entry.author_name,
     }
 
 
@@ -185,9 +208,12 @@ def _search(user_id, group_ids, query, index, origin, user_email, limit, filters
         return {"results": [], "refused": refused, "coverage": [], "incomplete": False}
 
     coverage, generation = [], index.generation()
-    for group_id in groups:
+    for group_id, group in groups.items():
         total, waiting = count_waiting(group_id, generation)
-        coverage.append({"group_id": group_id, "conversations": total, "not_searchable_yet": waiting})
+        coverage.append({
+            "group_id": group_id, "group_name": str(group.get("name") or ""), "conversations": total,
+            "not_searchable_yet": waiting,
+        })
     # Without a marker the index is new or gone and holds nothing. The coverage says so.
     suggestions = index.find(
         sorted(groups), query, limit=limit * SUGGESTIONS_PER_RESULT, filters=filters,

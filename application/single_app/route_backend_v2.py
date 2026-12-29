@@ -189,6 +189,7 @@ from functions_keyvault import (
     validate_secret_name_dynamic,
 )
 from functions_keyvault_errors import KeyVaultSecretStorageError
+from functions_case_conversation_search import offers_case_search
 from functions_case_reading_policy import (
     case_reading_setting_errors, case_search_setting_errors, case_team_may_read,
 )
@@ -1223,6 +1224,8 @@ def register_route_backend_v2(bp):
                         # and whether its Owner and Admins can read it.
                         **({"keeps_case_record": True} if keeps_case_record(group, settings) else {}),
                         **({"case_team_reads": True} if case_team_may_read(group, settings) else {}),
+                        # Whether chat offers this person a search of its conversations.
+                        **({"can_search_conversations": True} if offers_case_search(user_id, group, settings) else {}),
                     }
                     for group in user_groups_raw
                 ]

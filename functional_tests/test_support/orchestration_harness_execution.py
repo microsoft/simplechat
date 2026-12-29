@@ -303,7 +303,7 @@ class HarnessEnvironment:
             available_capability_ids=[
                 "compose", "render_file", "tabular_analyze", "document_search", "web_search", "url_fetch",
                 "document_analyze", "document_compare",
-                "document_inspect", "document_create_from_reference", "document_refresh",
+                "document_inspect", "document_create_from_reference", "document_refresh", "case_conversation_search",
             ],
             composition_profiles=self.service_bindings.composition_profiles(),
             seeds=turn_updates.get("seeds"),

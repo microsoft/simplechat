@@ -60,6 +60,8 @@ class HandoffContainer(CosmosContainer):
                 rows = [row for row in rows if row.get(self.partition_field) == partition_key]
             elif not enable_cross_partition_query:
                 raise AssertionError("Cross-partition query required")
+            if "IS_DEFINED(c.metadata.case_conversation_search)" in query:
+                rows = [row for row in rows if "case_conversation_search" in (row.get("metadata") or {})]
             if "@kind" in values:
                 rows = [row for row in rows if row.get("kind") == values["@kind"]]
             if "@user" in values:

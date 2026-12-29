@@ -130,6 +130,35 @@ def test_tool_calls_and_microsoft_365_items_hide_their_content(world):
     ]
 
 
+def searched(*group_ids, cited=True):
+    return {
+        "metadata": {"case_conversation_search": {"group_ids": list(group_ids)}},
+        "case_conversation_citations": [
+            {"group_id": group_id, "cited": cited, "author_name": "SECRET", "conversation_id": "SECRET"}
+            for group_id in group_ids
+        ],
+    }
+
+
+def test_an_answer_from_this_workspaces_conversations_is_shown_without_saying_whose(world):
+    world.add_conversation("c1", USER, answer(**searched("gx")), answer("More.", **searched("gx", cited=False)))
+    shown = world.read()["messages"]
+    assert shown[1]["content"] == "It was Acme." and "SECRET" not in json.dumps(shown)
+    assert [entry["type"] for entry in shown[1]["citations"]] == ["case_conversation"]
+    assert shown[2]["citations"] == []
+
+
+@pytest.mark.parametrize("found", [searched("gy"), searched("gx", "gy"), {"metadata": {"case_conversation_search": {}}}])
+def test_what_was_said_in_another_workspace_is_withheld_from_the_first_search_of_it_on(world, found):
+    world.add_conversation(
+        "c1", USER, answer(), {**USER, "metadata": found["metadata"]}, answer("Dana said so.", **found),
+        {**USER, "content": "And again?"}, answer("As I said, Dana."),
+    )
+    shown = world.read()["messages"]
+    assert [entry.get("unavailable", False) for entry in shown] == [False, False, False, True, False, True]
+    assert "Dana" not in json.dumps(shown)
+
+
 def test_masked_text_stays_masked(world):
     world.add_conversation(
         "c1", {**USER, "metadata": {"masked": True}},

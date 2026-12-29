@@ -135,6 +135,7 @@ from functions_orchestration_registry import (
 from functions_orchestration_capability_allowlist import (
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_CASE_CONVERSATION_SEARCH,
     CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
 )
@@ -3347,6 +3348,13 @@ def run_conversation_capability(step, context, *, settings, user_id, emit=None, 
     )
 
 
+def run_case_conversation_search(step, context, *, settings, user_id, emit=None, cancel_requested=None):
+    """Search the conversations of the legal workspaces the person chose for this request."""
+    from functions_orchestration_case_conversations import search_for_step
+
+    return search_for_step(step, context, user_id=user_id, cancel_requested=cancel_requested)
+
+
 # Keyed by capability id, which is also each descriptor's declared ``adapter`` name, so the
 # executor can look an adapter up straight from the step's capability without a second map.
 ADAPTER_REGISTRY = {
@@ -3366,6 +3374,7 @@ ADAPTER_REGISTRY = {
     CAPABILITY_WORKFLOW_RUN: run_workflow_run,
     CAPABILITY_WORKFLOW_RESULTS: run_workflow_results,
     CAPABILITY_WORKFLOW_HANDOFF: run_workflow_handoff,
+    CAPABILITY_CASE_CONVERSATION_SEARCH: run_case_conversation_search,
     CAPABILITY_CONVERSATION_SEARCH: run_conversation_capability,
     CAPABILITY_CONVERSATION_READ: run_conversation_capability,
     CAPABILITY_CONVERSATION_SEND: run_conversation_capability,

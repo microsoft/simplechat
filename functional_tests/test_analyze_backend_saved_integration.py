@@ -51,6 +51,7 @@ from test_support.app_stubs import import_app_module, stubbed_config
 from content_screening import access as screening_access
 from content_screening import history as screening_history
 from content_screening.contracts import DocumentHeldError, ScreeningError
+from public_error_types import PublicError
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
@@ -63,6 +64,7 @@ result_storage = import_app_module("functions_workflow_result_store")
 tabular = import_app_module("functions_tabular_orchestration")
 deletion = import_app_module("functions_message_deletion")
 attempts = import_app_module("functions_orchestration_attempts")
+answers = import_app_module("functions_case_answer_policy")
 m365_citations = import_app_module("functions_m365_citations")
 
 
@@ -417,6 +419,10 @@ def chat(saved_chat, monkeypatch):
     namespace = {
         "asyncio": asyncio, "json": json, "logging": logging, "random": random, "uuid": uuid,
         "datetime": datetime, "time": time, "g": g, "has_request_context": has_request_context,
+        "CASE_CITATIONS": answers.CASE_CITATIONS, "CASE_SEARCH_USE": answers.CASE_SEARCH_USE,
+        "case_search_use": answers.case_search_use, "first_case_answer": answers.first_case_answer,
+        "requested_cases": answers.requested_cases, "PublicError": PublicError,
+        "note_case_conversations": lambda message, *_noted: message,
         "request": request, "session": session, "jsonify": jsonify,
         "initialize_m365_chat_context": m365_runtime.initialize_m365_chat_context,
         "get_m365_execution_context": m365_runtime.get_m365_execution_context,

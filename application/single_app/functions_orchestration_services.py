@@ -26,9 +26,9 @@ from functions_generated_export_registry import (
 )
 from functions_orchestration_output_store import OrchestrationOutputStore, OutputError
 from functions_orchestration_capability_allowlist import (
+    ANSWER_ONLY_CAPABILITIES,
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
 )
 from functions_orchestration_rendering import OrchestrationRenderingService, check_prepared_file_content
@@ -124,7 +124,7 @@ def admitted_result_aliases(record, results):
     for alias, value in values.items():
         InputBinding(existing_result=alias)
         reference = ResultRef.from_dict(value)
-        if reference.producer.capability_id == CAPABILITY_WORKFLOW_RESULTS:
+        if reference.producer.capability_id in ANSWER_ONLY_CAPABILITIES:
             # Discovery never stores one; a stored alias naming a saved workflow result fails closed.
             raise ResultContractError("result_reference_untrusted")
         try:
@@ -621,12 +621,13 @@ def discover_result_aliases(runs, results, *, documents_by_result=None, offered=
             # The same rule for a plan that waited for a saved workflow's run (from 1.0.331).
             continue
         if any(
-            type(step) is dict and step.get("capability_id") == CAPABILITY_WORKFLOW_RESULTS
+            type(step) is dict and step.get("capability_id") in ANSWER_ONLY_CAPABILITIES
             for step in (steps if type(steps) is list else ())
         ):
             # A run that read a stored workflow result offers no result to a later plan, even one
             # its read left no result for: its answer is masked with that workflow result, and an
-            # alias would carry text computed from it past that masking.
+            # alias would carry text computed from it past that masking. What was said in a case
+            # isn't kept for later plans either: they search again, under the checks of then.
             continue
         tasks = run.get("task_results") or {}
         if type(tasks) is not dict:
@@ -637,7 +638,7 @@ def discover_result_aliases(runs, results, *, documents_by_result=None, offered=
             if task.producer.step_id != step_id:
                 raise ResultContractError("result_producer_mismatch")
             parsed.append(task)
-        if any(task.producer.capability_id == CAPABILITY_WORKFLOW_RESULTS for task in parsed):
+        if any(task.producer.capability_id in ANSWER_ONLY_CAPABILITIES for task in parsed):
             continue
         for task in parsed:
             if task.producer.capability_id in (

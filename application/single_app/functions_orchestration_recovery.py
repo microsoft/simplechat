@@ -77,7 +77,7 @@ from functions_orchestration_registry import (
     external_effect_capability_ids,
     get_capability,
 )
-from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_RESULTS
+from functions_orchestration_capability_allowlist import ANSWER_ONLY_CAPABILITIES
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, PlanValidationError, build_failure,
     COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,
@@ -221,7 +221,8 @@ def _reuse_invalidated_by_rerun(record, retained, *, new_attempt=True, partial_p
 
     In a new attempt a ``workflow_results`` step also always runs again, and so does every
     step computed from it. The attempt reads the stored result as it is now, under the
-    access checks of now, instead of reusing text an earlier attempt read.
+    access checks of now, instead of reusing text an earlier attempt read. The same goes for a
+    ``case_conversation_search`` step: what may be read in a case can have changed.
 
     In a new attempt a step that finished without the chart or diagram the plan asked of it
     runs again too, with every step computed from it, so the attempt can make what the earlier
@@ -238,7 +239,7 @@ def _reuse_invalidated_by_rerun(record, retained, *, new_attempt=True, partial_p
     # A disabled read counts as well, so nothing computed from its earlier text is reused.
     reads = {
         step['step_id'] for step in record['plan'].get('steps') or []
-        if new_attempt and step['step_id'] in retained and step.get('capability_id') == CAPABILITY_WORKFLOW_RESULTS
+        if new_attempt and step['step_id'] in retained and step.get('capability_id') in ANSWER_ONLY_CAPABILITIES
     }
     redraws = {step_id for step_id in _redraw_step_ids(record) if new_attempt and step_id in retained}
     rerun = {step['step_id'] for step in steps} - retained

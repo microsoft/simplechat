@@ -546,6 +546,7 @@ def test_every_gather_capability_states_a_record_or_the_reason_it_has_none():
     }
     records = {
         "web_search", "url_fetch", "deep_research", "document_search", "conversation_search",
+        "case_conversation_search",
         "action_invoke", "agent_invoke",  # one record of each call they make
     }
     assert records.isdisjoint(executor.GATHERS_WITHOUT_RECORD)

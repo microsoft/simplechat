@@ -4926,6 +4926,7 @@ ADMIN_SETTINGS_FIELDS = {
                 {"value": "workflow_run", "label": "Run workflows"},
                 {"value": "workflow_results", "label": "Read workflow results"},
                 {"value": "workflow_handoff", "label": "Hand off large work"},
+                {"value": "case_conversation_search", "label": "Search case conversations"},
             ],
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },

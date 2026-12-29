@@ -24,6 +24,7 @@ This module is pure: it reads only the values it is given.
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from functions_case_answer_policy import CASE_CITATIONS, CASE_SEARCH_USE, searched_cases
 from functions_case_record_policy import case_records_enabled, keeps_case_record, parse_time
 
 CASE_READING_ENABLED_SETTING = "enable_legal_case_conversation_reading"
@@ -62,9 +63,9 @@ _PLAIN_METADATA = frozenset((
     "is_user_upload", "orchestration_turn_id", "orchestration_clarification_answers", "_orchestration_planning",
 ))
 # Read by the functions below, which decide what each one means.
-_CHECKED_FIELDS = frozenset(("hybrid_citations", "cited_hybrid_citations", "agent_citations"))
+_CHECKED_FIELDS = frozenset(("hybrid_citations", "cited_hybrid_citations", "agent_citations", CASE_CITATIONS))
 _CHECKED_METADATA = frozenset((
-    "workspace_search", "analyze", "compare", "document_action", "orchestration", "screening_sources",
+    "workspace_search", "analyze", "compare", "document_action", "orchestration", "screening_sources", CASE_SEARCH_USE,
 ))
 _SAFE_STEPS = frozenset(("compose", "web_search", "url_fetch", "deep_research", "generate_image", "render_file"))
 _DOCUMENT_STEPS = frozenset((
@@ -262,7 +263,8 @@ def message_sources(message, sources, owner_user_id):
     noted = {name for name, value in metadata.items() if value}
     if used - _PLAIN_FIELDS - _CHECKED_FIELDS or noted - _PLAIN_METADATA - _CHECKED_METADATA:
         return None
-    if sources is None:
+    cases = searched_cases(message)
+    if sources is None or cases is None:
         return None
     cited = [
         citation for name in ("hybrid_citations", "cited_hybrid_citations") for citation in _as_list(message.get(name))
@@ -270,6 +272,7 @@ def message_sources(message, sources, owner_user_id):
     if cited and not sources:
         return None
     named = {
+        *(("group", case_id) for case_id in cases),
         *(_citation_scope(citation, owner_user_id) for citation in cited),
         *(
             _recorded_scope(_mapping(source).get("screening_provenance"))
@@ -288,7 +291,9 @@ def message_sources(message, sources, owner_user_id):
     planned = _mapping(metadata.get("orchestration"))
     if planned and message.get("role") != "user":
         steps = _mapping(planned.get("plan_summary")).get("capabilities_used")
-        if not isinstance(steps, list) or set(steps) - _SAFE_STEPS - _DOCUMENT_STEPS:
+        if not isinstance(steps, list) or set(steps) - _SAFE_STEPS - _DOCUMENT_STEPS - {CASE_SEARCH_USE}:
+            return None
+        if CASE_SEARCH_USE in steps and not cases:
             return None
         if set(steps) & _DOCUMENT_STEPS and not sources:
             return None

@@ -23,6 +23,7 @@ from unittest.mock import Mock
 import pytest
 from flask import Blueprint, Flask, jsonify, request, session
 
+from functions_case_conversation_search import offers_case_search
 from functions_case_reading_policy import case_team_may_read
 from functions_case_record_policy import keeps_case_record
 from functions_ui_mode import get_ui_policy
@@ -73,6 +74,7 @@ def environment():
         "count_pending_safety_warnings": Mock(return_value=0),
         "documents_available": Mock(return_value=True),
         "keeps_case_record": keeps_case_record, "case_team_may_read": case_team_may_read,
+        "offers_case_search": offers_case_search,
         "ADMIN_NAV": [],
         # Bootstrap projects the administrator UI policy (7b4bad89f); with both settings
         # passed in, the real projection reads no storage.
@@ -161,6 +163,12 @@ def test_only_a_legal_workspace_that_keeps_a_case_record_is_marked(environment):
     assert environment.client.get("/api/v2/bootstrap").get_json()["scope"]["groups"] == [
         unmarked[0], {**unmarked[1], "keeps_case_record": True, "case_team_reads": True},
     ]
+    # Turning the search on offers it only to the workspace's Owner and Admins.
+    environment.namespace["get_settings"].return_value["enable_case_conversation_search"] = True
+    assert "can_search_conversations" not in environment.client.get(
+        "/api/v2/bootstrap").get_json()["scope"]["groups"][1]
+    environment.groups[1]["admins"] = ["viewer"]
+    assert environment.client.get("/api/v2/bootstrap").get_json()["scope"]["groups"][1]["can_search_conversations"] is True
 
 
 def test_deleted_active_group_is_not_echoed(environment):
