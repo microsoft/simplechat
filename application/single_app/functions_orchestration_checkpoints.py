@@ -59,6 +59,8 @@ INPUT_FIELDS = (
     'active_group_ids', 'active_group_id', 'active_public_workspace_ids',
     'gpt_model', 'public_workspace_selection',
 )
+# The one input that is not part of the request: the deployment the run's model was resolved to.
+RESOLVED_MODEL_FIELD = 'gpt_model'
 
 
 # Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS. It bounds what one
@@ -260,9 +262,10 @@ HOLDING_AGENT = 'agent'
 HOLDING_ACTION = 'action'
 HOLDING_SETTINGS = 'settings'
 
-# The code a run ends with when something it holds was changed or taken away.
+# The code a run ends with when something it holds was changed or taken away. Raised by
+# ``check_run_binding`` and nowhere else, so a run with one of them was ended by that comparison.
 HOLDING_FAILURE_CODES = {
-    HOLDING_MODEL: 'model_routing_changed',
+    HOLDING_MODEL: 'model_changed',
     HOLDING_AGENT: 'agent_changed',
     HOLDING_ACTION: 'action_changed',
     HOLDING_SETTINGS: 'settings_changed',
@@ -281,15 +284,20 @@ HOLDING_ARGUMENTS = {
 AGENT_DEFINITION_FIELDS = frozenset({
     'id', 'name', 'description', 'instructions', 'agent_type', 'is_global', 'is_group',
     'scope_type', 'scope_id', 'group_id', 'model_id', 'model_endpoint_id', 'model_provider',
-    'actions_to_load', 'assigned_knowledge', 'catalog_key',
+    'model_deployment', 'actions_to_load', 'assigned_knowledge', 'catalog_key',
 })
 AGENT_LABEL_FIELDS = frozenset({
     'display_name', 'scope_name', 'group_name', 'tags', 'icon', 'model_label', 'action_labels',
 })
 ACTION_DEFINITION_FIELDS = frozenset({
-    'action_ref', 'id', 'name', 'description', 'type', 'scope_type', 'scope_id', 'operation_capabilities',
+    'action_ref', 'id', 'name', 'description', 'type', 'scope_type', 'scope_id', 'operations_digest',
 })
 ACTION_LABEL_FIELDS = frozenset({'display_name', 'scope_label'})
+# What the caller who reads the catalog may use. A request and the scheduler can read it
+# differently, and it is judged when the step runs, so it is no part of what a run holds.
+ACTION_CALLER_FIELDS = frozenset({'operation_capabilities'})
+# Fields the entries have only since contract 2. Contract 1 hashed whole entries as they were.
+ENTRY_FIELDS_SINCE_CONTRACT_2 = frozenset({'model_deployment', 'operations_digest'})
 
 
 def _step_holding(step, context):
@@ -325,16 +333,21 @@ def run_holdings(context, plan, settings):
         if holding is not None:
             named[(holding['kind'], str(holding['ref']))] = holding
     return [
-        {'kind': HOLDING_MODEL, 'ref': HOLDING_MODEL, 'digest': fingerprint(
-            {key: model.get(key) for key in ('model_id', 'endpoint_id', 'provider', 'model_deployment')}
-        )},
+        {'kind': HOLDING_MODEL, 'ref': HOLDING_MODEL, 'digest': fingerprint({
+            **{key: model.get(key) for key in ('model_id', 'endpoint_id', 'provider', 'model_deployment')},
+            'answer_deployment': getattr(context, RESOLVED_MODEL_FIELD, None),
+        })},
         *(named[key] for key in sorted(named)),
         {'kind': HOLDING_SETTINGS, 'ref': HOLDING_SETTINGS, 'digest': _execution_settings_fingerprint(settings)},
     ]
 
 
 def record_binding_contract(record):
-    """The contract a saved run is bound by. One that is not bound yet takes the current contract."""
+    """The contract a saved run is bound by. One that is not bound yet takes the current contract.
+
+    A version that adds a contract 3 has to keep reading the records saved under contract 2, as
+    this one keeps reading contract 1: a run can wait across the upgrade.
+    """
     contract = record.get('binding_contract')
     if contract is not None:
         if type(contract) is not int or contract != BINDING_CONTRACT:
@@ -347,13 +360,26 @@ def _bound_contract(context):
     return getattr(context, 'binding_contract', None) or BINDING_CONTRACT
 
 
+def bound_to_everything_around(context):
+    """Whether this run was saved before 1.0.423, so a change to anything around it is a change to it."""
+    return _bound_contract(context) == 1
+
+
+def _entries_as_contract_1_saw_them(entries):
+    return [
+        {key: value for key, value in entry.items() if key not in ENTRY_FIELDS_SINCE_CONTRACT_2}
+        if isinstance(entry, dict) else entry for entry in entries or []
+    ]
+
+
 def _context_binding_payload(context, plan, settings):
-    if _bound_contract(context) == 1:
+    if bound_to_everything_around(context):
         return _everything_around_payload(context, plan, settings)
     return {
         'binding_contract': BINDING_CONTRACT,
         'plan': effective_plan(plan),
-        'inputs': _bound_inputs(context),
+        # The resolved model is one of the holdings, so a changed model is named as that.
+        'inputs': {key: value for key, value in _bound_inputs(context).items() if key != RESOLVED_MODEL_FIELD},
         'plan_contract_version': 2,
         'final_response': plan.get('final_response'),
         'holdings': run_holdings(context, plan, settings),
@@ -378,8 +404,8 @@ def _everything_around_payload(context, plan, settings):
         'inputs': _bound_inputs(context),
         'model': {key: model.get(key) for key in ('model_id', 'endpoint_id', 'provider', 'model_deployment')},
         'memory_digest': _memory_fingerprint(getattr(context, 'memory_context', None)),
-        'agent_catalog_digest': fingerprint(getattr(context, 'agent_catalog', []) or []),
-        'action_catalog_digest': fingerprint(bound_action_catalog(context)),
+        'agent_catalog_digest': fingerprint(_entries_as_contract_1_saw_them(getattr(context, 'agent_catalog', None))),
+        'action_catalog_digest': fingerprint(_entries_as_contract_1_saw_them(bound_action_catalog(context))),
         'settings_digest': _execution_settings_fingerprint(settings),
         'plan_contract_version': 2,
         'final_response': plan.get('final_response'),
@@ -625,13 +651,15 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
     for argument in (COMPOSE_WORKFLOWS_ARGUMENT, COMPOSE_RUN_RESULT_ARGUMENT):
         if step['capability_id'] == 'compose' and argument not in arguments:
             capability_binding['inputs'] = _compose_inputs_without(capability_binding.get('inputs'), argument)
-    around = _bound_contract(context) == 1
+    around = bound_to_everything_around(context)
     holding = None if around else _step_holding(step, context)
     return fingerprint({
         'plan_contract_version': 2,
         'step': effective_plan({'planner_contract_version': 2, 'steps': [step]})[0],
         'inputs': references,
-        'request': {key: getattr(context, key, None) for key in INPUT_FIELDS},
+        'request': {
+            key: getattr(context, key, None) for key in INPUT_FIELDS if around or key != RESOLVED_MODEL_FIELD
+        },
         'model': {key: model.get(key) for key in ('model_id', 'endpoint_id', 'provider', 'model_deployment')},
         **({'memory_digest': _memory_fingerprint(getattr(context, 'memory_context', None))} if around else {}),
         'settings_digest': _execution_settings_fingerprint(settings or {}),
@@ -645,13 +673,13 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
             output['profile']: context.composition_profiles.get(output['profile'])
             for output in step['outputs'] if 'profile' in output
         },
-        'capability_catalog': ([holding] if holding is not None else []) if not around else [
+        'capability_catalog': ([holding] if holding is not None else []) if not around else _entries_as_contract_1_saw_them([
             entry for entry in (getattr(context, 'agent_catalog', None) or [])
             if step['capability_id'] == 'agent_invoke' and entry.get('name') == arguments.get('agent_name')
         ] + [
             entry for entry in (getattr(context, 'action_catalog', None) or [])
             if step['capability_id'] == 'action_invoke' and entry.get('action_ref') == arguments.get('action_ref')
-        ],
+        ]),
         'sources': sorted(
             [
                 {key: source.get(key) for key in (

@@ -165,12 +165,17 @@ def _refuse_admission(modules, monkeypatch, reason):
     return refused
 
 
-def test_an_attempt_whose_saved_context_changed_ends_instead_of_waiting(real_http_harness, modules, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("reason", [
+    "recovery_changed", "model_changed", "agent_changed", "action_changed", "settings_changed",
+])
+def test_an_attempt_whose_saved_context_changed_ends_instead_of_waiting(
+    real_http_harness, modules, monkeypatch, reason,  # noqa: F811
+):
     print("Testing an attempt admission refuses for a changed context ends as a failure...")
     runtime = real_http_harness
     harness = runtime.harness
     record = _failing_turn(harness)
-    refused = _refuse_admission(modules, monkeypatch, "recovery_changed")
+    refused = _refuse_admission(modules, monkeypatch, reason)
     _run(runtime, record["id"])
 
     def ended():

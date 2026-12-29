@@ -650,7 +650,7 @@ exception remains server-side in `__cause__`.
 | `checkpoint_invalid` | Saved identity, structure, digest or provenance is invalid. |
 | `context_unavailable` | The conversation authorizer denied access, recovery data was deleted, or the inherited run is unavailable to the caller. |
 | `recovery_changed` | The plan, the request or checkpoint lineage no longer match. |
-| `agent_changed`, `action_changed`, `settings_changed`, `model_routing_changed` | Something the run holds was changed or taken away. No retry is offered, because it would hold the same thing. |
+| `model_changed`, `agent_changed`, `action_changed`, `settings_changed` | Something the run holds was changed or taken away. A run that ended with one of these offers no retry, also when the change is undone later. |
 | `ownership_lost` | The current execution no longer owns its guarded writes. |
 | `result_unavailable` | Ownership, producer or integrity validation failed, or a document the step reads as an input is denied or held; no preview may replace it. |
 

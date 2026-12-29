@@ -7,14 +7,16 @@ Implemented in: 1.0.423
 
 A saved run is bound to what it is (its plan and request) and to what it holds (its model, the
 agents and actions its steps name, and the settings it runs under). This test ensures that:
-1. Reading an unchanged agent or action twice gives one digest, and every catalog field is placed
-   as part of the definition or as a label.
+1. Reading an unchanged agent or action of any kind twice gives one digest, whoever reads it, and
+   every catalog field is placed as part of the definition, as a label or as what the reader may use.
 2. Every capability whose step names an agent or an action is a holding.
 3. A change to anything else around a waiting run, such as a saved memory, does not end it: at a
    scheduler tick, at a clicked retry and at the start of the attempt that follows.
 4. A change to something it holds ends it with a code that says which kind, and no retry that
    could not work is offered.
 5. A run saved before 1.0.423 keeps the comparison it was saved with.
+6. The codes for something held are raised by that comparison only, and a workflow's task that ends
+   with one says which and stays open to another try.
 
 Real routes, leases, checkpoints, scheduler ticks and retained results run. Only storage transport,
 model calls and what the gather steps read are doubled.
@@ -22,6 +24,7 @@ model calls and what the gather steps read are doubled.
 
 import ast
 import importlib
+import json
 import os
 import sys
 from copy import deepcopy
@@ -29,11 +32,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from flask import session
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_dependency_recovery import durable, fail_first  # noqa: E402,F401
 from test_orchestration_dependency_runtime import compose, runtime  # noqa: E402,F401
+from test_support.orchestration_catalog_storage import CATALOG_SETTINGS, USER, CatalogStorage  # noqa: E402
 from test_support.orchestration_recovery import RECOVERY_AGENT, RecoveryFixture, frames  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
@@ -150,7 +155,9 @@ def _step_stamp(checkpoints, step, context):
      'agent_changed', ('agent', 'withdrawn')),
     ({'action_catalog': [{**ACTION, 'type': 'sql'}]}, SETTINGS, 'action_changed', ('action', 'replaced')),
     ({'action_catalog': []}, SETTINGS, 'action_changed', ('action', 'withdrawn')),
-    ({'model_context': {'model_id': 'm2'}}, SETTINGS, 'model_routing_changed', ('model', 'replaced')),
+    ({'model_context': {'model_id': 'm2'}}, SETTINGS, 'model_changed', ('model', 'replaced')),
+    # The deployment the model was resolved to is the model, not a part of the request.
+    ({'gpt_model': 'd2'}, SETTINGS, 'model_changed', ('model', 'replaced')),
     ({}, {'enable_user_workspace': False}, 'settings_changed', ('settings', 'replaced')),
 ])
 def test_a_change_to_what_a_run_holds_ends_it_by_kind(runtime, changes, settings, code, finding):  # noqa: F811
@@ -235,6 +242,36 @@ def test_a_run_saved_before_the_upgrade_keeps_its_comparison(runtime):  # noqa: 
     assert _step_stamp(checkpoints, PLAN['steps'][0], context) == BEFORE_UPGRADE_STEP
     assert _refusal(checkpoints, record, _context(memory_context=None)) == ('recovery_changed', None)
     assert _refusal(checkpoints, record, _context(agent_catalog=[RECOVERY_AGENT])) == ('recovery_changed', None)
+    assert _refusal(checkpoints, record, _context(gpt_model='d2')) == ('recovery_changed', None)
+    # The catalogs give two fields more since 1.0.423. That version never saw them.
+    now = _context(
+        agent_catalog=[{**entry, 'model_deployment': 'd1'} for entry in context.agent_catalog],
+        action_catalog=[{**entry, 'operations_digest': 'x'} for entry in context.action_catalog],
+    )
+    assert checkpoints.check_run_binding(record, now, PLAN, SETTINGS, stage='test') == BEFORE_UPGRADE_BINDING
+    assert _step_stamp(checkpoints, PLAN['steps'][0], now) == BEFORE_UPGRADE_STEP
+    action = [_step_stamp(checkpoints, PLAN['steps'][1], item) for item in (now, _plain(context))]
+    assert action[0] == action[1]
+
+
+def _plain(context):
+    context.binding_contract = 1
+    return context
+
+
+def test_a_finished_step_is_held_to_the_agent_or_action_it_named(runtime):  # noqa: F811
+    """The stamp of a step differs with what the step named, and with the model, and with nothing else held."""
+    checkpoints = runtime.checkpoints
+    agent_step, action_step = PLAN['steps'][:2]
+    edited_agent = {'agent_catalog': [{**RECOVERY_AGENT, 'instructions': 'New.'}, OTHER_AGENT]}
+    edited_action = {'action_catalog': [{**ACTION, 'description': 'New.'}]}
+
+    def changed(step, **changes):
+        return _step_stamp(checkpoints, step, _context(**deepcopy(changes))) != _step_stamp(checkpoints, step, _context())
+
+    assert changed(agent_step, **edited_agent) and not changed(agent_step, **edited_action)
+    assert changed(action_step, **edited_action) and not changed(action_step, **edited_agent)
+    assert changed(agent_step, model_context={'model_id': 'm2'})
 
 
 def test_the_contract_of_a_run(runtime):  # noqa: F811
@@ -357,63 +394,108 @@ def world():
         yield fixture
 
 
-def _stored_agent(**changes):
+def _entry_digest(checkpoints, kind, entry):
+    """The digest a run holds of one catalog entry that a step names."""
+    if kind == 'agents':
+        plan, context = _plan(('agent_invoke', {'agent_name': entry['name'], 'task': 'T'}, True)), {'agent_catalog': [entry]}
+    else:
+        plan, context = _plan(('action_invoke', {'action_ref': entry['action_ref'], 'task': 'T'}, True)), {
+            'action_catalog': [entry]}
+    [held] = [item for item in checkpoints.run_holdings(_context(**context), plan, {}) if item['kind'] in ('agent', 'action')]
+    return held['digest']
+
+
+@pytest.fixture
+def storage(world):
+    return CatalogStorage(world.monkeypatch, {**world.settings, **deepcopy(CATALOG_SETTINGS)})
+
+
+def _digests(checkpoints, read):
+    agents, actions = read
     return {
-        'id': 'agent1', 'name': 'field-agent', 'display_name': 'Field agent', 'description': 'Reads readings.',
-        'instructions': 'Read them.', 'agent_type': 'local', 'actions_to_load': ['action1'],
-        'tags': ['Field'], 'icon': {'kind': 'bootstrap', 'value': 'bi-stars'}, 'model_id': 'm1',
-        'other_settings': {'assigned_knowledge': {'enabled': True, 'document_ids': ['d2', 'd1'], 'tags': ['b', 'a']}},
-        **changes,
+        **{entry['id']: _entry_digest(checkpoints, 'agents', entry) for entry in agents},
+        **{entry['id']: _entry_digest(checkpoints, 'actions', entry) for entry in actions},
     }
 
 
-def test_an_unchanged_agent_is_read_the_same_twice(world):
-    catalog = importlib.import_module('functions_agent_catalog')
+AGENT_IDS = {'pa1', 'pa2', 'pa3', 'ga1', 'ga2', 'gr1'}
+ACTION_IDS = {
+    'p-openapi', 'p-sql', 'p-mail', 'g-openapi', 'g-graph', 'g-calendar', 'g-mail', 'g-onedrive', 'g-sharepoint',
+    'gr-openapi',
+}
+
+
+@pytest.mark.m365_enterprise_policy
+def test_every_field_of_every_kind_of_entry_is_placed(storage):
     checkpoints = importlib.import_module('functions_orchestration_checkpoints')
-    stored = {'agent': _stored_agent(), 'actions': {'action1': 'Lookup'}}
-    world.monkeypatch.setattr(catalog, 'ensure_migration_complete', lambda *a, **k: None)
-    world.monkeypatch.setattr(catalog, 'get_personal_agents', lambda *a, **k: [deepcopy(stored['agent'])])
-    world.monkeypatch.setattr(catalog, '_build_model_label_map', lambda *a, **k: {})
-    world.monkeypatch.setattr(catalog, '_build_action_label_map', lambda *a, **k: dict(stored['actions']))
-    settings = {'allow_user_agents': True}
-    plan = _plan(('agent_invoke', {'agent_name': 'field-agent', 'task': 'T'}, True))
-
-    def digest():
-        entries = catalog.build_accessible_agent_catalog('owner', settings=settings)
-        assert set(entries[0]) == checkpoints.AGENT_DEFINITION_FIELDS | checkpoints.AGENT_LABEL_FIELDS
-        return checkpoints.run_holdings(_context(agent_catalog=entries), plan, {})[1]['digest']
-
-    first = digest()
-    assert first and digest() == first
-    # Renaming an action the agent uses changes a label of the agent, not the agent.
-    stored['actions'] = {'action1': 'Find a record'}
-    assert digest() == first
-    stored['agent'] = _stored_agent(instructions='Read them twice.')
-    assert digest() != first
-
-
-def test_an_unchanged_action_is_read_the_same_twice(world):
-    catalog = importlib.import_module('functions_action_catalog')
-    checkpoints = importlib.import_module('functions_orchestration_checkpoints')
-    stored = {'id': 'action1', 'name': 'lookup', 'displayName': 'Lookup', 'description': 'Finds a record.',
-              'type': 'openapi', 'metadata': {}, 'additionalFields': {}, 'user_id': 'owner', '_etag': '1', '_ts': 1}
-
-    def entry():
-        return catalog._descriptor(deepcopy(stored), 'personal', 'owner', 'Personal')
-
-    def digest(item):
-        plan = _plan(('action_invoke', {'action_ref': item['action_ref'], 'task': 'T'}, True))
-        return checkpoints.run_holdings(_context(action_catalog=[item]), plan, {})[1]['digest']
-
-    first = digest(entry())
-    assert set(entry()) | {'operation_capabilities'} == (
-        checkpoints.ACTION_DEFINITION_FIELDS | checkpoints.ACTION_LABEL_FIELDS
+    agents, actions = storage.read()
+    assert {entry['id'] for entry in agents} == AGENT_IDS and {entry['id'] for entry in actions} == ACTION_IDS
+    agent_fields = checkpoints.AGENT_DEFINITION_FIELDS | checkpoints.AGENT_LABEL_FIELDS
+    action_fields = (
+        checkpoints.ACTION_DEFINITION_FIELDS | checkpoints.ACTION_LABEL_FIELDS | checkpoints.ACTION_CALLER_FIELDS
     )
-    # Storage metadata of a save that changed nothing is not part of the entry.
-    stored.update(_etag='2', _ts=2)
-    assert first and digest(entry()) == first
-    stored['description'] = 'Finds and changes a record.'
-    assert digest(entry()) != first
+    assert set().union(*agents) == agent_fields and set().union(*actions) == action_fields
+    # No address, key or other configuration is in an entry: the planner and the page are given them.
+    assert not [value for value in ('https://', 'secret-name', '.example.test') if value in json.dumps([agents, actions])]
+
+
+@pytest.mark.m365_enterprise_policy
+def test_an_unchanged_agent_or_action_is_read_the_same_twice(storage):
+    """Also after a save that changed only storage metadata: every read here has new metadata."""
+    checkpoints = importlib.import_module('functions_orchestration_checkpoints')
+    first = _digests(checkpoints, storage.read())
+    assert set(first) == AGENT_IDS | ACTION_IDS and all(first.values())
+    assert _digests(checkpoints, storage.read()) == first
+    # Renaming an action the agent uses changes a label of the agent, not the agent.
+    storage.stored('actions', 'p-openapi')['displayName'] = 'Another label'
+    assert _digests(checkpoints, storage.read()) == first
+
+
+@pytest.mark.m365_enterprise_policy
+@pytest.mark.parametrize('kind, name, change', [
+    ('agents', 'pa1', {'instructions': 'Read them twice.'}),
+    ('agents', 'gr1', {'actions_to_load': []}),
+    ('agents', 'pa2', {'azure_openai_gpt_deployment': 'another-model'}),
+    ('agents', 'pa3', {'azure_agent_apim_gpt_deployment': 'another-model'}),
+    ('actions', 'g-openapi', {'description': 'Finds and changes a record.'}),
+    ('actions', 'g-graph', None),
+])
+def test_a_changed_definition_is_another_one(storage, kind, name, change):
+    checkpoints = importlib.import_module('functions_orchestration_checkpoints')
+    first = _digests(checkpoints, storage.read())
+    if name == 'g-graph':
+        change = _one_operation_off(storage.stored('actions', name))
+    storage.stored(kind, name).update(change)
+    now = _digests(checkpoints, storage.read())
+    assert now[name] != first[name]
+    assert {key for key in first if now[key] != first[key]} == {name}
+
+
+def _one_operation_off(action):
+    """The same Microsoft 365 action with the first of its operations turned off."""
+    runtime_module = importlib.import_module('functions_m365_enterprise')
+    names = runtime_module.orchestration_m365_manifest(deepcopy(action))['enabled_functions']
+    assert len(names) > 1
+    return {'enabled_functions': names[1:]}
+
+
+@pytest.mark.m365_enterprise_policy
+@pytest.mark.parametrize('has_role', [True, False], ids=['with the role', 'without the role'])
+def test_a_held_action_is_the_same_for_a_request_and_for_the_scheduler(world, storage, has_role):
+    """With the M365User requirement on, the two readers may use different operations of it."""
+    checkpoints = importlib.import_module('functions_orchestration_checkpoints')
+    storage.settings['require_member_of_m365_user'] = True
+    roles = [importlib.import_module('functions_settings').M365_USER_APP_ROLE] if has_role else []
+    with world.app.test_request_context('/'):
+        session['user'] = {'oid': USER, 'roles': roles}
+        request = storage.read(roles=roles)
+    scheduler = storage.read()
+    offered, listed = (
+        {entry['id']: entry.get('operation_capabilities') for entry in read[1]} for read in (request, scheduler)
+    )
+    assert 'g-graph' in offered and (offered['g-graph'] == listed['g-graph']) is has_role
+    in_request, by_scheduler = _digests(checkpoints, request), _digests(checkpoints, scheduler)
+    assert in_request == {key: by_scheduler[key] for key in in_request}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -467,6 +549,53 @@ def test_a_change_to_what_it_holds_ends_a_waiting_run_and_offers_no_retry(world,
     assert world.calls == ['a', 'b', 'c']
 
 
+@pytest.mark.parametrize('deployment, model, code', [
+    ('gpt-4o-mini', 'gpt-4o-mini', 'model_changed'),
+    # The run still answers on the deployment it holds. What the settings say of it is a setting.
+    ('gpt-4o', 'gpt-4.1', 'settings_changed'),
+])
+def test_a_changed_model_ends_a_waiting_run_by_that_name(world, deployment, model, code):
+    assert world.start(waits=True)['status'] == 'waiting'
+    world.settings['gpt_model'] = {'selected': [{
+        'deploymentName': deployment, 'modelName': model, 'responseLength': 1024,
+    }]}
+    ended = world.tick()
+    assert ended['status'] == 'failed' and ended['failure']['code'] == code
+    recovery = world.detail(RUN_ID)['recovery']
+    assert (recovery['eligible'], recovery['reason_code']) == (False, code)
+
+
+@pytest.mark.parametrize('code, offered', [
+    ('model_changed', False), ('agent_changed', False), ('action_changed', False), ('settings_changed', False),
+    # What an earlier check of the model found can be put right, and the same retry then works.
+    ('model_routing_changed', True),
+])
+def test_retry_is_offered_by_what_ended_the_run(world, code, offered):
+    failures = importlib.import_module('functions_orchestration_failures')
+    assert world.start(waits=False)['status'] == 'failed'
+    record = world.runs.items[(world.conversation_id, RUN_ID)]
+    record['failure'] = failures.build_failure(code)
+    recovery = world.detail(RUN_ID)['recovery']
+    assert recovery['eligible'] is offered
+    assert offered or (recovery['reason_code'], recovery['message']) == (code, failures.FAILURE_MESSAGES[code])
+
+
+def test_a_continuation_compares_the_run_again_when_it_takes_it_up(world):
+    """An agent edited after the first comparison of a pass, before its checkpoints are taken up."""
+    continuation = importlib.import_module('functions_orchestration_continuation')
+    assert world.start(waits=True)['status'] == 'waiting'
+    real, taken = continuation.ContinuationCheckpoints.__init__, []
+
+    def edited_meanwhile(checkpoints, record, context, *args, **kwargs):
+        taken.append(record['id'])
+        context.agent_catalog = [{**RECOVERY_AGENT, 'instructions': 'New.'}, OTHER_AGENT]
+        return real(checkpoints, record, context, *args, **kwargs)
+
+    world.monkeypatch.setattr(continuation.ContinuationCheckpoints, '__init__', edited_meanwhile)
+    ended = world.tick()
+    assert taken == [RUN_ID] and ended['status'] == 'failed' and ended['failure']['code'] == 'agent_changed'
+
+
 def test_an_agent_added_while_a_run_waits_does_not_end_it(world):
     assert world.start(waits=True)['status'] == 'waiting'
     world.agents.append({**OTHER_AGENT, 'id': 'agent3', 'name': 'ThirdAgent', 'catalog_key': 'global:global:agent3'})
@@ -501,6 +630,80 @@ def test_a_memory_change_does_not_refuse_a_retry_or_its_attempt(world):
     assert world.calls == ['a', 'b', 'b', 'c'], 'The finished step is reused.'
 
 
+def _failed_check(world):
+    """A run whose answer was written and whose check was unavailable, as the person sees it."""
+    world.settings.update({
+        'enable_chat_orchestration_completeness_check': True, 'enable_chat_orchestration_reactive_loop': False,
+    })
+    world.waits, world.fail_b = False, False
+    plan = world.plan_attempt()
+    world.harness.claim_replies = ['Not a report'] * 8
+    world.run_attempt(plan)
+    world.harness.claim_replies = []
+    record = world.record()
+    assert record['status'] == 'failed' and record['failure']['code'] == 'completeness_unavailable'
+    assert world.detail(RUN_ID)['recovery']['retry_scope'] == 'check'
+    return record
+
+
+@pytest.mark.parametrize('memories', [[OLD_MEMORY, NEW_MEMORY], [NEW_MEMORY], []], ids=['added', 'changed', 'removed'])
+def test_a_clicked_check_retry_finishes_after_a_memory_change(world, memories):
+    _failed_check(world)
+    calls = list(world.calls)
+    checks = []
+    composition = importlib.import_module('functions_orchestration_composition')
+    real_check = composition.check_and_correct
+
+    def check(candidate, **kwargs):
+        checks.append((candidate, kwargs['evidence'], kwargs['saved_state']))
+        return real_check(candidate, **kwargs)
+
+    world.monkeypatch.setattr(composition, 'check_and_correct', check)
+    world.memories = memories
+    prepared = world.retry(RUN_ID)
+    assert prepared.status_code == 200, prepared.get_data(as_text=True)
+    child = prepared.get_json()['run']
+    world.run_attempt(child['plan'])
+    ended = world.record(child['run_id'])
+    assert ended['status'] == 'completed', ended.get('failure')
+    assert world.calls == calls, 'No finished step ran again.'
+    # The saved check was gone on from, for the answer that was already written.
+    (candidate, evidence, saved), = checks
+    assert saved and saved['original'] == candidate
+    # The memories as they stand are what it is checked with.
+    given = json.dumps(evidence.get('saved_memory') or [])
+    assert (OLD_MEMORY in given, NEW_MEMORY in given) == (OLD_MEMORY in memories, NEW_MEMORY in memories)
+
+
+def test_a_check_retry_of_a_run_saved_before_the_upgrade_keeps_its_comparison(world):
+    checkpoints = importlib.import_module('functions_orchestration_checkpoints')
+    world.monkeypatch.setattr(checkpoints, 'BINDING_CONTRACT', 1)
+    assert 'binding_contract' not in _failed_check(world)
+    world.monkeypatch.setattr(checkpoints, 'BINDING_CONTRACT', 2)
+    world.memories = [NEW_MEMORY]
+    refused = world.retry(RUN_ID)
+    assert refused.status_code == 409
+    assert refused.get_json()['recovery']['reason_code'] == 'recovery_changed'
+    # Refused before anything started, so the same retry is good once the memory is as it was.
+    world.memories = [OLD_MEMORY]
+    prepared = world.retry(RUN_ID)
+    assert prepared.status_code == 200, prepared.get_data(as_text=True)
+    child = prepared.get_json()['run']
+    composition = importlib.import_module('functions_orchestration_composition')
+    real_check, checks = composition.check_and_correct, []
+
+    def check(candidate, **kwargs):
+        checks.append((kwargs['read_when_used'], 'saved_memory' in kwargs['evidence'], bool(kwargs['saved_state'])))
+        return real_check(candidate, **kwargs)
+
+    world.monkeypatch.setattr(composition, 'check_and_correct', check)
+    world.run_attempt(child['plan'])
+    ended = world.record(child['run_id'])
+    assert ended['status'] == 'completed' and 'binding_contract' not in ended
+    # The digest that version saved has the memories in it, so they are left in when it is compared.
+    assert checks == [((), True, True)]
+
+
 def test_a_retry_after_its_agent_changed_is_refused_with_the_reason(world):
     failures = importlib.import_module('functions_orchestration_failures')
     assert world.start(waits=False)['status'] == 'failed'
@@ -512,11 +715,78 @@ def test_a_retry_after_its_agent_changed_is_refused_with_the_reason(world):
     assert body['error'] == body['recovery']['message'] == failures.FAILURE_MESSAGES['agent_changed']
 
 
+def test_a_refusal_says_whether_it_can_pass_later(world):
+    assert world.start(waits=False)['status'] == 'failed'
+    assert 'can_pass_later' not in world.detail(RUN_ID)['recovery']
+    errors = importlib.import_module('functions_orchestration_checkpoint_errors')
+    refused_with = {}
+    for code in ('checkpoint_storage_unavailable', 'result_commit_unconfirmed', 'agent_changed', 'recovery_changed'):
+        with world.monkeypatch.context() as patched:
+            def refuse(*args, code=code, **kwargs):
+                raise errors.CheckpointError(code)
+            patched.setattr(world.route, '_validate_retry_context', refuse)
+            body = world.retry(RUN_ID).get_json()
+        assert body['recovery']['eligible'] is False and body['recovery']['reason_code'] == code
+        refused_with[code] = body['recovery']['can_pass_later']
+    assert refused_with == {
+        'checkpoint_storage_unavailable': True, 'result_commit_unconfirmed': True,
+        'agent_changed': False, 'recovery_changed': False,
+    }
+    # The attempt that still waits says so too, before anyone asks for a retry.
+    record = world.runs.items[(world.conversation_id, RUN_ID)]
+    record['status'] = 'waiting'
+    record['execution_steps'][-1]['status'] = 'waiting'
+    waiting = world.detail(RUN_ID)['recovery']
+    assert (waiting['reason_code'], waiting['can_pass_later']) == ('result_not_ready', True)
+
+
 def test_an_attempt_refused_for_a_holding_is_ended_not_handed_back(world):
     """The server's own next attempt, refused when it starts, would be refused every time."""
     follow = importlib.import_module('functions_orchestration_attempt_follow')
     codes = importlib.import_module('functions_orchestration_checkpoints').HOLDING_FAILURE_CODES
     assert {('recovery_unavailable', code) for code in codes.values()} <= follow.ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT
+
+
+def test_only_the_comparison_raises_a_code_for_something_held(runtime):  # noqa: F811
+    """A run with such a code was ended by the comparison, so what its reader says of it is true.
+
+    Every string constant of the modules that plan, run and continue a run equal to one of the
+    codes, except where it names the rule of another failure. The comparison maps the kinds to them,
+    and the failure vocabulary has their sentences.
+    """
+    codes = set(runtime.checkpoints.HOLDING_FAILURE_CODES.values())
+    assert codes == {'model_changed', 'agent_changed', 'action_changed', 'settings_changed'}
+    named = set()
+    for path in [
+        *APP.glob('functions_orchestration_*.py'), *APP.glob('functions_workflow_*.py'),
+        APP / 'functions_task_completeness.py', APP / 'functions_turn_follow_through.py',
+        APP / 'functions_claim_check.py', APP / 'route_backend_orchestration.py',
+    ]:
+        tree = ast.parse(path.read_text(encoding='utf-8-sig'))
+        rules = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.keyword) and node.arg == 'rule'}
+        if any(
+            isinstance(node, ast.Constant) and node.value in codes and id(node) not in rules for node in ast.walk(tree)
+        ):
+            named.add(path.name)
+    assert named == {'functions_orchestration_checkpoints.py', 'functions_orchestration_failures.py'}
+
+
+@pytest.mark.parametrize('kind', ['model', 'agent', 'action', 'settings'])
+def test_a_workflow_task_ended_for_something_held_says_which_and_can_be_tried_again(world, kind):
+    failures = importlib.import_module('functions_orchestration_failures')
+    execution = importlib.import_module('functions_workflow_chat_execution')
+    policy = importlib.import_module('functions_workflow_policy_errors')
+    code = importlib.import_module('functions_orchestration_checkpoints').HOLDING_FAILURE_CODES[kind]
+    record = {'id': 'run-1', 'status': 'failed', 'started_at': '2026-12-28T00:00:00+00:00',
+              'failure': failures.build_failure(code)}
+    error = execution._chat_run_failure(record)
+    assert (error.code, str(error)) == (code, failures.FAILURE_MESSAGES[code])
+    assert error.retryable is True
+    # What the workflow run keeps of it, and shows.
+    kept = policy.workflow_task_failure(error, task_effect='none')
+    assert kept == policy.safe_workflow_failure_summary(kept)
+    assert (kept['error_code'], kept['error']) == (code, failures.FAILURE_MESSAGES[code])
+    assert kept['terminal_failure'] is False
 
 
 if __name__ == '__main__':

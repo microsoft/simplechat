@@ -900,6 +900,15 @@ def _partial_input_continuation_plan(record):
     return plan
 
 
+# Why a retry is refused now although the same retry may be accepted later: the attempt is still
+# running, it waits for a result, or who holds it or its storage could not be settled yet. Every
+# other refusal stays until the person does something else.
+RETRY_REFUSALS_THAT_CAN_PASS = frozenset({
+    'execution_live', 'result_not_ready', 'result_commit_unconfirmed', 'ownership_lost',
+    'checkpoint_storage_unavailable',
+})
+
+
 def recovery_projection(record):
     """Pure, read-only hints; POST revalidates every fact before publication."""
     run_id = record.get('run_id') or record.get('id')
@@ -965,8 +974,9 @@ def recovery_projection(record):
     elif (record.get('failure') or {}).get('code') == 'context_unavailable':
         reason, message = 'context_unavailable', build_failure('context_unavailable')['message']
     elif (record.get('failure') or {}).get('code') in HOLDING_FAILURE_CODES.values():
-        # Something the run held was changed or taken away, and a retry would hold the same thing
-        # (from 1.0.423). Only a new request takes it as it is now.
+        # Something the run held was changed or taken away, and a retry holds what the run held
+        # (from 1.0.423). A new request takes it as it is now. Retry stays off when the change is
+        # undone later: this reads the saved failure, not what is there now.
         reason = record['failure']['code']
         message = build_failure(reason)['message']
     elif any(not step.get('checkpoint_available') for step in steps if step.get('step_id') in reused):
@@ -1041,6 +1051,7 @@ def recovery_projection(record):
         'expected_version': record.get('recovery_version'),
         'source_run_id': run_id, 'retry_step_ids': retry, 'reused_step_ids': reused,
         'requires_confirmation': uncertain,
+        **({'can_pass_later': True} if reason in RETRY_REFUSALS_THAT_CAN_PASS else {}),
         **({'retry_scope': 'check'} if check_only else {}),
         **({'can_use_available_information': True} if can_use_available else {}),
         **({'revised_plan_ready': True} if revised_ready else {}),
@@ -2297,7 +2308,10 @@ def prepare_retry(
         if not recovery['eligible'] or set(payloads) != set(recovery['reused_step_ids']):
             raise CheckpointError(recovery['reason_code'] or 'checkpoint_invalid')
     except CheckpointError as exc:
-        blocked = {**recovery, 'eligible': False, 'reason_code': exc.code, 'message': exc.failure['message']}
+        blocked = {
+            **recovery, 'eligible': False, 'reason_code': exc.code, 'message': exc.failure['message'],
+            'can_pass_later': exc.code in RETRY_REFUSALS_THAT_CAN_PASS,
+        }
         if exc.code == 'checkpoint_storage_unavailable':
             raise RecoveryError(
                 exc.failure['message'], code=exc.code, status_code=503, recovery=blocked,

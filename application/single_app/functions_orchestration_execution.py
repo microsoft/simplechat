@@ -2994,7 +2994,8 @@ class HarnessExecution:
                     self._validate_capabilities()
                     if self.record.get("execution_binding"):
                         # Before the plan is validated against what is offered now: a removed
-                        # agent or action ends the run by that name (from 1.0.423).
+                        # agent or action ends the run by that name (from 1.0.423). Imported here
+                        # because recovery needs the initialized application containers.
                         from functions_orchestration_recovery import checked_run_binding
 
                         checked_run_binding(

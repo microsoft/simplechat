@@ -3,7 +3,8 @@
 // Implemented in: 1.0.423
 // Executes the real orchestration store and controller for a retry the server refuses. When the
 // server says the saved attempt cannot be retried, the page shows the server's reason. Before, it
-// told the person to check the saved status and try again, which would be refused the same way.
+// told the person to check the saved status and try again, which would be refused the same way. A
+// refusal the server marks as one that can pass later still says that.
 // Only HTTP is simulated.
 
 import assert from 'node:assert/strict';
@@ -60,6 +61,17 @@ test('a refused retry shows why the saved attempt cannot be retried', async () =
     });
     assert.equal(saved.error, REASON);
     assert.equal(saved.recovery.eligible, false, 'Retry is no longer offered.');
+});
+
+test('a refusal the server says can pass later still says to try again', async () => {
+    const message = 'This attempt is still running. Wait for it to finish or stop it.';
+    const refusal = { eligible: false, reason_code: 'execution_live', message };
+    const body = (changes) => ({ error: message, code: 'recovery_unavailable', recovery: recovery({ ...refusal, ...changes }) });
+    const passing = await refusedWith(409, body({ can_pass_later: true }));
+    assert.match(passing.error, TRY_AGAIN);
+    assert.equal(passing.recovery.message, message, 'The reason is kept for the run details.');
+    // The page goes by what the server says of the refusal, not by its code or its sentence.
+    assert.equal((await refusedWith(409, body({}))).error, message);
 });
 
 test('a retry that could not be prepared for another cause still says to try again', async () => {

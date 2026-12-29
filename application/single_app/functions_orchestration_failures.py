@@ -318,6 +318,10 @@ _FAILURE_CLAUSES = {
         'this run stopped because one of its actions was changed or removed before it finished. '
         'Run it again to use the action as it is now.'
     ),
+    'model_changed': (
+        'this run stopped because its model was changed or is no longer available. '
+        'Run it again to use the current model.'
+    ),
     'settings_changed': (
         "this run stopped because the app's settings were changed before it finished. "
         'Run it again to use the current settings.'

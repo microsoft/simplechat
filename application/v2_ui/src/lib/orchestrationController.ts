@@ -2106,8 +2106,9 @@ export async function retryOrchestrationRun(
             latest_attempt_run_id: info.current_run_id,
         });
         // The server checked the saved attempt and says it cannot be retried: its reason is what
-        // the person can act on, and trying again would be refused the same way.
-        if (info.code === 'recovery_unavailable' && recovery && !recovery.eligible && recovery.message) {
+        // the person can act on. A refusal the server says can pass later keeps the advice to try again.
+        if (info.code === 'recovery_unavailable' && recovery && !recovery.eligible && recovery.message
+            && !recovery.can_pass_later) {
             fail(recovery.message);
             return {};
         }
