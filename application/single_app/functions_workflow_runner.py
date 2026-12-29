@@ -395,12 +395,13 @@ from functions_provider_conditions import TurnProviderWait
 from functions_workspace_monitoring_agents import ask_group_agent
 from functions_workspace_monitoring_outside import passages_of_search
 from functions_workspace_monitoring_policy import is_monitor_workflow
+from functions_workflow_tag_creation import create_workflow_tag, new_tag_name, new_tags_for_run, new_tags_refusal, workspace_tag_names
 from functions_workflow_tagging import ModelUnavailable, TaggingBlocked, TaggingServices, run_tagging_task, tagging_reply, try_document
 from functions_workflow_tagging_access import (
     add_document_tags, blocked_reason_is_gone, existing_tags, read_for_tagging, report_blocked, tagging_refusal,
     workflow_tags_documents,
 )
-from functions_workflow_tagging_policy import FAIL_MESSAGES, SKIP_MESSAGES, documents_per_run
+from functions_workflow_tagging_policy import FAIL_MESSAGES, SKIP_MESSAGES, NewTags, documents_per_run
 from functions_workspace_monitoring_run import MonitorServices, run_workspace_monitor
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
 from semantic_kernel_loader import (
@@ -12452,6 +12453,9 @@ def _tagging_services(workflow, action, settings, run_id):
         add_tags=lambda document_id, tags, why: add_document_tags(
             workflow, document_id, tags, why, task_id=task_id or None, run_id=run_id,
         ),
+        new_tags=lambda: new_tags_for_run(workflow, task_id=task_id or None, run_id=run_id),
+        tag_name=new_tag_name,
+        create_tag=lambda name: create_workflow_tag(workflow, name, task_id=task_id or None, run_id=run_id),
         saved_outcome=saved_outcome, save_outcome=save_outcome,
     )
 
@@ -12465,9 +12469,11 @@ def try_document_tagging(workflow, tagging, document_id, settings):
     blocked = tagging_refusal(workflow, settings=settings)
     if blocked:
         raise TaggingBlocked(blocked)
+    creates = tagging['new_tags_per_run'] and not new_tags_refusal(workflow, settings=settings)
     return try_document(
         tagging, document_id, tags=existing_tags(workflow, tagging['tags']),
         read=lambda identity: read_for_tagging(workflow, identity), complete=_tagging_model(workflow, settings),
+        new=NewTags(tagging['new_tags_per_run'], workspace_tag_names(workflow), new_tag_name) if creates else None,
     )
 
 

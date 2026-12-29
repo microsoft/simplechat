@@ -5471,7 +5471,7 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Workflows May Tag Documents",
             "help": (
                 "Adds a workflow task that reads documents and adds the tags that fit, following rules its "
-                "author writes. It only adds tags that already exist in the workspace, and never removes one. "
+                "author writes. It adds tags that exist in the workspace, and never removes one. "
                 "A group's workflow needs an Owner, Admin or Document Manager."
             ),
             "default": False,
@@ -5484,6 +5484,17 @@ ADMIN_SETTINGS_FIELDS = {
             "default": 200,
             "min": 1,
             "max": 2000,
+            "depends_on": {"key": "enable_workflow_tagging", "equals": True},
+        },
+        {
+            "key": "enable_workflow_tag_creation",
+            "type": "switch",
+            "label": "Workflows May Create Tags",
+            "help": (
+                "Lets a tagging task create a tag when its rules ask for one the workspace doesn't have. "
+                "Each workspace also has its own switch for this, and each task says how many tags it may create in a run."
+            ),
+            "default": False,
             "depends_on": {"key": "enable_workflow_tagging", "equals": True},
         },
         {
@@ -10134,6 +10145,7 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 V2_ONLY_FIELDS = {
     "enable_workflow_tagging": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
     "workflow_tagging_max_documents_per_run": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
+    "enable_workflow_tag_creation": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
     "enable_workspace_monitoring": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_most_frequent": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_tokens_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",

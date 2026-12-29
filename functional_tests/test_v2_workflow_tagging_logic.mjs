@@ -13,13 +13,13 @@ globalThis.fetch = () => {
 
 const {
     readTagging, taggedDocuments, taggingActionFor, taggingErrors, taggingHeadline, taggingModel, taggingSentence, taggingTaskErrors,
-    taggingWaiting, taskHasReadDocuments,
+    newTagsNote, newTagsRefusalText, taggingWaiting, taskHasReadDocuments,
 } = await import('../application/v2_ui/src/lib/workflowTagging.ts');
 const { documentSelectionErrors, isTaskDocumentSelection, windowFirstRunMinutes } = await import('../application/v2_ui/src/lib/workflowDocumentSelection.ts');
 
 const group = { type: 'group', groupId: 'g1' };
 const task = { id: 'tag', name: 'Tag', instructions: 'Tag it forensics.', runner: { type: 'inherit' } };
-const setup = { version: 1, rules: 'Rules', tags: ['a', 'b', 'c'], max_tags_per_document: 3, check_again: 0 };
+const setup = { version: 1, rules: 'Rules', tags: ['a', 'b', 'c'], max_tags_per_document: 3, new_tags_per_run: 0, check_again: 0 };
 
 test('a new tagging task reads its own workspace by the date documents were added, and starts from its instructions', () => {
     const action = taggingActionFor(group, task);
@@ -29,7 +29,7 @@ test('a new tagging task reads its own workspace by the date documents were adde
     });
     assert.deepEqual(action.active_group_ids, ['g1']);
     assert.equal(action.recent_window_minutes, 1440);
-    assert.deepEqual(action.tagging, { version: 1, rules: 'Tag it forensics.', tags: [], max_tags_per_document: 3, check_again: 0 });
+    assert.deepEqual(action.tagging, { version: 1, rules: 'Tag it forensics.', tags: [], max_tags_per_document: 3, new_tags_per_run: 0, check_again: 0 });
     assert.deepEqual(taggingActionFor({ type: 'user' }, task).document_selection.scopes, [{ scope_type: 'personal' }]);
 });
 
@@ -115,4 +115,28 @@ test('the counts are told in ordinary sentences', () => {
     assert.equal(taggingWaiting({ ...numbers, waiting: 1 }), '1 more document is waiting. The next run will continue from here.');
     assert.equal(taggingWaiting({ ...numbers, waiting: 500, waiting_exact: false, stopped_by: 'time' }),
         'The run reached its time limit. At least 500 more documents are waiting. The next run will continue from here.');
+});
+
+test('a task may create tags only up to a limit, and then needs no tags of its own', () => {
+    const creating = { ...setup, tags: [], new_tags_per_run: 5 };
+    assert.deepEqual(taggingErrors(creating), []);
+    assert.equal(taggingErrors({ ...setup, tags: [] }).length, 1);
+    for (const wrong of [Number.NaN, 26, -1, 1.5]) {
+        assert.deepEqual(taggingErrors({ ...setup, new_tags_per_run: wrong }), ['Allow from 1 to 25 new tags for each run.']);
+    }
+    assert.equal(taggingSentence(creating), 'Creates tags that follow your rules, up to 5 new tags in each run. Tags a document already has stay as they are.');
+    assert.equal(taggingSentence({ ...setup, tags: ['a'], new_tags_per_run: 1 }),
+        'Adds a when a document fits your rules. It can also create up to 1 new tag in each run. Tags a document already has stay as they are.');
+});
+
+test('a run says what kept it from creating more tags', () => {
+    const made = (fields) => newTagsNote({ matched: 1, new_tags: { limit: 2, refused: null, created: [], ...fields } });
+    assert.equal(newTagsNote({ matched: 1 }), '');
+    assert.equal(made({}), '');
+    assert.match(made({ created: [{ name: 'a' }, { name: 'b' }] }), /as many tags as the task allows \(2\)/);
+    assert.match(made({ refused: 'workspace' }), /^This workspace doesn’t let workflows create tags/);
+    assert.match(made({ refused: 'administrator' }), /^Your administrator doesn’t/);
+    assert.match(newTagsRefusalText('workspace', { type: 'group', groupId: 'g' }), /Its Owner and Admins can change that/);
+    assert.match(newTagsRefusalText('workspace', { type: 'personal' }), /Tags page/);
+    assert.equal(newTagsRefusalText(null, { type: 'personal' }), '');
 });

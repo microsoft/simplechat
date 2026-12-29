@@ -54,6 +54,12 @@ In the V2 interface the tag vocabulary lives in its own **Tags** section beside 
 
 In a group or public workspace a change rewrites only each document's current version, so earlier versions keep their tags. Who can change the vocabulary follows the workspace's permissions. In a public workspace that is an Owner, Admin or DocumentManager while the workspace is active; everyone else, and managers of a locked or upload-disabled workspace, can browse the tags and see how many documents carry each one, with a note saying why they can't change them.
 
+### Tags that workflows add
+
+A workflow can tag documents for you. A tag that a workflow added has a small sparkle mark in the list, and the document's details say which workflow added it, when and why. You see the workflow's name only if you can open that workflow.
+
+If your administrator allows it, **Workflows can create tags** decides whether those workflows may also make new tags. You find it on your own **Tags** page, and a group's Owner and Admins find it in the group's **Settings**. See [Tag documents automatically]({{ '/guides/create-a-workflow/' | relative_url }}#tag-documents-automatically).
+
 ## Verify it worked
 
 The tag appears in **Existing Tags** with a count after assignment. **Folders**, **Folders + Cards**, and **Filter by Tags** can use it.

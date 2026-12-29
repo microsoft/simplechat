@@ -41,6 +41,7 @@ import { usePublicWorkspaceLabels } from '../../lib/publicWorkspaceLabels';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useChatStore } from '../../stores/chatStore';
 import { GlassButton, EmptyState, Skeleton } from '../../components/ui/primitives';
+import { WorkflowTagCreationSwitch } from '../../components/workspace/WorkflowTagCreationSwitch';
 import { SectionError, SectionIntro, SectionSearch } from '../../components/workspace/primitives';
 import { errorMessage } from '../../components/workspace/useSectionResource';
 import { readableTextColor } from '../../components/documents/documentPresentation';
@@ -592,6 +593,8 @@ function ScopedTagsSection({
                 {newName ? <GlassButton size="sm" variant="ghost" disabled={busy}
                     onClick={() => { setNewName(''); setMutationError(null); }}>Cancel new tag</GlassButton> : null}
             </fieldset> : null}
+
+            {reader.scope.kind === 'personal' ? <WorkflowTagCreationSwitch /> : null}
 
             {error ? <div className="space-y-2"><SectionError message={error} />
                 <GlassButton size="sm" disabled={busy || interactionDisabled} onClick={() => void reload()}>Retry tags</GlassButton>

@@ -2,7 +2,8 @@
 
 ## Overview
 
-A workflow task can read documents and add the tags that fit, following rules its author writes. With a
+A workflow task can read documents and add the tags that fit, following rules its author writes. It can
+also create tags, when three switches allow it. With a
 schedule and **Since the last successful run**, it sorts new documents as they arrive.
 
 **Implemented in version: 1.0.492**, in the React interface. [Create a workflow](../../guides/create-a-workflow.md)
@@ -18,8 +19,9 @@ Dependencies: the task's document selection
 | --- | --- | --- |
 | `enable_workflow_tagging` | Off | Lets workflows have tagging tasks. While it is off, a tagging task can't be saved or run |
 | `workflow_tagging_max_documents_per_run` | 200 | The most documents one task reads in a run, from 1 to 2,000 |
+| `enable_workflow_tag_creation` | Off | Lets tagging tasks create tags in the workspaces that allow it |
 
-Both are under **Admin Settings > Workflow > Workflow**, in the React interface only.
+All are under **Admin Settings > Workflow > Workflow**, in the React interface only.
 
 ## The task
 
@@ -37,6 +39,7 @@ Both are under **Admin Settings > Workflow > Workflow**, in the React interface 
     "rules": "Tag it forensics when it reports on physical or digital evidence.",
     "tags": ["forensics", "witness-statement"],
     "max_tags_per_document": 3,
+    "new_tags_per_run": 0,
     "check_again": 0
   }
 }
@@ -45,8 +48,9 @@ Both are under **Admin Settings > Workflow > Workflow**, in the React interface 
 | Field | Meaning |
 | --- | --- |
 | `rules` | When each tag applies, in the author's words. Up to 4,000 characters |
-| `tags` | The tags the task may add, from 1 to 50. They have to exist in the workspace when the task is saved |
+| `tags` | The tags the task may add, from 1 to 50, or none when it may create tags. They have to exist in the workspace when the task is saved |
 | `max_tags_per_document` | From 1 to 10, 3 if left out |
+| `new_tags_per_run` | How many tags the task may create in one run, from 1 to 25. 0, or left out, means none |
 | `check_again` | A number that is raised when the author asks for documents that were already read to be read again |
 
 - The task tags only its workflow's own workspace: a personal workflow its owner's documents, a group's
@@ -104,6 +108,45 @@ The code checks the answer. When it can't be used, the model gets the reasons as
 `answer_not_valid`, `unknown_tag`, `too_many_tags`, `reason_missing`. If the second answer can't be used
 either, the document counts as failed. No tag is a normal answer.
 
+### New tags
+
+Three switches have to be on. Each is off by default.
+
+| Switch | Who has it | Stored as |
+| --- | --- | --- |
+| Workflows May Create Tags | The administrator | `enable_workflow_tag_creation` |
+| Workflows can create tags | A group's Owner and Admins, or a person for their own workspace | `workflows_can_create_tags` on the group, `workflowsCanCreateTags` in the person's settings |
+| Let this task create new tags | The task's author | `new_tags_per_run` |
+
+```mermaid
+flowchart TD
+    A[The model proposes a tag and says why] --> B{Can it be a tag name?}
+    B -- No --> C["new_tag_name_invalid"]
+    B -- Yes --> D{Does the workspace have it?}
+    D -- Yes --> E["new_tag_exists: offered as a choice"]
+    D -- No --> F{Is there room in this run?}
+    F -- No --> G["new_tag_limit_reached"]
+    C --> H[The model answers once more]
+    E --> H
+    G --> H
+    F -- Yes --> I[Save the tag in the workspace]
+    I --> J[Add it to the document]
+```
+
+- The schema has room for new tags only while the run may create some. After the limit is reached, later documents
+  can get only tags that exist.
+- A name follows the rules for every tag: it is saved in lowercase, with letters, numbers, hyphens and underscores,
+  up to 50 characters.
+- With creation on, a task can also use a tag of the workspace that isn't on its list, when its rules ask for it.
+- The tag is saved before any document gets it. Its definition says which workflow, task and run created it, in
+  `created_by_workflow`. So a run that was interrupted knows how many it had made, and later runs of the task can
+  choose the tags it made. The model chooses from 200 tags at most.
+- In a group, the person the workflow runs as needs the same role as for creating a tag by hand. Two people changing
+  the group's tags at once don't undo each other.
+- When a switch is turned off, the task goes on with the tags that exist, and its result says so. A task that has no
+  tags of its own stops with `tagging_new_tags_off`. A task that could already create tags can still be saved.
+- **Try it** shows proposed tags and creates none.
+
 ### Large workspaces
 
 A run reads up to the administrator's limit and stops taking new batches after 30 minutes. The rest wait for
@@ -117,7 +160,7 @@ known, so a run that was interrupted doesn't ask about it again.
 
 | Outcome | Codes | What happens next |
 | --- | --- | --- |
-| Failed | `answer_not_usable`, `model_unavailable`, `document_changed`, `not_read`, `not_saved` | Tried again by the next run, in three runs at most. After that, only when someone chooses **Try it again** on the run |
+| Failed | `answer_not_usable`, `model_unavailable`, `document_changed`, `not_read`, `not_saved`, `new_tag_not_saved` | Tried again by the next run, in three runs at most. After that, only when someone chooses **Try it again** on the run |
 | Skipped for now | `still_processing`, `not_available` | Looked at again, in 30 runs at most |
 | Skipped | `not_found`, `not_owned`, `not_current_version`, `processing_failed` | Not looked at again |
 
@@ -136,6 +179,7 @@ It is checked when the task is saved, when the scheduler starts a run, and befor
 | `workspace_read_only` | The group is locked or has uploads turned off |
 | `workspace_archiving`, `workspace_archived` | The group is being archived, or is archived |
 | `tagging_tags_missing` | None of the task's tags exist any more. A deleted tag is never created again |
+| `tagging_new_tags_off` | The task has no tags of its own, and may not create any now |
 | `tagging_turned_off` | The administrator turned tagging off |
 
 The run fails with that reason, and the group's Owner and Admins get one notification for it. For a personal
@@ -160,7 +204,24 @@ raised `check_again`, starts over from the first-run choice.
 
 A step that tagged shows what it did under its name in the run: how many documents it read, a button for each outcome
 with its count, how many documents still wait, and the documents behind the chosen count with their tags and reasons.
-Failures are shown first when there are any.
+Failures are shown first when there are any. New tags are listed with the reason and how many documents got each one.
+
+## The mark on a tag
+
+Lists and details show a mark on each tag that a workflow added. Beside the picture there is a text for screen readers,
+and a line under the list says what the mark means, for people who can't point at it.
+
+A list carries only `workflow_tags`, the names of those tags. A detail read with `origin_summary=1` also has
+`tag_origins`: who added each tag, and when. It is worked out for each reader.
+
+| Added by | What the reader sees |
+| --- | --- |
+| A workflow the reader may open | Its name, a link to the run, the day and the reason |
+| Another workflow | "Added by a workflow" and the day |
+| A person | The name, for members of the group. Otherwise "a person" |
+| File Sync | "Added by File Sync" |
+
+Tags from before 1.0.492 have no record, so nothing is said about them.
 
 ## Routes
 
@@ -169,6 +230,7 @@ Failures are shown first when there are any.
 | Route | What it does |
 | --- | --- |
 | `POST /api/{scope}/workflows/document-tagging/try` | Asks about one document. Body: `tagging`, `document_id` and, if the task has one, `model` |
+| `GET`, `PATCH /api/user/workflow-tag-creation`, `/api/groups/<id>/workflow-tag-creation` | Reads or changes the workspace's switch. Body: `allowed` |
 | `POST /api/group/workflows/<id>/run-as-me` | Makes the workflow run as the person asking |
 | `POST /api/{scope}/workflows/<id>/runs/<run>/tasks/<task>/tagging/retry` | Has the next run try again the documents this run gave up on |
 
@@ -189,19 +251,24 @@ and whether the reader could take over. It is worked out for each response and n
   to browsers.
 - Each document has a run item with its outcome under `tagging`.
 - The task's result has the numbers in `document_selection.tagging`: `matched`, `updated`, `unchanged`, `skipped`,
-  `failed`, `waiting`, `given_up`, `by_tag`, `codes` and `stopped_by`. `matched` is the sum of the four outcomes.
+  `failed`, `waiting`, `given_up`, `by_tag`, `codes` and `stopped_by`, and `new_tags` for a task that may create some. `matched` is the sum of the four outcomes.
 
 ## Files
 
 - `functions_workflow_tagging_policy.py`: the contract, the schema, the checks and the messages
 - `functions_workflow_tagging.py`: one run
 - `functions_workflow_tagging_access.py`: permission, notifications, reading and tagging one document
+- `functions_workflow_tag_creation.py`: the workspace's switch, and creating a tag
+- `functions_document_tag_sources.py`, `functions_document_provenance.py`: which tags a workflow added, and what a
+  reader may know about each
 - `functions_workflow_runner.py`, `background_tasks.py`: how a run reaches them
 - `functions_workflow_document_selection.py`: reading oldest first, and `first_run: "all"`
 - `route_backend_workflows.py`, `functions_workflow_run_steps.py`: the routes above and a run's counts
 - `v2_ui/src/lib/workflowTagging.ts`: the setup, its checks and its wording
 - `v2_ui/src/components/workflows/WorkflowTaggingFields.tsx`, `WorkflowTaggingDialog.tsx`: the task's card and **Choose
   tags**
+- `v2_ui/src/components/workspace/WorkflowTagCreationSwitch.tsx`: the workspace's switch
+- `v2_ui/src/components/documents/documentPresentation.tsx`, `DocumentDetailsPane.tsx`: the mark and what it says
 - `v2_ui/src/components/workflows/WorkflowTaggingResult.tsx`, `WorkflowTaggingRunAs.tsx`: a run's result, and who it
   runs as
 
@@ -212,12 +279,15 @@ and whether the reader could take over. It is worked out for each response and n
 - `functional_tests/test_workflow_document_tagging_run.py`: whole runs through the real store, queue, worker, runner
   and scheduler
 - `functional_tests/test_workflow_document_tagging_routes.py`: trying a task, running it as yourself and trying again
+- `functional_tests/test_workflow_tag_creation.py`: creating tags, the switches, and who may see who added a tag
 - `functional_tests/test_v2_workflow_tagging_logic.mjs`: the setup, its checks and its wording in the editor
 - `ui_tests/test_v2_workflow_document_tagging.py`: the screens, at phone and desktop widths and by keyboard
+- `ui_tests/test_v2_document_provenance.py`, `ui_tests/test_v2_group_settings.py`: the mark, and the workspace's switch
 
 ## Limits
 
-- The task can't create tags yet.
+- A tag a task created and a person deleted can be created again by a later run, if the rules still ask for it.
+- The workspace's switch isn't checked for tags people or File Sync add.
 - Public workspaces and conversations can't be tagged.
 - The model reads the start of a long document, not all of it.
 - Ask AI can't set the task up.

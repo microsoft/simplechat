@@ -744,6 +744,7 @@
     "functions_workflow_runtime_worker": "services",
     "functions_workflow_schedules": "services",
     "functions_workflow_structured_execution": "services",
+    "functions_workflow_tag_creation": "services",
     "functions_workflow_tagging": "services",
     "functions_workflow_tagging_access": "services",
     "functions_workflow_tagging_policy": "base",

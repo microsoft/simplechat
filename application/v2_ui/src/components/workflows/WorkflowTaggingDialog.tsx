@@ -7,14 +7,14 @@ import { useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { FileText, Loader2, Play } from 'lucide-react';
 import {
-    TAGGING_RULES_LIMIT, TAGS_PER_DOCUMENT_LIMIT, TRY_DOCUMENTS, taggingErrors, taggingSentence, tryDocumentTagging,
-    type TriedDocument, type WorkflowTagging,
+    NEW_TAGS_DEFAULT, NEW_TAGS_LIMIT, TAGGING_RULES_LIMIT, TAGS_PER_DOCUMENT_LIMIT, TRY_DOCUMENTS, newTagsRefusalText, taggingErrors, taggingSentence, tryDocumentTagging,
+    type NewTagsOptions, type TriedDocument, type WorkflowTagging,
 } from '../../lib/workflowTagging';
 import type { WorkflowScope } from '../../lib/workflowEditor';
 import type { WorkspaceTag } from '../../lib/types';
 import { TagChip } from '../documents/documentPresentation';
 import { Modal } from '../ui/Modal';
-import { GlassButton } from '../ui/primitives';
+import { GlassButton, Toggle } from '../ui/primitives';
 import { Pill } from '../workspace/primitives';
 import { DocumentSentence } from './WorkflowDocumentDialog';
 import { TagRow } from './WorkflowDocumentFilters';
@@ -27,6 +27,7 @@ function TriedRow({ item, tags }: { item: Tried; tags: WorkspaceTag[] }) {
     const { result, error } = item;
     const added = result?.tags ?? [];
     const has = result?.already_has ?? [];
+    const created = result?.new_tags ?? [];
     return <li className="flex min-w-0 items-start gap-2 border-b border-edge-strong py-2">
         <FileText size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-text-3" />
         <span className="min-w-0 flex-1">
@@ -37,7 +38,8 @@ function TriedRow({ item, tags }: { item: Tried; tags: WorkspaceTag[] }) {
                 </span>
                     : <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-3">
                         {added.map((name) => <TagChip key={name} name={name} color={tags.find((tag) => tag.name === name)?.color} />)}
-                        {!added.length ? <Pill tone={result.state === 'failed' ? 'danger' : result.state === 'skipped' ? 'warn' : 'neutral'}>
+                        {created.map(({ name }) => <span key={name} className="inline-flex items-center gap-1"><TagChip name={name} /><Pill tone="accent">New tag</Pill></span>)}
+                        {!added.length && !created.length ? <Pill tone={result.state === 'failed' ? 'danger' : result.state === 'skipped' ? 'warn' : 'neutral'}>
                             {result.state === 'failed' ? 'Failed' : result.state === 'skipped' ? 'Skipped' : 'No new tags'}
                         </Pill> : null}
                         <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -82,7 +84,7 @@ function TryRules({ scope, draft, model, matches, tags, ready }: {
     const help = matches.loading ? 'Finding the documents this task would read…'
         : matches.error ? `The documents couldn’t be found. ${matches.error}`
             : !documents.length ? 'No documents match right now, so there is nothing to try the rules on. You can change which documents the task reads after you close this.'
-                : `This reads the ${count === 1 ? 'oldest matching document' : `${count} oldest matching documents`} and shows what the task would add. It doesn’t change ${count === 1 ? 'the document' : 'them'}.`;
+                : `This reads the ${count === 1 ? 'oldest matching document' : `${count} oldest matching documents`} and shows what the task would add. It doesn’t change ${count === 1 ? 'the document' : 'any documents'}${draft.new_tags_per_run ? ' or create any tags' : ''}.`;
     return <div className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-text-1">Try it on {count === 1 ? '1 document' : `${count} documents`}</h3>
@@ -104,10 +106,12 @@ function TryRules({ scope, draft, model, matches, tags, ready }: {
 }
 
 export function WorkflowTaggingDialog({
-    scope, tagging: saved, model, matches, tags, tagError, taskName, runsAs, hasRead, onClose, onUse,
+    scope, tagging: saved, model, matches, tags, tagError, taskName, newTags, runsAs, hasRead, onClose, onUse,
 }: {
     scope: WorkflowScope; tagging: WorkflowTagging; model: Record<string, string>; matches: DocumentMatches;
     tags: WorkspaceTag[]; tagError: boolean; taskName?: string;
+    /** Absent on a server that can’t create tags. */
+    newTags?: NewTagsOptions;
     /** Who the workflow runs as, as a sentence. A personal workflow has none. */
     runsAs?: React.ReactNode;
     /** The task has already read documents, so a new setup raises the question of reading them again. */
@@ -120,6 +124,8 @@ export function WorkflowTaggingDialog({
     const changed = JSON.stringify(draft) !== JSON.stringify(saved);
     const wellFormed = !errors.length;
     const missing = tags.length || !tagError ? draft.tags.filter((name) => !tags.some((tag) => tag.name === name)) : [];
+    const creates = draft.new_tags_per_run !== 0;
+    const refused = newTags ? newTagsRefusalText(newTags.refused, scope) : '';
     const accept = () => (changed && hasRead ? setAsking('again') : onUse(draft));
     const footer = asking === 'discard' ? <div role="alertdialog" aria-label="Discard changes" className="flex w-full flex-wrap items-center justify-end gap-2">
         <p className="mr-auto text-sm text-text-1">Discard your changes to these tags?</p>
@@ -156,7 +162,7 @@ export function WorkflowTaggingDialog({
                 <TagRow label="Tags this task can add" stacked existingOnly values={draft.tags} taken={draft.tags} tags={tags} disabled={false}
                     onChange={(next) => setDraft({ ...draft, tags: next })} />
                 {tagError ? <p role="alert" className="text-sm text-danger">The tags in this workspace couldn’t be loaded. Close this and try again in a moment.</p>
-                    : !tags.length ? <p className="text-xs text-text-3">This workspace has no tags yet. Create them on the workspace’s Tags page first.</p> : null}
+                    : !tags.length && !creates ? <p className="text-xs text-text-3">This workspace has no tags yet. Create them on the workspace’s Tags page first.</p> : null}
                 {missing.length && tags.length ? <p className="text-xs text-warn">
                     {missing.join(', ')} {missing.length === 1 ? 'is no longer a tag' : 'are no longer tags'} in this workspace, so the task can’t add {missing.length === 1 ? 'it' : 'them'}.
                 </p> : null}
@@ -164,6 +170,17 @@ export function WorkflowTaggingDialog({
                     <input type="number" min={1} max={TAGS_PER_DOCUMENT_LIMIT} step={1} aria-label="Tags for each document, at most" className={clsx(inputClass, '!w-20')}
                         value={draft.max_tags_per_document || ''} onChange={(event) => setDraft({ ...draft, max_tags_per_document: Number(event.target.value) })} />
                 </label>
+                {newTags || creates ? <div>
+                    <Toggle label="Let this task create new tags" checked={creates} disabled={Boolean(refused) && !creates}
+                        onChange={(on) => setDraft({ ...draft, new_tags_per_run: on ? NEW_TAGS_DEFAULT : 0 })}
+                        description="When your rules ask for a tag that isn’t on your list, the task can use it if the workspace has it and create it if not. Each run lists the tags it created." />
+                    {refused ? <p className="text-xs text-text-2">{refused}{creates ? ' Until then this task uses only existing tags.' : ''}</p> : null}
+                    {creates ? <label className="mt-1 flex flex-wrap items-center gap-2 text-sm text-text-2">New tags for each run, at most
+                        <input type="number" min={1} max={NEW_TAGS_LIMIT} step={1} aria-label="New tags for each run, at most" className={clsx(inputClass, '!w-20')}
+                            value={Number.isFinite(draft.new_tags_per_run) ? draft.new_tags_per_run : ''}
+                            onChange={(event) => setDraft({ ...draft, new_tags_per_run: Number(event.target.value) || Number.NaN })} />
+                    </label> : null}
+                </div> : null}
                 {runsAs}
                 {errors.length ? <ul className="space-y-1 text-sm text-text-2" aria-label="Still to do">{errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}
             </section>

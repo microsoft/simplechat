@@ -26,10 +26,12 @@ from functions_group_document_management import update_group_document_metadata
 from functions_group_document_policy import GROUP_DOCUMENT_MANAGER_ROLES, group_document_management_operations
 from functions_notifications import create_notification
 from functions_settings import get_settings
+from functions_workflow_tag_creation import new_tags_for_run, new_tags_refusal, workspace_tag_names
 from functions_workflow_tagging import DocumentFailed, DocumentSkipped, TaggingBlocked
 from functions_workflow_tagging_policy import (
     BLOCKED_AGREEMENT, BLOCKED_ARCHIVED, BLOCKED_ARCHIVING, BLOCKED_MESSAGES, BLOCKED_MESSAGES_FOR_AUTHOR,
-    BLOCKED_NO_TAGS, BLOCKED_NO_WORKSPACE, BLOCKED_OFF, BLOCKED_PERMISSION, BLOCKED_READ_ONLY, TaggingContractError, is_tagging_action, tagging_enabled, tagging_tasks,
+    BLOCKED_NEW_TAGS_OFF, BLOCKED_NO_TAGS, BLOCKED_NO_WORKSPACE, BLOCKED_OFF, BLOCKED_PERMISSION, BLOCKED_READ_ONLY,
+    NEW_TAGS_REFUSED_MESSAGES, TaggingContractError, is_tagging_action, tagging_enabled, tagging_tasks,
 )
 from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_workspace_agreement import require_workspace_agreement
@@ -79,10 +81,19 @@ def blocked_reason_is_gone(workflow, code):
     """Whether a stop that people were told about is over, so that the next one has to be told again."""
     if tagging_refusal(workflow):
         return False
-    # Missing tags don't come from the check above, so somebody has to have made them again.
-    return code != BLOCKED_NO_TAGS or all(
-        existing_tags(workflow, action['tagging']['tags']) for _task, action in tagging_tasks(workflow)
+    # Having no tags to add doesn't come from the check above, so each task has to have some again.
+    return code not in (BLOCKED_NO_TAGS, BLOCKED_NEW_TAGS_OFF) or all(
+        _has_tags_to_add(workflow, task, action['tagging']) for task, action in tagging_tasks(workflow)
     )
+
+
+def _has_tags_to_add(workflow, task, tagging):
+    if existing_tags(workflow, tagging['tags']):
+        return True
+    if not tagging.get('new_tags_per_run'):
+        return False
+    new = new_tags_for_run(workflow, task_id=(task or {}).get('id'), run_id=None)
+    return not new['refused'] or bool(new['made'])
 
 
 def report_blocked(workflow, code, *, stored_code=None, run_id=None, due_at=None):
@@ -137,6 +148,12 @@ def check_tagging_workflow(workflow, *, actor_user_id, existing_workflow=None):
         code = _group_refusal(group_id, actor_user_id, get_settings())
         if code:
             raise TaggingContractError(code, BLOCKED_MESSAGES_FOR_AUTHOR.get(code, BLOCKED_MESSAGES[code]))
+    creates = any(action['tagging']['new_tags_per_run'] for _task, action in found)
+    created_before = any((action.get('tagging') or {}).get('new_tags_per_run') for _task, action in tagging_tasks(existing_workflow))
+    if creates and not created_before:
+        refused = new_tags_refusal(workflow)
+        if refused:
+            raise TaggingContractError('tagging_new_tags_not_allowed', NEW_TAGS_REFUSED_MESSAGES[refused])
     before = {
         tag for _task, action in tagging_tasks(existing_workflow) for tag in (action.get('tagging') or {}).get('tags') or []
     }

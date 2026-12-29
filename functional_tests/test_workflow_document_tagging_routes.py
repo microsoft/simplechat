@@ -67,7 +67,7 @@ def api(world, monkeypatch):  # noqa: F811
         with client.session_transaction() as session:
             session['user'] = {'oid': user, 'roles': ['User'], 'name': user, 'preferred_username': f'{user}@example.test'}
         response = client.open(path, method=method, query_string={'group_id': group} if group else None,
-                               **({'json': body} if method == 'POST' else {}))
+                               **({'json': body} if method != 'GET' else {}))
         return response.status_code, response.get_json()
 
     world.call_workflows = call
@@ -218,7 +218,8 @@ def test_asking_twice_does_not_undo_a_later_try():
 def test_the_editor_offers_tagging_only_while_it_is_on(api, monkeypatch):
     monkeypatch.setattr(editor, 'workflow_assist_available', lambda *_args, **_options: False)
     allowed = editor.get_workflow_editor_options('dora', api.settings, group_id='gx')['document_actions']['tag']
-    assert allowed == {'enabled': True, 'workflow_max_documents': 3}
+    assert allowed == {
+        'enabled': True, 'workflow_max_documents': 3, 'new_tags': {'refused': 'administrator', 'most': 25}}
     refused = editor.get_workflow_editor_options('uma', api.settings, group_id='gx')['document_actions']['tag']
     assert 'tag documents' in refused['refusal']
     api.settings['enable_workflow_tagging'] = False

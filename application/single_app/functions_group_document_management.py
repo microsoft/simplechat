@@ -371,6 +371,24 @@ def create_group_document_tag(user_id, group_id, payload):
     return {"message": "Group tag created.", "tag": {"name": name, "color": definition["color"]}}, 201
 
 
+def add_workflow_tag_definition(user_id, group_id, tag_name, definition, attempts=3):
+    """Add the definition of a tag a workflow creates. Returns False when the group has the tag by now.
+
+    The person the workflow runs as needs the same role as for creating a tag by hand.
+    """
+    for attempt in range(attempts):
+        group, _role, _settings = require_group_document_management_context(user_id, group_id, "manage_tags")
+        if _definition_keys(group.get("tag_definitions") or {}, tag_name):
+            return False
+        try:
+            _patch_tag_definitions(user_id, group_id, group, {tag_name: definition})
+            return True
+        except GroupDocumentOperationError as error:
+            if error.payload.get("error_code") != GROUP_TAG_VOCABULARY_CONFLICT_CODE or attempt + 1 == attempts:
+                raise
+    return False
+
+
 def _current_owned_documents(group_id):
     records = list(cosmos_group_documents_container.query_items(
         query="SELECT * FROM c WHERE c.group_id = @group_id",

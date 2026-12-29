@@ -794,3 +794,171 @@ def test_group_member_sees_what_the_server_resolved_for_them(group_provenance_ui
     assert read_paths == [
         "/api/group_documents/same-document", "/api/group_documents/team-01", "/api/group_documents/team-02",
     ]
+
+
+# --------------------------------------------------------------------------
+# Tags that a workflow added (1.0.492).
+# --------------------------------------------------------------------------
+
+TAG_ORIGINS = [
+    {"tag": "forensics", "kind": "workflow", "label": "Added by the workflow Daily tagging", "at": LINKED_RUN_STARTED_AT,
+     "href": WORKFLOW_HREF, "why": "It reports on two exhibits."},
+    {"tag": "urgent", "kind": "person", "label": "Added by you", "at": LINKED_RUN_STARTED_AT},
+]
+
+
+def tagged_document(ui, origins):
+    ui.workspace_documents["tagged"] = personal_document(
+        "tagged", "Lab report", tags=["forensics", "urgent"], workflow_tags=["forensics"],
+    )
+    ui.tag_origins = origins
+    dispatch = ui._dispatch
+
+    def with_tags(route, entry):
+        if entry.path == "/api/documents/tagged" and "origin_summary" in entry.query:
+            payload = {**copy.deepcopy(ui.workspace_documents["tagged"]), "tag_origins": copy.deepcopy(ui.tag_origins)}
+            ui._json(route, payload)
+        else:
+            dispatch(route, entry)
+
+    ui._dispatch = with_tags
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_a_tag_a_workflow_added_is_marked_in_words_as_well_as_with_a_picture(provenance_ui, width):
+    ui = provenance_ui
+    tagged_document(ui, TAG_ORIGINS)
+    ui.open("/workspace/documents", width=width, height=900)
+    expect(details_button(ui, "Lab report")).to_be_visible()
+    key = ui.page.get_by_text("A workflow added the tags with this mark.", exact=False)
+    expect(key).to_have_count(1)
+    expect(key).to_be_visible()
+    # Reading the list asks for nothing about who added a tag.
+    assert ui.summary_reads() == []
+    pane = details_pane(ui)
+    details_button(ui, "Lab report").click()
+    expect(pane.get_by_role("button", name="forensics (added by a workflow)", exact=True)).to_be_visible()
+    expect(pane.get_by_role("button", name="urgent", exact=True)).to_be_visible()
+    who = pane.get_by_role("list", name="Who added each tag", exact=True)
+    day = ui.page.evaluate(
+        "value => new Date(value).toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'})", LINKED_RUN_STARTED_AT)
+    expect(who.get_by_role("listitem")).to_have_text([
+        f"forensics: Added by the workflow Daily tagging on {day}. The reason it gave: “It reports on two exhibits.”",
+        f"urgent: Added by you on {day}.",
+    ])
+    link = who.get_by_role("link", name="Added by the workflow Daily tagging", exact=True)
+    expect(link).to_have_attribute("href", f"/v2{WORKFLOW_HREF}")
+    link.focus()
+    expect(link).to_be_focused()
+    assert len(ui.summary_reads()) == 1
+    assert who.evaluate("element => element.scrollWidth <= element.clientWidth + 1")
+    pictures = __import__("os").environ.get("TAGGING_PICTURES")
+    if pictures:
+        ui.page.screenshot(path=str(Path(pictures) / f"tag-mark-{width}.png"))
+
+
+def test_a_reader_who_cannot_open_the_workflow_sees_no_name_and_no_unsafe_link(provenance_ui):
+    ui = provenance_ui
+    tagged_document(ui, [
+        {"tag": "forensics", "kind": "workflow", "label": "Added by a workflow", "at": None,
+         # xss-check: ignore - a hostile server value this test proves never becomes a link.
+         "href": "javascript:alert(1)"},
+        {"tag": "urgent", "kind": "somebody", "label": "Not a known kind"},
+    ])
+    open_documents(ui)
+    details_button(ui, "Lab report").click()
+    who = details_pane(ui).get_by_role("list", name="Who added each tag", exact=True)
+    expect(who).to_have_text("forensics: Added by a workflow.")
+    expect(who.get_by_role("link")).to_have_count(0)
+
+
+def test_documents_without_such_tags_have_no_mark_and_no_key(provenance_ui):
+    ui = provenance_ui
+    open_documents(ui)
+    expect(ui.page.get_by_text("A workflow added the tags with this mark.", exact=False)).to_have_count(0)
+    show_details(ui, "Manual upload")
+    expect(ui.page.get_by_role("list", name="Who added each tag", exact=True)).to_have_count(0)
+
+
+# --------------------------------------------------------------------------
+# Whether workflows may create tags, on the personal Tags page (1.0.492).
+# --------------------------------------------------------------------------
+
+SWITCH_PATH = "/api/user/workflow-tag-creation"
+
+
+def show_tags_section(ui):
+    """The shared fixture lists only the sections its own tests use."""
+    bootstrap = ui._bootstrap
+
+    def with_tags():
+        payload = bootstrap()
+        payload["workspace"]["sections"]["tags"] = {"enabled": True, "reason": None, "group": "knowledge"}
+        return payload
+
+    ui._bootstrap = with_tags
+
+
+def allow_tag_creation(ui, answer, path=SWITCH_PATH, status=200):
+    """Turn the feature on and serve one workspace's switch, as the real route answers it."""
+    ui.switch_reads, ui.switch_writes = [], []
+    bootstrap, dispatch = ui._bootstrap, ui._dispatch
+
+    def with_feature():
+        payload = bootstrap()
+        payload["features"].update(enable_workflow_tagging=True, enable_workflow_tag_creation=True)
+        return payload
+
+    def with_switch(route, entry):
+        if entry.path != path:
+            return dispatch(route, entry)
+        assert not entry.query, entry
+        if entry.method == "PATCH":
+            ui.switch_writes.append(route.request.post_data_json)
+            if status == 200:
+                answer["allowed"] = ui.switch_writes[-1]["allowed"]
+                return ui._json(route, answer)
+            return ui._json(route, {"error": "That couldn't be saved. Try again."}, status)
+        ui.switch_reads.append(entry.path)
+        return ui._json(route, answer)
+
+    ui._bootstrap, ui._dispatch = with_feature, with_switch
+
+
+def switch(ui):
+    return ui.page.get_by_role("checkbox", name="Workflows can create tags", exact=False)
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_a_person_lets_workflows_create_tags_on_their_tags_page(provenance_ui, width):
+    ui = provenance_ui
+    show_tags_section(ui)
+    allow_tag_creation(ui, {"available": True, "allowed": False, "can_change": True})
+    ui.open("/workspace/tags", width=width, height=900)
+    expect(switch(ui)).not_to_be_checked()
+    switch(ui).focus()
+    ui.page.keyboard.press("Space")
+    expect(switch(ui)).to_be_checked()
+    assert ui.switch_writes == [{"allowed": True}]
+    assert ui.page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+
+
+def test_a_switch_that_could_not_be_saved_goes_back_and_says_so(provenance_ui):
+    ui = provenance_ui
+    show_tags_section(ui)
+    allow_tag_creation(ui, {"available": True, "allowed": True, "can_change": True}, status=500)
+    ui.open("/workspace/tags")
+    expect(switch(ui)).to_be_checked()
+    switch(ui).focus()
+    ui.page.keyboard.press("Space")
+    expect(ui.page.locator("[data-workflow-tag-creation]").get_by_role("alert")).to_be_visible()
+    expect(switch(ui)).to_be_checked()
+
+
+def test_the_switch_is_absent_while_the_administrator_has_it_off(provenance_ui):
+    ui = provenance_ui
+    show_tags_section(ui)
+    ui.open("/workspace/tags")
+    expect(ui.page.get_by_role("heading", name="Tags", exact=True).first).to_be_visible()
+    expect(switch(ui)).to_have_count(0)
+    # The closed fixture fails the test if the page asks for the setting anyway.

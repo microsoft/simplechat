@@ -6,7 +6,7 @@ import { Pencil, UserRound } from 'lucide-react';
 import { documentSelectionErrors } from '../../lib/workflowDocumentSelection';
 import {
     ownDocumentScope, readTagging, readTaggingRunAs, taggingErrors, taggingModel, taggingOptions, taggingSentence, taskHasReadDocuments,
-    type WorkflowTagging,
+    type NewTagsOptions, type WorkflowTagging,
 } from '../../lib/workflowTagging';
 import type { WorkflowDefinition, WorkflowEditorOptions, WorkflowScope, WorkflowTask } from '../../lib/workflowEditor';
 import { GlassButton } from '../ui/primitives';
@@ -38,7 +38,7 @@ export function WorkflowTaggingFields({ scope, task, workflow, options, onChange
     const tagging = readTagging(task.document_action?.tagging);
     const offered = taggingOptions(options);
     const errors = taggingErrors(tagging);
-    const started = Boolean(tagging.tags.length);
+    const started = Boolean(tagging.tags.length || tagging.new_tags_per_run);
     return <div className="min-w-0 space-y-3 pt-1" data-workflow-tagging>
         <DocumentSentence label="Tagging summary">{taggingSentence(tagging)}</DocumentSentence>
         {!offered ? <p role="alert" className="text-sm text-danger">
@@ -51,7 +51,7 @@ export function WorkflowTaggingFields({ scope, task, workflow, options, onChange
                 <Pencil size={14} aria-hidden="true" /> {started ? 'Change tags' : 'Choose tags'}
             </GlassButton>
         </div>
-        {open ? <OpenDialog scope={scope} task={task} workflow={workflow} tagging={tagging} onClose={() => setOpen(false)}
+        {open ? <OpenDialog scope={scope} newTags={offered?.new_tags} task={task} workflow={workflow} tagging={tagging} onClose={() => setOpen(false)}
             onUse={(next) => {
                 // The rules are the task's instructions too, so every place that shows a task's instructions shows them.
                 onChange({ ...task, instructions: next.rules.trim(), document_action: {
@@ -63,8 +63,8 @@ export function WorkflowTaggingFields({ scope, task, workflow, options, onChange
 }
 
 /** Loads the workspace's tags and the matching documents, only while the dialog is open. */
-function OpenDialog({ scope, task, workflow, tagging, onClose, onUse }: Omit<TaggingProps, 'options' | 'onChange'> & {
-    tagging: WorkflowTagging; onClose: () => void; onUse: (tagging: WorkflowTagging) => void;
+function OpenDialog({ scope, task, workflow, tagging, newTags, onClose, onUse }: Omit<TaggingProps, 'options' | 'onChange'> & {
+    tagging: WorkflowTagging; newTags?: NewTagsOptions; onClose: () => void; onUse: (tagging: WorkflowTagging) => void;
 }) {
     const [scopes] = useState(() => [ownDocumentScope(scope)]);
     const { tags, tagError } = useWorkspaceTags(scopes);
@@ -76,6 +76,6 @@ function OpenDialog({ scope, task, workflow, tagging, onClose, onUse }: Omit<Tag
         enabled: Boolean(selection) && !documentSelectionErrors(selection, minutes).length,
     });
     return <WorkflowTaggingDialog scope={scope} tagging={tagging} model={taggingModel(task, workflow)} matches={matches} tags={tags}
-        tagError={Boolean(tagError)} taskName={task.name} hasRead={taskHasReadDocuments(workflow, task.id)}
+        tagError={Boolean(tagError)} taskName={task.name} newTags={newTags} hasRead={taskHasReadDocuments(workflow, task.id)}
         runsAs={<RunsAs scope={scope} workflow={workflow} />} onClose={onClose} onUse={onUse} />;
 }

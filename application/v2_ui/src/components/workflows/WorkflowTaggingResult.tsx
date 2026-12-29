@@ -6,7 +6,7 @@ import { clsx } from 'clsx';
 import { CheckCircle2, CircleAlert, CircleSlash, Clock, FileText, RotateCcw } from 'lucide-react';
 import { fetchWorkflowScopeTags } from '../../lib/endpoints';
 import {
-    ownDocumentScope, retryTaggedDocuments, taggedDocuments, taggingHeadline, taggingWaiting,
+    newTagsNote, ownDocumentScope, retryTaggedDocuments, taggedDocuments, taggingHeadline, taggingWaiting,
     type TaggedDocument, type TaggingNumbers, type TaggingOutcome,
 } from '../../lib/workflowTagging';
 import { fetchScopedWorkflowRunItems, workflowScopeKey, type WorkflowScope } from '../../lib/workflowEditor';
@@ -82,6 +82,8 @@ export function WorkflowTaggingResult({ scope, workflowId, runId, taskId, number
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [scopeKey, workflowId, runId, taskId, numbers.matched, attempt]);
     const waiting = taggingWaiting(numbers);
+    const created = numbers.new_tags?.created ?? [];
+    const note = newTagsNote(numbers);
     const count = numbers[chosen];
     const rows = (documents ?? []).filter((item) => item.outcome === chosen);
     const listId = `tagged-documents-${runId}-${taskId}`;
@@ -97,6 +99,18 @@ export function WorkflowTaggingResult({ scope, workflowId, runId, taskId, number
             </button>)}
         </div> : null}
         {waiting ? <p className="mt-3 rounded-lg bg-surface-sunken px-3 py-2 text-sm text-text-2">{waiting}</p> : null}
+        {created.length ? <div className="mt-3">
+            <h4 className="text-sm font-semibold text-text-1">{created.length === 1 ? 'This run created 1 new tag' : `This run created ${created.length} new tags`}</h4>
+            <ul className="mt-1" aria-label="New tags">
+                {created.map((tag) => <li key={tag.name} className="flex min-w-0 flex-wrap items-center gap-1.5 border-b border-edge-strong py-2 text-xs text-text-3">
+                    <TagChip name={tag.name} color={colors[tag.name]} />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                        Added to {tag.documents === 1 ? '1 document' : `${tag.documents.toLocaleString()} documents`}.{tag.why ? ` ${tag.why}` : ''}
+                    </span>
+                </li>)}
+            </ul>
+        </div> : null}
+        {note ? <p className="mt-2 text-xs text-text-2">{note}</p> : null}
         {numbers.matched ? <div id={listId}>
             <h4 className="mt-3 text-sm font-semibold text-text-1">
                 {RESULTS.find((item) => item.outcome === chosen)!.heading(count.toLocaleString(), count === 1)}

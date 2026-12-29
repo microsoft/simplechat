@@ -767,7 +767,7 @@ class WorkflowEditorFixture(WorkspaceAuthoringFixture):
             return
         path = unquote(parsed.path)
         if request.method == "GET" and re.fullmatch(
-            r"/v2/(workspace(?:/(?:agents|actions|prompts|documents|workflows)(?:/[^/]+)?)?|groups(?:/[^/]+(?:/[^/]+)?)?|chat)",
+            r"/v2/(workspace(?:/(?:agents|actions|prompts|documents|workflows|tags)(?:/[^/]+)?)?|groups(?:/[^/]+(?:/[^/]+)?)?|chat)",
             path,
         ):
             route.fulfill(path=str(SPA_INDEX), content_type="text/html")
