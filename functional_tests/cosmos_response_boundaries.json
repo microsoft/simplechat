@@ -11356,10 +11356,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "response-unused",
-      "contract": "A plain body is created, or replaced on the ETag of the copy that was read; both responses are unused. After a conflict the item is read again, and an older source never replaces a newer one. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "A plain body is created, or replaced on the ETag of the copy that was read; both responses are unused. After a conflict the item is read again, and an older source never replaces a newer one. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_mask_reaches_the_copy_and_the_first_version_stays_traceable",
@@ -11378,10 +11378,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "response-unused",
-      "contract": "One patch sets the sync state of an existing header from a plain dict; the response is unused. An error is logged and never raised. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "One patch sets the sync state of an existing header from a plain dict; the response is unused. An error is logged and never raised. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_failed_copy_is_noted_and_tried_again_later"
@@ -11399,10 +11399,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "sdk-compatible",
-      "contract": "Every query of the module: one partition, or across partitions when none is given. Rows are plain JSON, read by key or copied into the record. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "Every query of the module: one partition, or across partitions when none is given. Rows are plain JSON, read by key or copied into the record. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_the_record_starts_at_the_turn_that_first_used_the_case",
@@ -11421,10 +11421,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "sdk-compatible",
-      "contract": "The point read is copied to a plain dict. A missing item is None and any other error reaches the caller. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "The point read is copied to a plain dict. A missing item is None and any other error reaches the caller. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_turn_in_no_case_costs_one_read",
@@ -11448,10 +11448,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "sdk-compatible",
-      "contract": "The created or replaced header is copied to a plain dict, which carries the new ETag to the next save. After a conflict the progress of both headers is merged. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "The created or replaced header is copied to a plain dict, which carries the new ETag to the next save. After a conflict the progress of both headers is merged. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_two_copies_at_once_keep_the_newer_version_and_both_ones_progress"
@@ -11474,10 +11474,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "response-unused",
-      "contract": "A plain pointer is created, or replaced on its ETag with one record added; both responses are unused. After a conflict it is read again. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "A plain pointer is created, or replaced on its ETag with one record added; both responses are unused. After a conflict it is read again. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_conversation_in_two_cases_is_kept_by_both_from_its_first_use_of_each"
@@ -11495,10 +11495,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "sdk-compatible",
-      "contract": "One single-partition query for the items of one kind. Rows are plain JSON: each is spread into a new dict with the copy's own fields beside it. An error reaches the caller, so the package item fails and is retried. Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "One single-partition query for the items of one kind. Rows are plain JSON: each is spread into a new dict with the copy's own fields beside it. An error reaches the caller, so the package item fails and is retried. Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_archive_job.py::test_a_removed_conversation_is_in_the_package_from_the_cases_own_copy",
@@ -11517,15 +11517,59 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa4c99713b8f47628131fc899ab466ac349b5f96f2e4437e72fe2c39f556f5ed"
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
       },
       "classification": "response-unused",
-      "contract": "The state of the background pass is upserted as a plain item in settings; the response is unused. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team).",
+      "contract": "The state of the background pass is upserted as a plain item in settings; the response is unused. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name). Re-review at 1.0.461: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the check before a removal and the reads for an archive package). Re-review at 1.0.479: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the read of a record for the case team). Re-review at 1.0.484: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the member's answers about combining a case with other sources).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_pass_that_runs_out_of_time_carries_on",
         "functional_tests/test_case_records.py::test_a_failed_copy_is_noted_and_tried_again_later"
       ]
+    },
+    "application/single_app/functions_case_records.py::save_sources_answer": {
+      "boundary": {
+        "sha256": "701be5b48408245a7b399c0bb93db77834a38d08c8b54949686836b593f8f9f4",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "_container()",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "1bc3aae4263a49f09585f118a33ea2869a0661fe912ca81a3220cfe92134cd57"
+      },
+      "classification": "response-unused",
+      "contract": "A plain JSON body is created in the conversation's own partition and the response is unused. The id is a hash of the answer, so the same answer again is a 409, which leaves the first one and its time as they are. Any other failure reaches the caller, and the route answers 503.",
+      "tests": [
+        "functional_tests/test_case_sources.py::test_an_answer_is_stored_with_who_when_and_which_sources",
+        "functional_tests/test_case_sources.py::test_the_same_answer_again_keeps_its_first_time_and_a_new_mind_is_added",
+        "functional_tests/test_case_sources.py::test_an_answer_that_cannot_be_stored_says_so"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_case_sources.py::_own_conversation": {
+      "boundary": {
+        "sha256": "529e74e57928c05784f71fac0151c9d7c2fbc7f9e074f1b337ff6a58154e99f4",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_conversations_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "a9e93cc3d37acf48b778e40e29660cf6595dc179abe78ba59bc85877d78e66d1"
+      },
+      "classification": "sdk-compatible",
+      "contract": "One point read by id and partition key. The conversation's owner and its shared id are read with Mapping.get and nothing is written or returned. A missing conversation is refused like someone else's.",
+      "tests": [
+        "functional_tests/test_case_sources.py::test_only_the_members_own_conversation_can_be_answered_for"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_chat_artifact_access.py::_get_authorized_chat_artifact_message": {
       "boundary": {

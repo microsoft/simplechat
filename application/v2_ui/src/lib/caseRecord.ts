@@ -37,7 +37,7 @@ export function caseRecordWorkspaces(groups: readonly WorkspaceRef[] | undefined
     return keepers.filter((group) => inUse.has(group.id));
 }
 
-function listNames(workspaces: readonly WorkspaceRef[]): string {
+export function listNames(workspaces: readonly { name: string }[]): string {
     const names = workspaces.map((workspace) => workspace.name);
     return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -55,9 +55,19 @@ function readNotice(workspaces: readonly WorkspaceRef[], read: readonly Workspac
     return `${kept} The copies stay if you remove the conversation from your list.`;
 }
 
+/** The line after a message was sent without agreeing. What was sent before it may still be read. */
+function refusedNotice(workspaces: readonly WorkspaceRef[]): string {
+    const several = workspaces.length > 1;
+    return `${listNames(workspaces)} ${several ? 'keep copies' : 'keeps a copy'} of this conversation. `
+        + `You sent a message without agreeing to share your other sources, so ${several ? 'their Owners' : 'its Owner'} and Admins `
+        + 'need approval to read the conversation from that point on. '
+        + `The ${several ? 'copies stay' : 'copy stays'} if you remove the conversation from your list.`;
+}
+
 /** The line above the message box, or null when no workspace keeps the conversation. */
-export function caseRecordNotice(workspaces: readonly WorkspaceRef[]): string | null {
+export function caseRecordNotice(workspaces: readonly WorkspaceRef[], refused = false): string | null {
     if (!workspaces.length) return null;
+    if (refused) return refusedNotice(workspaces);
     const read = workspaces.filter((workspace) => workspace.case_team_reads === true);
     if (read.length) return readNotice(workspaces, read);
     const listed = listNames(workspaces);

@@ -68,6 +68,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_control_center": ("login_required",),
     "backend_support_exports": ("login_required", "admin_required"),
     "backend_support_export_consents": ("login_required", "user_required"),
+    "backend_case_sources": ("login_required", "user_required"),
     "backend_conversation_access": ("login_required", "user_required"),
     "backend_conversation_access_requests": ("login_required", "user_required"),
     "backend_conversation_export": ("login_required", "user_required"),
@@ -430,6 +431,8 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage"): (
         "login_required", "user_required",
     ),
+    ("route_backend_case_sources.py", "api_conversation_case_sources"): ("login_required", "user_required"),
+    ("route_backend_case_sources.py", "api_conversation_case_sources_answer"): ("login_required", "user_required"),
     ("route_backend_conversation_access.py", "api_workspace_conversation_access_grants"): (
         "login_required", "user_required",
     ),
