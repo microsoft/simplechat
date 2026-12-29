@@ -4243,8 +4243,8 @@ ADMIN_SETTINGS_FIELDS = {
                 "Instruction memories apply to every prompt; fact memories are "
                 "recalled only when relevant. This is a chat capability and does "
                 "not require agents or actions. Users manage their own entries "
-                "under Profile > Fact Memory. Existing entries are preserved while "
-                "this is off, but stay inactive."
+                "in their own settings, under Fact Memory. Existing entries are "
+                "preserved while this is off, but stay inactive."
             ),
             "default": True,
         },
@@ -4253,11 +4253,11 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "switch",
             "label": "Suggest Memories",
             "help": (
-                "After each answer, offers details and preferences from the chat to save "
-                "to memory, and offers to update a saved memory that a message contradicts. "
-                "Nothing is saved until the user chooses Save. When this is off, memories "
-                "are still saved when a user asks for it. Users can turn suggestions off "
-                "for themselves. Needs Fact Memory."
+                "After each answer, offers to save details and preferences from the chat to "
+                "memory, and to update or remove a saved memory, including when the user asks "
+                "for it. An offer is saved only when the user chooses Save. When this is off, "
+                "users manage their memories in their own settings, under Fact Memory. Users can "
+                "turn this off for themselves. Needs Fact Memory."
             ),
             "default": True,
         },

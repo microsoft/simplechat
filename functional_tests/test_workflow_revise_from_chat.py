@@ -196,6 +196,12 @@ def test_the_revision_card_marks_what_changes(h):
     assert card["actions"] == {
         "accept": True, "edit": False, "deny": True, "create_again": False, "open_workflow": True,
     }
+    # The step after the answer is told of it as a change to a workflow (from 1.0.425).
+    assert h.proposals.open_proposal_kinds(
+        deepcopy(h.runs.items[(CONVERSATION, SECOND)]),
+        deepcopy(h.conversations.items[(CONVERSATION, CONVERSATION)]),
+        identity={"user_id": OWNER, "roles": ["User"]}, settings=deepcopy(h.settings),
+    ) == {"revision"}
     assert [task["changed"] for task in card["summary"]["tasks"]] == [True, False]
     assert card["summary"]["revision"] == {"trigger_changed": False, "removed_tasks": 0}
     assert card["workflow"]["id"] == stored_workflow(h)["id"]

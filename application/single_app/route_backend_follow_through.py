@@ -2,8 +2,8 @@
 """A person's decisions on the memory changes shown under an answer.
 
 Each assistant message can carry ``metadata.follow_through`` (functions_turn_follow_through):
-follow-up questions, and memory changes that were saved or are only suggested. This route
-saves a suggestion (as offered or edited), dismisses it, or undoes a saved change.
+follow-up questions and offered memory changes. This route is where an offer changes a memory:
+it saves it (as offered or edited), dismisses it, or undoes a saved change.
 """
 
 from flask import jsonify, request
