@@ -1,7 +1,7 @@
 # test_v2_follow_ups.py
 """
 Browser test for the Follow-ups section of a group workspace.
-Version: 1.0.482
+Version: 1.0.490
 Implemented in: 1.0.467
 
 This test ensures that the section appears only while the server reports it, that a follow-up can
@@ -31,6 +31,7 @@ API = "/api/groups/group-a/follow-ups"
 MONITORING_API = "/api/groups/group-a/monitoring"
 OLGA = {"user_id": "olga", "display_name": "Olga Owner"}
 UMA = {"user_id": "uma", "display_name": "Uma User"}
+LOOK_OUTSIDE = "Look for this outside the workspace"
 RECEIPTS = "Delivery receipts <img src=x onerror=alert(1)>"
 EVERYTHING = ["add_note", "edit", "assign", "close"]
 
@@ -42,7 +43,7 @@ class FollowUpsFixture(GroupSettingsFixture):
         super().__init__(page)
         self.rows, self.notes, self.sent = {}, {}, []
         self.operations, self.next_error = EVERYTHING, None
-        self.web_search = None
+        self.web_search, self.monitor_agents = None, None
         self.set_on(True)
         self.add("f1", "Signed copy of amendment 3", detail="The draft is in the group.", due_on="2020-01-09",
                  assigned_to=UMA, tags=["contracts"])
@@ -51,10 +52,20 @@ class FollowUpsFixture(GroupSettingsFixture):
 
     def search_the_web(self, on=True, follow_ups="chosen", allowed=True):
         """Turn monitoring on for the group, with this choice about the web in its setup."""
+        self.monitor_agents = {"agent_ids": [], "how_often": "weekly", "follow_ups": "chosen", "allowed": False, "selected": [],
+                       "most": 5, "open_follow_ups": None, "covered_follow_ups": None}
         self.web_search = {"on": on, "how_often": "weekly", "follow_ups": follow_ups, "allowed": allowed,
                            "open_follow_ups": 2, "covered_follow_ups": {"chosen": 0, "all": 2}}
         self.groups["group-a"]["sections"]["monitoring"] = {
             "group": "automation", "enabled": True, "can_manage": True, "reason": None}
+
+    def ask_agents(self, *names, follow_ups="chosen"):
+        """The administrator allows agents, and the Owner chose these."""
+        self.monitor_agents = {
+            "agent_ids": [f"a{number}" for number, _ in enumerate(names)], "how_often": "weekly", "follow_ups": follow_ups,
+            "allowed": True, "most": 5, "open_follow_ups": 2, "covered_follow_ups": {"chosen": 0, "all": 2},
+            "selected": [{"id": f"a{number}", "name": name, "description": "", "actions": [], "refused": None if name else {
+                "code": "agent_missing", "message": "This agent is no longer in the group."}} for number, name in enumerate(names)]}
 
     def set_on(self, on):
         sections = self.groups["group-a"]["sections"]
@@ -100,10 +111,10 @@ class FollowUpsFixture(GroupSettingsFixture):
     def _route(self, route):
         parsed = urlsplit(route.request.url)
         if self.web_search and parsed.path == MONITORING_API:
-            route.fulfill(json={"web_search": self.web_search})
+            route.fulfill(json={"web_search": self.web_search, "agents": self.monitor_agents})
             return
         if self.web_search and parsed.path.startswith(MONITORING_API):
-            route.fulfill(json={"state": "new", "total": 0, "web": 0, "follow_ups": []})
+            route.fulfill(json={"state": "new", "total": 0, "web": 0, "agents": 0, "follow_ups": []})
             return
         if not parsed.path.startswith(API):
             super()._route(route)
@@ -289,17 +300,17 @@ def test_a_reader_sees_no_control_they_may_not_use(ui):
     expect(section(ui).get_by_label("Add a note")).to_have_count(0)
 
 
-def test_the_web_search_is_left_out_while_it_cant_be_used(ui):
+def test_looking_outside_is_left_out_while_it_cant_be_used(ui):
     ui.open(PAGE)
     section(ui).get_by_role("article").get_by_role("button", name="Edit").click()
     form = ui.page.get_by_role("dialog", name="Edit follow-up")
     expect(form.get_by_label("Due")).to_be_visible()
-    expect(form.get_by_text("Search outside this workspace")).to_have_count(0)
+    expect(form.get_by_text(LOOK_OUTSIDE)).to_have_count(0)
     ui.search_the_web(allowed=False)
     ui.open(PAGE)
     section(ui).get_by_role("article").get_by_role("button", name="Edit").click()
     expect(form.get_by_label("Due")).to_be_visible()
-    expect(form.get_by_text("Search outside this workspace")).to_have_count(0)
+    expect(form.get_by_text(LOOK_OUTSIDE)).to_have_count(0)
 
 
 @pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
@@ -309,12 +320,14 @@ def test_a_member_chooses_what_is_searched_for(ui, theme, width, height):
     article = section(ui).get_by_role("article")
     article.get_by_role("button", name="Edit").click()
     form = ui.page.get_by_role("dialog", name="Edit follow-up")
-    switch = form.get_by_role("checkbox", name="Search the web for this follow-up")
+    switch = form.get_by_role("checkbox", name=LOOK_OUTSIDE)
     expect(switch).not_to_be_checked()
     expect(form.get_by_label("Search terms 1")).to_have_count(0)
-    form.get_by_text("Search the web for this follow-up").click()
+    form.get_by_text(LOOK_OUTSIDE).click()
     expect(switch).to_be_checked()
-    expect(form.get_by_text("Only the search terms are used. If you leave them blank, the title is used.")).to_be_visible()
+    expect(form.get_by_text("Once a week, as set in Monitoring.")).to_be_visible()
+    expect(form.get_by_role("list", name="Where monitoring looks").get_by_role("listitem")).to_have_text(
+        ["Web search gets the search terms, or the title if there aren't any"])
     # Nothing that is searched for has changed yet, so there is nothing to review again.
     expect(form.get_by_label("Review previous results")).to_have_count(0)
     form.get_by_label("Search terms 1").fill("amendment 3  signed")
@@ -345,9 +358,9 @@ def test_the_switch_shows_what_the_setup_says_until_someone_changes_it(ui):
     expect(article.get_by_text("Uses the title")).to_be_visible()
     article.get_by_role("button", name="Edit").click()
     form = ui.page.get_by_role("dialog", name="Edit follow-up")
-    switch, label = form.get_by_role("checkbox", name=re.compile("^Search the web")), form.get_by_text("Search the web for this follow-up")
+    switch, label = form.get_by_role("checkbox", name=re.compile(f"^{LOOK_OUTSIDE}")), form.get_by_text(LOOK_OUTSIDE)
     expect(switch).to_be_checked()
-    expect(form.get_by_text("The monitoring setup searches for all open follow-ups.")).to_be_visible()
+    expect(form.get_by_text("Monitoring does this for all open follow-ups, once a week.")).to_be_visible()
     # Off and on again is no change, so it goes on following the setup.
     label.click()
     expect(switch).not_to_be_checked()
@@ -358,14 +371,58 @@ def test_the_switch_shows_what_the_setup_says_until_someone_changes_it(ui):
     article.get_by_role("button", name="Edit").click()
     label.click()
     form.get_by_role("button", name="Save").click()
-    expect(article.get_by_text("Turned off the web search.")).to_be_visible()
+    expect(article.get_by_text("Turned off looking outside the workspace.")).to_be_visible()
     assert ui.sent == [("PATCH", "f1", {"look_outside": False, "revision": "r1"})]
     expect(row(ui, "Signed copy of amendment 3").get_by_text("Web search")).to_have_count(0)
 
     ui.search_the_web(on=False)
     ui.open(PAGE)
     article.get_by_role("button", name="Edit").click()
-    expect(form.get_by_text("Web search is currently turned off in the monitoring setup.")).to_be_visible()
+    expect(form.get_by_text("The web search and agents are currently turned off in the monitoring setup.")).to_be_visible()
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_the_form_says_which_agents_get_the_details(ui, theme, width, height):
+    ui.search_the_web()
+    ui.ask_agents("Registry <b>lookup</b>", "Contract Archive", "")
+    ui.open(PAGE, theme=theme, width=width, height=height)
+    section(ui).get_by_role("article").get_by_role("button", name="Edit").click()
+    form = ui.page.get_by_role("dialog", name="Edit follow-up")
+    places = form.get_by_role("list", name="Where monitoring looks")
+    expect(places).to_have_count(0)
+    form.get_by_text(LOOK_OUTSIDE).click()
+    # The agent that left the group is not asked, so it is not named.
+    expect(places.get_by_role("listitem")).to_have_text([
+        "Web search gets the search terms, or the title if there aren't any",
+        "Registry <b>lookup</b> gets the title, details and search terms",
+        "Contract Archive gets the title, details and search terms"])
+    places.scroll_into_view_if_needed()
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    ui.page.screenshot(path=str(SCREENSHOTS / f"look-outside-{theme}-{width}.png"))
+    assert ui.page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    assert ui.sent[-1] == ("PATCH", "f1", {"look_outside": True, "revision": "r1"})
+    amended = row(ui, "Signed copy of amendment 3")
+    expect(amended.get_by_text("Web search")).to_be_visible()
+    expect(amended.get_by_text("Agents", exact=True)).to_be_visible()
+    expect(section(ui).get_by_role("article").get_by_text("Registry <b>lookup</b>, Contract Archive")).to_be_visible()
+
+
+def test_a_follow_up_the_setup_covers_in_one_place_can_be_looked_for_in_both(ui):
+    ui.search_the_web(follow_ups="all")
+    ui.ask_agents("Contract Archive")
+    ui.open(PAGE)
+    expect(row(ui, "Signed copy of amendment 3").get_by_text("Agents", exact=True)).to_have_count(0)
+    section(ui).get_by_role("article").get_by_role("button", name="Edit").click()
+    form = ui.page.get_by_role("dialog", name="Edit follow-up")
+    places = form.get_by_role("list", name="Where monitoring looks").get_by_role("listitem")
+    expect(places).to_have_count(1)
+    form.get_by_role("button", name="Ask the agents about it too").click()
+    expect(places).to_have_count(2)
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    assert ui.sent == [("PATCH", "f1", {"look_outside": True, "revision": "r1"})]
 
 
 def test_the_section_follows_the_server(ui):

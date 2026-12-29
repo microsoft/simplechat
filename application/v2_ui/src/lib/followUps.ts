@@ -46,7 +46,7 @@ export interface FollowUp {
     assigned_to: FollowUpPerson | null;
     due_on: string | null;
     tags: string[];
-    /** Whether monitoring searches the web for it, or null to do as monitoring's setup says. */
+    /** Whether monitoring looks for it on the web and asks agents about it, or null to do as monitoring's setup says. */
     look_outside: boolean | null;
     /** What it searches for instead of the title. */
     search_text: string[];
@@ -122,18 +122,13 @@ export function followUpDraft(followUp: FollowUp): FollowUpDraft {
     };
 }
 
-/** Whether monitoring searches the web for a follow-up: its own choice, else what the setup says. */
-export function searchesWeb(own: boolean | null, setup: 'chosen' | 'all'): boolean {
-    return own ?? setup === 'all';
-}
-
 /** The draft as the server would keep it: no blank or repeated search terms, and no spaces at the ends. */
 export function tidyDraft(draft: FollowUpDraft): FollowUpDraft {
     const terms = draft.search_text.map((term) => term.trim().replace(/\s+/g, ' ')).filter(Boolean);
     return { ...draft, title: draft.title.trim(), detail: draft.detail.trim(), search_text: [...new Set(terms)] };
 }
 
-/** Whether an edit changes what the web search looks for, so earlier pages may be worth another look. */
+/** Whether an edit changes what is looked for outside the workspace, so earlier results may be worth another look. */
 export function changesWording(fields: Partial<FollowUpDraft>): boolean {
     return fields.title !== undefined || fields.detail !== undefined || fields.search_text !== undefined;
 }
@@ -197,10 +192,10 @@ function describeChange({ field, before, after }: FollowUpChange): string {
         return after ? `Set the due date to ${workspaceDateLabel(String(after))}.` : 'Removed the due date.';
     }
     if (field === 'look_outside') {
-        if (after === null) return 'Set the web search to follow the monitoring setup.';
-        return after ? 'Turned on the web search.' : 'Turned off the web search.';
+        if (after === null) return 'Set looking outside the workspace to follow the monitoring setup.';
+        return after ? 'Turned on looking outside the workspace.' : 'Turned off looking outside the workspace.';
     }
-    if (field === 'outside_round') return 'Asked monitoring to review previous web results again.';
+    if (field === 'outside_round') return 'Asked monitoring to review previous results again.';
     if (field === 'search_text') {
         return Array.isArray(after) && after.length
             ? `Changed the search terms to ${after.map((term) => `"${term}"`).join(', ')}.` : 'Removed the search terms.';

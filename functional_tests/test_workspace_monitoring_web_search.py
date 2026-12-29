@@ -2,7 +2,7 @@
 # test_workspace_monitoring_web_search.py
 """
 Functional test for monitoring's web search.
-Version: 1.0.482
+Version: 1.0.490
 Implemented in: 1.0.482
 
 This test ensures that monitoring searches the web only when the administrator and the group's Owner
@@ -269,7 +269,7 @@ def test_a_page_that_answers_a_follow_up_is_a_finding_with_its_address(world):
     assert world.ok('GET', '/monitoring/findings', query={'source': 'document'})['findings'] == []
     summary = world.ok('GET', '/monitoring/findings/summary', user='uma')
     assert (summary['total'], summary['web']) == (1, 1) and summary['follow_ups'][0]['id'] == item['id']
-    assert world.call('GET', '/monitoring/findings', query={'source': 'agent'})[0] == 400
+    assert world.call('GET', '/monitoring/findings', query={'source': 'elsewhere'})[0] == 400
     assert [row['address'] for row in shown(world.requests[0])['results']] == [PAGE, OTHER]
     assert {user for user, _key in world.notices} == {'olga', 'adam'}
 
@@ -277,7 +277,7 @@ def test_a_page_that_answers_a_follow_up_is_a_finding_with_its_address(world):
 @pytest.mark.parametrize('bad, reason', [
     (finding('answers_follow_up', 'Made up.', ('r1', 'It never takes effect.')), 'quote_not_in_passage'),
     (finding('answers_follow_up', 'Wrong page.', ('r2', RULE)), 'quote_not_in_passage'),
-    (finding('answers_follow_up', 'Two pages.', ('r1', RULE), ('r2', GUIDE)), 'quotes_from_several_pages'),
+    (finding('answers_follow_up', 'Two pages.', ('r1', RULE), ('r2', GUIDE)), 'quotes_from_several_results'),
     (finding('conflicts_with_earlier', 'Not for the web.', ('r1', RULE)), 'unknown_relation'),
     (finding('answers_follow_up', 'No such page.', ('r9', RULE)), 'unknown_ref'),
     (finding('answers_follow_up', 'Not a name.', (['r1'], RULE)), 'unknown_ref'),
@@ -419,7 +419,7 @@ def test_over_the_limit_those_waiting_longest_come_next(world):
     runs = [world.run() for _ in range(3)]
     assert [run['monitoring']['web']['waiting'] for run in runs] == [3, 1, 0]
     assert [run['status'] for run in runs] == ['completed_partial', 'completed_partial', 'completed']
-    assert 'The next run will search for the remaining follow-ups.' in runs[0]['response_preview']
+    assert 'The next run will check the remaining follow-ups.' in runs[0]['response_preview']
     texts = [row['text'] for row in rows(world, 'outside_search')]
     assert sorted(texts) == [f'Rule number {number}' for number in range(5)], 'each once'
     assert world.run()['status'] == 'skipped'
@@ -435,7 +435,7 @@ def test_a_token_limit_leaves_web_checks_for_later_and_not_the_documents(world):
     assert (run['status'], run['monitoring']['stopped_by']) == ('completed_partial', 'tokens')
     assert run['monitoring']['web']['checked'] == 1 and run['monitoring']['web']['waiting'] == 2
     assert run['monitoring']['window']['moved'] is True and world.monitor['unfinished'] is None
-    assert 'It reached its limit, so the next run will search for the remaining follow-ups.' in run['response_preview']
+    assert 'It reached its limit, so the next run will check the remaining follow-ups.' in run['response_preview']
     assert world.run()['monitoring']['new_documents'] == 0
 
 

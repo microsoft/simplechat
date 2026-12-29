@@ -20,8 +20,8 @@ export const REVIEW_NOTE_MAX = 2000;
 export type FindingState = 'new' | 'accepted' | 'dismissed';
 export type FindingRelation = 'answers_follow_up' | 'adds_to_follow_up' | 'conflicts_with_earlier' | 'connects_to_earlier';
 export type FindingSubjectKind = 'follow_up' | 'document';
-/** Where a finding came from: a new document that matches a follow-up or an earlier document, or a web page. */
-export type FindingSource = FindingSubjectKind | 'web';
+/** Where a finding came from: a new document that matches a follow-up or an earlier document, a web page, or an agent. */
+export type FindingSource = FindingSubjectKind | 'web' | 'agent';
 export type DismissReason = 'not_relevant' | 'already_known' | 'wrong' | 'other';
 
 export const DISMISS_REASON_LABELS: Record<DismissReason, string> = {
@@ -36,9 +36,9 @@ export const RELATION_LABELS: Record<FindingRelation, string> = {
     conflicts_with_earlier: 'Conflicts with an earlier document',
     connects_to_earlier: 'Connects to an earlier document',
 };
-/** Where a finding came from, as its badge says it. */
+/** Where a finding came from, as the filter says it. */
 export const SOURCE_LABELS: Record<FindingSource, string> = {
-    follow_up: 'New document', document: 'Earlier material', web: 'Web',
+    follow_up: 'New document', document: 'Earlier material', web: 'Web', agent: 'Agents',
 };
 
 export interface MonitoringPerson {
@@ -51,15 +51,52 @@ export interface MonitoringLimits {
     max_documents_per_run: number;
     max_run_minutes: number;
     max_outside_checks_per_run: number;
+    /** Lookups an agent may make for one follow-up. */
+    max_tool_calls_per_request: number;
 }
 export type MonitoringLimitName = keyof MonitoringLimits;
 
-/** What the Owner chose about searching the web. */
-export interface WebSearchSetup {
-    on: boolean;
+/** How often an outside source is asked about each follow-up, and about which ones. */
+export interface OutsideSetup {
     how_often: 'every_run' | 'weekly' | 'monthly';
     /** Only the follow-ups someone turned it on for, or all but those someone turned it off for. */
     follow_ups: 'chosen' | 'all';
+}
+/** What the Owner chose about searching the web. */
+export interface WebSearchSetup extends OutsideSetup {
+    on: boolean;
+}
+/** What the Owner chose about asking the group's agents. With none chosen, no agent is asked. */
+export interface AgentsSetup extends OutsideSetup {
+    agent_ids: string[];
+}
+/** What the server adds to a source's setup. */
+export interface OutsideCoverage {
+    /** Whether the administrator allows it. The counts are null when they don't. */
+    allowed: boolean;
+    open_follow_ups: number | null;
+    covered_follow_ups: Record<OutsideSetup['follow_ups'], number> | null;
+}
+
+/** One of an agent's actions, with why monitoring leaves it out. */
+export interface MonitoringAction {
+    id: string;
+    name: string;
+    left_out: string | null;
+    message: string | null;
+    /** Functions it can use and functions it can't. Known only after the action was opened. */
+    lookups?: number | null;
+    held_back?: number | null;
+}
+
+/** One of the group's agents, with whether monitoring can ask it. */
+export interface MonitoringAgent {
+    id: string;
+    /** Empty when the agent was removed from the group. */
+    name: string;
+    description: string;
+    refused: { code: string; message: string } | null;
+    actions: MonitoringAction[];
 }
 
 export interface Monitoring {
@@ -67,12 +104,9 @@ export interface Monitoring {
     schedule: WorkflowCalendarSchedule | null;
     compare_earlier: boolean;
     what_matters: string;
-    web_search: WebSearchSetup & {
-        /** Whether the administrator allows it. The counts are null when they don't. */
-        allowed: boolean;
-        open_follow_ups: number | null;
-        covered_follow_ups: Record<WebSearchSetup['follow_ups'], number> | null;
-    };
+    web_search: WebSearchSetup & OutsideCoverage;
+    /** ``selected`` is empty while the administrator doesn't allow it. ``most`` is how many can be chosen. */
+    agents: AgentsSetup & OutsideCoverage & { selected: MonitoringAgent[]; most: number };
     limits: Partial<MonitoringLimits>;
     effective_limits: MonitoringLimits;
     highest_limits: MonitoringLimits;
@@ -102,9 +136,40 @@ export interface MonitoringRunWeb {
     waiting: number;
 }
 
-/** One text a run sent to the web search. */
+/** What one agent did in a run. */
+export interface MonitoringRunAgent {
+    id: string;
+    name: string;
+    /** Why it couldn't be asked at all. */
+    refused: string | null;
+    checked: number;
+    failed: number;
+    waiting: number;
+}
+
+/** What a run asked the group's agents. There is none while the Owner has none chosen. */
+export interface MonitoringRunAgents {
+    allowed: boolean;
+    each: MonitoringRunAgent[];
+    /** Requests that were answered, that failed, and that wait for the next run. */
+    checked: number;
+    failed: number;
+    waiting: number;
+}
+
+/** One text a run sent to the web search, or one request to an agent. */
 export interface MonitoringSearch {
     id: string;
+    /** ``web``, or the agent it was sent to. */
+    source: string;
+    agent_id?: string;
+    agent_name?: string;
+    tool_calls?: number | null;
+    /** The functions monitoring stopped because they may change something. */
+    refused_calls?: string[] | null;
+    left_out?: { id: string; name: string; reason: string }[] | null;
+    without_reference?: number | null;
+    without_source?: number | null;
     follow_up_id: string;
     follow_up_title: string;
     text: string;
@@ -121,8 +186,9 @@ export interface MonitoringRunWork {
     new_documents?: number;
     follow_ups_checked?: number;
     stopped_by?: string | null;
-    tokens?: { follow_ups: number; earlier: number; web?: number; total: number };
+    tokens?: { follow_ups: number; earlier: number; web?: number; agents?: number; total: number };
     web?: MonitoringRunWeb;
+    agents?: MonitoringRunAgents;
     window?: { more?: boolean; remaining?: number; remaining_exact?: boolean; passed_over?: number };
     limits?: MonitoringLimits;
 }
@@ -138,14 +204,19 @@ export interface MonitoringRun {
     monitoring: MonitoringRunWork | null;
 }
 
-/** Words from a document, or what the web search returned for a page. */
+/** Words from a document, or what the web search or an agent returned. An agent's ``address`` is its reference. */
 export type FindingQuote =
     | { document_id: string; file_name: string; page_number: number | null; text: string }
     | { address: string; title: string; source_date: string; text: string };
 
 export type FindingTrigger =
     | { kind: 'document'; document_id: string; file_name: string; added_at: string }
-    | { kind: 'web'; address: string; title: string; source_date: string };
+    | { kind: 'web'; address: string; title: string; source_date: string }
+    | {
+        kind: 'agent'; agent_id: string; agent_name: string; address: string; title: string; source_date: string;
+        /** False when the agent answered without a lookup, so nothing backs its reference. */
+        looked_up: boolean;
+    };
 
 export interface FindingReview {
     id: string;
@@ -166,7 +237,7 @@ export interface Finding {
     follow_up_id: string | null;
     state: FindingState;
     reviews: FindingReview[];
-    /** The dismissed finding an earlier version of the document, or the same web page, made. */
+    /** The dismissed finding an earlier version of the document, or the same web page or record, made. */
     follows: string | null;
     found_at: string;
     first_run_id: string;
@@ -194,6 +265,7 @@ export interface FindingSummary {
     state: FindingState;
     total: number;
     web: number;
+    agents: number;
     follow_ups: { id: string; title: string; count: number }[];
 }
 
@@ -214,7 +286,7 @@ export function findingsPath(groupId: string, filters: FindingFilters): string {
     const params = new URLSearchParams({
         state: filters.state, page: String(filters.page), page_size: String(FINDINGS_PAGE_SIZE),
     });
-    if (filters.source === 'web') params.set('source', 'web');
+    if (filters.source === 'web' || filters.source === 'agent') params.set('source', filters.source);
     else if (filters.source) params.set('about', filters.source);
     if (filters.source === 'follow_up') params.set('source', 'document');
     if (filters.followUpId) params.set('follow_up_id', filters.followUpId);
@@ -233,6 +305,11 @@ export const monitoringApi = {
     run: (groupId: string) => api.post<{ run: MonitoringRun }>(monitoringPath(groupId, '/run'), {}),
     lookBack: (groupId: string, days: number, signal?: AbortSignal) =>
         api.get<LookBack>(monitoringPath(groupId, `/look-back?days=${days}`), signal),
+    agents: (groupId: string, signal?: AbortSignal) =>
+        api.get<{ allowed: boolean; agents: MonitoringAgent[] }>(monitoringPath(groupId, '/agents'), signal),
+    /** One agent, with how many lookups each of its actions has. The server opens the actions for this. */
+    agent: (groupId: string, id: string, signal?: AbortSignal) =>
+        api.get<{ agent: MonitoringAgent }>(monitoringPath(groupId, `/agents/${encodeURIComponent(id)}`), signal),
     runs: (groupId: string, signal?: AbortSignal) =>
         api.get<{ runs: MonitoringRun[] }>(monitoringPath(groupId, '/runs'), signal),
     searches: (groupId: string, runId: string, signal?: AbortSignal) =>
@@ -270,6 +347,7 @@ export interface MonitoringSetup {
     compare_earlier: boolean;
     what_matters: string;
     web_search: WebSearchSetup;
+    agents: AgentsSetup;
     limits: Partial<MonitoringLimits>;
 }
 
@@ -290,12 +368,13 @@ export function withFrequency(schedule: WorkflowCalendarSchedule, frequency: Wor
 }
 
 export function monitoringSetup(monitoring: Monitoring, timezone: string): MonitoringSetup {
-    const web = monitoring.web_search;
+    const { web_search: web, agents } = monitoring;
     return {
         schedule: monitoring.schedule ?? defaultSchedule(monitoring.allowed_frequencies, timezone),
         compare_earlier: monitoring.compare_earlier,
         what_matters: monitoring.what_matters,
         web_search: { on: web.on, how_often: web.how_often, follow_ups: web.follow_ups },
+        agents: { agent_ids: [...agents.agent_ids], how_often: agents.how_often, follow_ups: agents.follow_ups },
         limits: { ...monitoring.limits },
     };
 }
@@ -336,10 +415,11 @@ export const LIMIT_LABELS: Record<MonitoringLimitName, string> = {
     max_tokens_per_run: 'Most tokens per run',
     max_documents_per_run: 'Most new documents per run',
     max_run_minutes: 'Most minutes per run',
-    max_outside_checks_per_run: 'Most follow-ups searched per run',
+    max_outside_checks_per_run: 'Most outside checks per run',
+    max_tool_calls_per_request: 'Most lookups per request',
 };
 
-export const WEB_SEARCH_OFTEN: Record<WebSearchSetup['how_often'], string> = {
+export const OUTSIDE_OFTEN: Record<OutsideSetup['how_often'], string> = {
     every_run: 'Every run', weekly: 'Once a week', monthly: 'Once a month',
 };
 
@@ -353,13 +433,15 @@ export function timeZones(current: string): string[] {
 export function setupSentence(setup: MonitoringSetup, highest: MonitoringLimits): string {
     const limit = (name: MonitoringLimitName) => (setup.limits[name] ?? highest[name]).toLocaleString();
     const earlier = setup.compare_earlier ? ' and earlier material' : '';
-    const { on, how_often: often, follow_ups: which } = setup.web_search;
-    const web = on ? ` Search the web ${often === 'every_run' ? 'on every run' : WEB_SEARCH_OFTEN[often].toLowerCase()} for ${
-        which === 'all' ? 'all open follow-ups' : 'the follow-ups you turn on'}.` : '';
+    const often = (source: OutsideSetup) => (source.how_often === 'every_run' ? 'on every run' : OUTSIDE_OFTEN[source.how_often].toLowerCase());
+    const which = (source: OutsideSetup) => (source.follow_ups === 'all' ? 'all open follow-ups' : 'the follow-ups you turn on');
+    const { web_search: searching, agents } = setup;
+    const web = searching.on ? ` Search the web ${often(searching)} for ${which(searching)}.` : '';
+    const asking = agents.agent_ids.length ? ` Ask ${counted(agents.agent_ids.length, 'agent', 'agents')} ${often(agents)} about ${which(agents)}.` : '';
     const matters = setup.what_matters.trim().replace(/\s+/g, ' ');
     return `${scheduleSentence(setup.schedule)}, check new documents against the open follow-ups${earlier}`
         + `${matters ? `, looking for: ${matters}${/[.!?]$/.test(matters) ? '' : '.'}` : '.'}`
-        + `${web} Stop a run at ${limit('max_tokens_per_run')} tokens, ${limit('max_documents_per_run')} new documents`
+        + `${web}${asking} Stop a run at ${limit('max_tokens_per_run')} tokens, ${limit('max_documents_per_run')} new documents`
         + ` or ${limit('max_run_minutes')} minutes.`;
 }
 
@@ -375,6 +457,63 @@ function scheduleSentence(schedule: WorkflowCalendarSchedule): string {
 
 export function scheduleLabel(schedule: WorkflowCalendarSchedule | null): string {
     return schedule ? workflowScheduleLabel('interval', schedule) : '';
+}
+
+const REMOVED_AGENT = 'An agent that was removed';
+
+export function agentName(agent: { name?: string | null }): string {
+    return agent.name || REMOVED_AGENT;
+}
+
+/** What a chosen agent's badge says, so an action that is left out isn't found out later. */
+export function agentState(agent: MonitoringAgent): { label: string; tone: 'ok' | 'warn' | 'neutral' } {
+    const leftOut = agent.actions.filter((action) => action.left_out).length;
+    if (agent.refused) return { label: 'Can\'t be asked', tone: 'warn' };
+    if (leftOut) return { label: `${counted(leftOut, 'action', 'actions')} left out`, tone: 'warn' };
+    if (!agent.actions.length) return { label: 'No actions', tone: 'neutral' };
+    return { label: agent.actions.length === 1 ? 'Can use its action' : 'Can use its actions', tone: 'ok' };
+}
+
+/** What a run can do with one action, or '' before that is known. */
+export function actionUse(action: MonitoringAction): string {
+    if (action.left_out) return action.message ?? '';
+    if (typeof action.lookups !== 'number') return '';
+    const held = action.held_back
+        ? ` ${counted(action.held_back, 'function that may change something is', 'functions that may change something are')} left out.` : '';
+    return `${counted(action.lookups, 'lookup', 'lookups')}.${held}`;
+}
+
+/** The outside sources a group can use, as a follow-up's form needs them. */
+export interface OutsideSources {
+    /** Null when the administrator doesn't allow it. */
+    web: WebSearchSetup | null;
+    agents: (OutsideSetup & { names: string[] }) | null;
+}
+
+export function outsideSources({ web_search: web, agents }: Pick<Monitoring, 'web_search' | 'agents'>): OutsideSources | null {
+    if (!web.allowed && !agents.allowed) return null;
+    return {
+        web: web.allowed ? web : null,
+        agents: agents.allowed ? {
+            how_often: agents.how_often, follow_ups: agents.follow_ups,
+            names: agents.selected.filter((agent) => !agent.refused).map(agentName),
+        } : null,
+    };
+}
+
+export interface FollowUpCoverage {
+    web: boolean;
+    agents: boolean;
+    /** Sources that are in use for other follow-ups, but not for this one. */
+    left: ('web' | 'agents')[];
+}
+
+/** Which of the sources in use look for a follow-up. Its own choice counts for all, else each source's setup does. */
+export function followUpCoverage(own: boolean | null, sources: OutsideSources | null): FollowUpCoverage {
+    const used = { web: Boolean(sources?.web?.on), agents: Boolean(sources?.agents?.names.length) };
+    const looks = (name: 'web' | 'agents') => used[name] && (own ?? sources?.[name]?.follow_ups === 'all');
+    const names = ['web', 'agents'] as const;
+    return { web: looks('web'), agents: looks('agents'), left: names.filter((name) => used[name] && !looks(name)) };
 }
 
 /** How much looking back would read, and over how many runs the documents limit spreads it. */
@@ -468,6 +607,10 @@ export function monitoringNotices(monitoring: Monitoring, runs: readonly Monitor
         if (!blocked) {
             notices.push({ tone: 'warn', text: `The web search failed in the run on ${when(attention.since)}. The next run will try again.`, runId: attention.run_id });
         }
+    } else if (attention?.code === 'agents_failed') {
+        if (!blocked) {
+            notices.push({ tone: 'warn', text: `An agent couldn't answer in the run on ${when(attention.since)}. The next run will ask it again.`, runId: attention.run_id });
+        }
     } else if (attention && !blocked) {
         // The Owner is the only reason `blocked` can't see for certain. The others are over when it is null.
         notices.push({ tone: 'warn', text: attention.code === 'owner_unavailable'
@@ -487,9 +630,16 @@ export function runOutcome(run: MonitoringRun, statusLabel: (status: string) => 
     if (!runEnded(run)) return statusLabel(run.status);
     if (run.status === 'failed' || run.status === 'cancelled') return statusLabel(run.status);
     if (!work || work.new_documents === undefined) return run.response_preview || statusLabel(run.status);
-    if (!work.new_documents && !work.web?.checked) return work.web?.failed ? 'The web search didn\'t finish' : 'Nothing new';
-    const from = [work.new_documents ? counted(work.new_documents, 'new document', 'new documents') : '', work.web?.checked ? 'the web' : ''];
-    return `${counted(work.saved ?? 0, 'finding', 'findings')} from ${from.filter(Boolean).join(' and ')}`;
+    const answered = work.agents?.each.filter((agent) => agent.checked).length ?? 0;
+    const from = [
+        ...(work.new_documents ? [counted(work.new_documents, 'new document', 'new documents')] : []),
+        ...(work.web?.checked ? ['the web'] : []), ...(answered ? [counted(answered, 'agent', 'agents')] : []),
+    ];
+    if (!from.length) {
+        if (work.web?.failed) return 'The web search didn\'t finish';
+        return work.agents?.failed ? 'The agents couldn\'t answer' : 'Nothing new';
+    }
+    return `${counted(work.saved ?? 0, 'finding', 'findings')} from ${new Intl.ListFormat('en', { type: 'conjunction' }).format(from)}`;
 }
 
 /** The rest of what a run did: what it used, what it left out and what waits. */
@@ -500,7 +650,8 @@ export function runDetails(run: MonitoringRun): string[] {
     if (stopped) lines.push(stopped);
     if (usedTokens(run) && work?.tokens && work.limits) {
         const uses = [`${work.tokens.follow_ups.toLocaleString()} on follow-ups`, `${work.tokens.earlier.toLocaleString()} on earlier material`,
-            ...(work.tokens.web === undefined ? [] : [`${work.tokens.web.toLocaleString()} on the web search`])];
+            ...(work.tokens.web === undefined ? [] : [`${work.tokens.web.toLocaleString()} on the web search`]),
+            ...(work.tokens.agents === undefined ? [] : [`${work.tokens.agents.toLocaleString()} on the agents`])];
         lines.push(`Used ${work.tokens.total.toLocaleString()} of ${work.limits.max_tokens_per_run.toLocaleString()} tokens: `
             + `${new Intl.ListFormat('en', { type: 'conjunction' }).format(uses)}.`);
     }
@@ -516,6 +667,7 @@ export function runDetails(run: MonitoringRun): string[] {
         lines.push(`${counted(work.window.passed_over, 'document was', 'documents were')} skipped because processing ${work.window.passed_over === 1 ? 'it' : 'them'} failed or didn't finish.`);
     }
     if (work?.web) lines.push(...webDetails(work.web));
+    if (work?.agents) lines.push(...agentDetails(work.agents));
     if (run.error) lines.push(run.error);
     return lines;
 }
@@ -529,21 +681,60 @@ function webDetails(web: MonitoringRunWeb): string[] {
     ];
 }
 
+const CANT_BE_ASKED: Record<string, string> = {
+    agent_missing: 'it is no longer in the group', agent_runs_elsewhere: 'it runs in another service',
+};
+const LEFT_OUT: Record<string, string> = {
+    action_needs_sign_in: 'it needs someone to sign in', action_not_supported: 'monitoring can\'t use this kind of action',
+    action_has_no_reads: 'it has no function that is known to only look things up', action_not_available: 'it couldn\'t be loaded',
+};
+
+function agentDetails(agents: MonitoringRunAgents): string[] {
+    if (!agents.allowed) return ['No agent was asked because your administrator doesn\'t currently allow it.'];
+    return [
+        ...agents.each.filter((agent) => agent.refused).map((agent) => (
+            `${agentName(agent)} wasn't asked because ${CANT_BE_ASKED[agent.refused ?? ''] ?? 'it couldn\'t be started'}.`)),
+        ...(agents.waiting ? [`The next run will send ${counted(agents.waiting, 'more request', 'more requests')} to agents.`] : []),
+    ];
+}
+
+/** What the button that opens a run's requests to agents says. */
+export function requestsLabel(agents: MonitoringRunAgents): string {
+    return `${counted(agents.checked + agents.failed, 'request', 'requests')} to ${
+        counted(agents.each.filter((agent) => agent.checked + agent.failed).length, 'agent', 'agents')}`;
+}
+
+/** What a run sent to agents, one part for each agent, in the order they were first asked. */
+export function requestsByAgent(searches: readonly MonitoringSearch[]): { id: string; name: string; leftOut: string[]; requests: MonitoringSearch[] }[] {
+    const parts = new Map<string, MonitoringSearch[]>();
+    for (const search of searches) {
+        if (search.source !== 'web') parts.set(search.source, [...(parts.get(search.source) ?? []), search]);
+    }
+    return [...parts].map(([id, requests]) => ({
+        id, name: agentName({ name: requests[0].agent_name }), requests,
+        leftOut: [...new Set(requests.flatMap((request) => (request.left_out ?? []).map((action) => (
+            `${action.name || 'An action'} was left out because ${LEFT_OUT[action.reason] ?? 'it couldn\'t be used'}.`))))],
+    }));
+}
+
 /** What the button that opens a run's searches says. */
 export function searchesLabel(web: MonitoringRunWeb): string {
     return `${counted(web.searches, 'web search', 'web searches')} for ${counted(web.checked + web.failed, 'follow-up', 'follow-ups')}`;
 }
 
-/** What came back from one search. */
+/** What came back from one search, or from one request to an agent. */
 export function searchOutcome(search: MonitoringSearch, running: boolean): string {
     if (search.state === 'failed') return 'Failed. The next run tries again.';
     if (search.state === 'sent') return running ? 'Waiting for the answer' : 'The run stopped before the answer came back';
-    return search.results ? counted(search.results, 'page', 'pages') : 'Nothing found';
+    if (!search.results) return 'Nothing found';
+    if (search.source === 'web') return counted(search.results, 'page', 'pages');
+    const unusable = (search.without_reference ?? 0) + (search.without_source ?? 0);
+    return `${counted(search.results, 'record', 'records')}${unusable ? `, ${unusable.toLocaleString()} without a source that could be checked` : ''}`;
 }
 
 /** Whether a run read something, so that what it used says something about the next ones. */
 export function usedTokens(run: MonitoringRun): boolean {
-    return Boolean(run.monitoring?.tokens && (run.monitoring.new_documents || run.monitoring.web?.checked));
+    return Boolean(run.monitoring?.tokens && (run.monitoring.new_documents || run.monitoring.web?.checked || run.monitoring.agents?.checked));
 }
 
 /** The middle of what the runs that read something used, or null before there is one. */
@@ -558,7 +749,7 @@ export function typicalTokens(runs: readonly MonitoringRun[]): number | null {
 // ---------------------------------------------------------------------------
 
 export function findingSource(finding: Pick<Finding, 'trigger' | 'subject'>): FindingSource {
-    return finding.trigger.kind === 'web' ? 'web' : finding.subject.kind;
+    return finding.trigger.kind === 'document' ? finding.subject.kind : finding.trigger.kind;
 }
 
 /** A web page's link, or null for an address that isn't a web address. */

@@ -1,10 +1,10 @@
 // test_v2_workspace_monitoring_logic.mjs
-// Version: 1.0.482
+// Version: 1.0.490
 // Implemented in: 1.0.473
 // Monitoring in the browser: that the page never says only "On" while something stops it, that a
 // run that stopped early says which limit and what happens next, that saving sends only what the
 // Owner changed, what each list asks the server for, which finding opens after a review, and what a
-// run did on the web.
+// run did on the web and asked the group's agents.
 
 import assert from 'node:assert/strict';
 import './test_support/tsResolve.mjs';
@@ -13,14 +13,17 @@ const m = await import('../application/v2_ui/src/lib/workspaceMonitoring.ts');
 const { describeHistoryEntry } = await import('../application/v2_ui/src/lib/followUps.ts');
 const { groupWorkspacePath } = await import('../application/v2_ui/src/lib/groupWorkspaceNavigation.ts');
 
-const LIMITS = { max_tokens_per_run: 1_000_000, max_documents_per_run: 25, max_run_minutes: 30, max_outside_checks_per_run: 25 };
+const LIMITS = { max_tokens_per_run: 1_000_000, max_documents_per_run: 25, max_run_minutes: 30, max_outside_checks_per_run: 25,
+    max_tool_calls_per_request: 8 };
 const WEB_OFF = { on: false, how_often: 'weekly', follow_ups: 'chosen' };
+const AGENTS_OFF = { agent_ids: [], how_often: 'weekly', follow_ups: 'chosen' };
+const COUNTED = { allowed: true, open_follow_ups: 3, covered_follow_ups: { chosen: 1, all: 2 } };
 const WEEKDAYS = {
     kind: 'calendar', frequency: 'weekdays', days_of_week: [], day_of_month: null, time_of_day: '06:00', timezone: 'America/New_York',
 };
 const monitoring = (values = {}) => ({
     state: 'on', schedule: WEEKDAYS, compare_earlier: true, what_matters: '', limits: {}, effective_limits: LIMITS,
-    web_search: { ...WEB_OFF, allowed: true, open_follow_ups: 3, covered_follow_ups: { chosen: 1, all: 2 } },
+    web_search: { ...WEB_OFF, ...COUNTED }, agents: { ...AGENTS_OFF, ...COUNTED, selected: [], most: 5 },
     highest_limits: LIMITS, allowed_frequencies: ['daily', 'weekdays', 'weekly', 'monthly'],
     runs_as: { user_id: 'olga', display_name: 'Olga Owner' }, attention: null, blocked: null, next_run_at: null,
     active_run_id: null, run_is_waiting: false, revision: 'r1', can_set_up: true, can_review: true, ...values,
@@ -68,6 +71,10 @@ assert.deepEqual(notices({ attention: attention('web_search_failed') }), [{
     tone: 'warn', text: 'The web search failed in the run on that day. The next run will try again.', runId: 'run-1' }]);
 assert.equal(notices({ attention: attention('web_search_failed'), blocked: { code: 'workspace_read_only', message: 'Read-only.' } }).length, 1);
 
+assert.deepEqual(notices({ attention: attention('agents_failed') }), [{
+    tone: 'warn', text: 'An agent couldn\'t answer in the run on that day. The next run will ask it again.', runId: 'run-1' }]);
+assert.equal(notices({ attention: attention('agents_failed'), blocked: { code: 'workspace_read_only', message: 'Read-only.' } }).length, 1);
+
 // A run that stopped at a limit names it.
 assert.match(notices({}, [run({ stopped_by: 'tokens' })])[0].text, /didn't finish\. It reached its limit of 1,000,000 tokens, so the next run will continue from there/);
 assert.match(notices({}, [run({ stopped_by: 'time' })])[0].text, /limit of 30 minutes/);
@@ -101,11 +108,54 @@ assert.match(webLines({ failed: 3 }), /The pages found for 2 follow-ups couldn't
 assert.doesNotMatch(webLines(), /couldn't be read|will search the web/);
 assert.match(webLines({ allowed: false }), /The web wasn't searched because your administrator doesn't currently allow it\./);
 assert.match(webLines({}, { tokens: { follow_ups: 10, earlier: 20, web: 30, total: 60 } }), /10 on follow-ups, 20 on earlier material, and 30 on the web search\./);
-const search = (state, results = null) => ({ state, results });
+const search = (state, results = null) => ({ source: 'web', state, results });
 assert.deepEqual([search('answered', 6), search('answered', 1), search('answered', 0), search('failed')].map((row) => m.searchOutcome(row, false)),
     ['6 pages', '1 page', 'Nothing found', 'Failed. The next run tries again.']);
 assert.deepEqual([true, false].map((running) => m.searchOutcome(search('sent'), running)),
     ['Waiting for the answer', 'The run stopped before the answer came back']);
+
+// What a run asked the group's agents.
+const asked1 = (values = {}) => ({ id: 'a1', name: 'Registry', refused: null, checked: 2, failed: 1, waiting: 0, ...values });
+const agents = (each = [asked1()], values = {}) => ({ allowed: true, each, checked: 2, failed: 1, waiting: 0, ...values });
+assert.equal(m.runOutcome(run({ web: web(), agents: agents([asked1(), asked1({ id: 'a2' })]) }), status), '2 findings from 3 new documents, the web, and 2 agents');
+assert.equal(m.runOutcome(run({ new_documents: 0, agents: agents() }), status), '2 findings from 1 agent');
+assert.equal(m.runOutcome(run({ new_documents: 0, agents: agents([asked1({ checked: 0 })]) }), status), 'The agents couldn\'t answer');
+assert.equal(m.runOutcome(run({ new_documents: 0, agents: agents([asked1({ checked: 0, failed: 0 })], { checked: 0, failed: 0 }) }), status), 'Nothing new');
+assert.equal(m.requestsLabel(agents([asked1(), asked1({ id: 'a2', checked: 0, failed: 0 })])), '3 requests to 1 agent');
+const agentLines = (each, values, work = {}) => m.runDetails(run({ agents: agents(each, values), ...work })).join(' ');
+assert.match(agentLines([], { allowed: false }), /No agent was asked because your administrator doesn't currently allow it\./);
+assert.match(agentLines([asked1({ name: '', refused: 'agent_missing' })]), /An agent that was removed wasn't asked because it is no longer in the group\./);
+assert.match(agentLines([asked1({ refused: 'agent_runs_elsewhere' })]), /Registry wasn't asked because it runs in another service\./);
+assert.match(agentLines(undefined, { waiting: 1 }), /The next run will send 1 more request to agents\./);
+assert.match(agentLines(undefined, {}, { tokens: { follow_ups: 10, earlier: 20, agents: 30, total: 60 } }), /and 30 on the agents\./);
+assert.ok(m.usedTokens(run({ new_documents: 0, agents: agents() })));
+const request = (values = {}) => ({ source: 'agent:a1', agent_name: 'Registry', state: 'answered', results: 3, left_out: [{ id: 'x', name: 'Mail', reason: 'action_needs_sign_in' }], ...values });
+const parts = m.requestsByAgent([search('answered', 1), request(), request({ source: 'agent:a2', agent_name: '', left_out: null }), request()]);
+assert.deepEqual(parts.map((part) => [part.name, part.requests.length, part.leftOut]),
+    [['Registry', 2, ['Mail was left out because it needs someone to sign in.']], ['An agent that was removed', 1, []]]);
+assert.deepEqual([request(), request({ results: 1, without_source: 1 }), request({ results: 0 }), request({ state: 'failed' })].map((row) => m.searchOutcome(row, false)),
+    ['3 records', '1 record, 1 without a source that could be checked', 'Nothing found', 'Failed. The next run tries again.']);
+
+// What an agent can use, and why it can't.
+const agent = (actions, values = {}) => ({ id: 'a1', name: 'Registry', description: '', refused: null, actions, ...values });
+const usable = { id: 'x', name: 'API', left_out: null, message: null };
+const locked = { id: 'y', name: 'Mail', left_out: 'action_needs_sign_in', message: 'It needs a person.' };
+assert.deepEqual([agent([usable]), agent([usable, usable]), agent([usable, locked]), agent([]), agent([], { refused: { code: 'agent_missing', message: '' } })]
+    .map((row) => m.agentState(row).label), ['Can use its action', 'Can use its actions', '1 action left out', 'No actions', 'Can\'t be asked']);
+assert.deepEqual([usable, locked, { ...usable, lookups: 4, held_back: 2 }, { ...usable, lookups: 1, held_back: 0 }].map(m.actionUse),
+    ['', 'It needs a person.', '4 lookups. 2 functions that may change something are left out.', '1 lookup.']);
+
+// Where a follow-up is looked for: its own choice counts for every source in use, else each source's setup does.
+const sources = (searching, asking, values = {}) => m.outsideSources(monitoring({
+    web_search: { ...WEB_OFF, ...COUNTED, ...searching }, agents: { ...AGENTS_OFF, ...COUNTED, selected: [agent([])], most: 5, ...asking }, ...values }));
+const covers = (own, outside) => { const { web: w, agents: a, left } = m.followUpCoverage(own, outside); return [w, a, left.join()]; };
+const both = sources({ on: true, follow_ups: 'all' }, {});
+assert.deepEqual([null, true, false].map((own) => covers(own, both)), [[true, false, 'agents'], [true, true, ''], [false, false, 'web,agents']]);
+assert.deepEqual(covers(true, sources({}, {})), [false, true, ''], 'a web search that is off is not used');
+assert.deepEqual(covers(true, sources({ on: true }, { selected: [agent([], { refused: { code: 'agent_missing', message: '' } })] })), [true, false, ''], 'nor an agent that can\'t be asked');
+assert.deepEqual(covers(true, null), [false, false, '']);
+assert.equal(sources({ allowed: false }, { allowed: false }), null);
+assert.deepEqual([sources({ allowed: false }, {}).web, sources({}, { allowed: false }).agents], [null, null]);
 
 assert.equal(m.typicalTokens([]), null);
 assert.equal(m.typicalTokens([run({ new_documents: 0 }), run(), run({ tokens: { total: 900000 } }), run({ tokens: { total: 100 } })]), 21000);
@@ -116,6 +166,8 @@ assert.deepEqual(m.changedSetup(saved, { ...saved, schedule: { timezone: 'Americ
 assert.deepEqual(m.changedSetup(saved, { ...saved, what_matters: 'x', limits: {} }), { what_matters: 'x', limits: {} });
 assert.deepEqual(saved.web_search, WEB_OFF, 'only what the server saves');
 assert.deepEqual(m.changedSetup(saved, { ...saved, web_search: { ...WEB_OFF, on: true } }), { web_search: { ...WEB_OFF, on: true } });
+assert.deepEqual(saved.agents, AGENTS_OFF, 'only what the server saves');
+assert.deepEqual(m.changedSetup(saved, { ...saved, agents: { ...AGENTS_OFF, agent_ids: ['a1'] } }), { agents: { ...AGENTS_OFF, agent_ids: ['a1'] } });
 assert.equal(m.monitoringSetup(monitoring({ schedule: null }), 'Europe/Paris').schedule.timezone, 'Europe/Paris');
 assert.deepEqual(m.defaultSchedule(['weekly', 'monthly'], 'UTC').days_of_week, ['monday']);
 assert.deepEqual([m.withFrequency(WEEKDAYS, 'monthly').day_of_month, m.withFrequency(WEEKDAYS, 'weekly').days_of_week], [1, ['monday']]);
@@ -126,12 +178,15 @@ for (const [choice, words] of [
     [{ on: true, how_often: 'weekly', follow_ups: 'chosen' }, 'Search the web once a week for the follow-ups you turn on.'],
     [{ on: true, how_often: 'every_run', follow_ups: 'all' }, 'Search the web on every run for all open follow-ups.'],
 ]) assert.ok(m.setupSentence({ ...saved, web_search: choice }, LIMITS).includes(` ${words} Stop a run at`), words);
+assert.ok(m.setupSentence({ ...saved, web_search: { ...WEB_OFF, on: true }, agents: { ...AGENTS_OFF, agent_ids: ['a1', 'a2'], follow_ups: 'all' } }, LIMITS)
+    .includes(' for the follow-ups you turn on. Ask 2 agents once a week about all open follow-ups. Stop a run at'));
 const weekly = { ...WEEKDAYS, frequency: 'weekly', days_of_week: ['friday', 'monday'] };
 assert.match(m.setupSentence({ ...saved, compare_earlier: false, schedule: weekly }, LIMITS), /^Every Monday and Friday at .* the open follow-ups\. Stop/);
 assert.equal(m.setupProblem(saved, LIMITS), '');
 assert.match(m.setupProblem({ ...saved, schedule: { ...weekly, days_of_week: [] } }, LIMITS), /at least one day/);
 assert.match(m.setupProblem({ ...saved, schedule: { ...WEEKDAYS, time_of_day: '' } }, LIMITS), /time/);
 for (const value of [0, 1.5, 26]) assert.match(m.setupProblem({ ...saved, limits: { max_documents_per_run: value } }, LIMITS), /from 1 to 25/);
+assert.match(m.setupProblem({ ...saved, limits: { max_tool_calls_per_request: 9 } }, LIMITS), /^Most lookups per request must be a whole number from 1 to 8\./);
 assert.match(m.setupProblem({ ...saved, what_matters: 'x'.repeat(2001) }, LIMITS), /2,000/);
 assert.ok(m.timeZones('Old/Zone').includes('Old/Zone') && m.timeZones('').includes('UTC'));
 
@@ -148,10 +203,10 @@ assert.equal(m.findingsPath('g', { state: 'accepted', source: 'document', follow
     '/api/groups/g/monitoring/findings?state=accepted&page=1&page_size=25&about=document&follow_up_id=f%261&run_id=r');
 // A finding from the web is about a follow-up too, so "New document" has to leave it out.
 const asked = (source) => new URLSearchParams(m.findingsPath('g', { state: 'new', source, followUpId: '', runId: '', page: 1 }).split('?')[1]);
-assert.deepEqual(['follow_up', 'document', 'web'].map((source) => [asked(source).get('about'), asked(source).get('source')]),
-    [['follow_up', 'document'], ['document', null], [null, 'web']]);
-assert.deepEqual([['web', 'follow_up'], ['document', 'follow_up'], ['document', 'document']].map(([trigger, subject]) => (
-    m.findingSource({ trigger: { kind: trigger }, subject: { kind: subject } }))), ['web', 'follow_up', 'document']);
+assert.deepEqual(['follow_up', 'document', 'web', 'agent'].map((source) => [asked(source).get('about'), asked(source).get('source')]),
+    [['follow_up', 'document'], ['document', null], [null, 'web'], [null, 'agent']]);
+assert.deepEqual([['web', 'follow_up'], ['agent', 'follow_up'], ['document', 'follow_up'], ['document', 'document']].map(([trigger, subject]) => (
+    m.findingSource({ trigger: { kind: trigger }, subject: { kind: subject } }))), ['web', 'agent', 'follow_up', 'document']);
 assert.deepEqual([m.webPageSite('https://agency.example/final-rule'), m.safeWebPageUrl('https://agency.example/final-rule')], ['agency.example', 'https://agency.example/final-rule']);
 for (const address of ['javascript:alert(1)', 'data:text/html,x', 'agency.example']) assert.deepEqual([m.webPageSite(address), m.safeWebPageUrl(address)], [address, null]);
 const rows = ['a', 'b', 'c'].map((id) => ({ id }));

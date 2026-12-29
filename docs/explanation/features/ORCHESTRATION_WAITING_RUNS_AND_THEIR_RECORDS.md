@@ -47,6 +47,11 @@ agent's question or on credentials, so they never take a place from a run it can
 ([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). Instead, the request that started the run continues it from its own worker
 (`_continue_waiting_run`). It tries every 5 to 30 seconds, and every try writes the run.
 
+**What may change while a run waits.** Saved memories, and agents and actions the plan
+doesn't name. The steps that run afterwards use them as they are then. A change to an agent or
+action the plan names, to its model or to the app's settings ends the run and says which it was
+(from 1.0.423; [fix](../fixes/ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md)).
+
 **When the page continues a run.** `_page_continuation_due` (in
 `route_backend_orchestration.py`) is true only when all of these hold:
 

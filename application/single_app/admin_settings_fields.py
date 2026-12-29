@@ -4391,15 +4391,45 @@ ADMIN_SETTINGS_FIELDS = {
         {
             "key": "workspace_monitoring_max_outside_checks_per_run",
             "type": "number",
-            "label": "Monitoring Web Checks per Run",
+            "label": "Monitoring Outside Checks per Run",
             "help": (
-                "The most follow-ups one run searches for on the web, starting with those that have waited "
-                "longest. Each one can use up to three searches. Owners can set a lower limit."
+                "The most follow-ups one run searches for on the web, and the most requests it sends to "
+                "agents, starting with those that have waited longest. A web check can use up to three "
+                "searches. Owners can set a lower limit."
             ),
             "default": 25,
             "min": 1,
             "max": 200,
-            "depends_on": {"key": "enable_workspace_monitoring_outside_sources", "equals": True},
+            "depends_on": {"key": "enable_workspace_monitoring", "equals": True},
+        },
+        {
+            "key": "enable_workspace_monitoring_agents",
+            "type": "switch",
+            "label": "Monitoring May Ask the Group's Agents",
+            "help": (
+                "Lets a group's Owner have monitoring ask the group's own agents about follow-ups. It stays "
+                "off in each group until its Owner chooses an agent. The agent gets the follow-up's title, "
+                "details and search terms, and can only look things up. Actions that need a person to sign "
+                "in are left out. Every request is recorded. Needs group agents."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_workspace_monitoring", "equals": True},
+                {"key": "allow_group_agents", "equals": True},
+            ],
+        },
+        {
+            "key": "workspace_monitoring_max_tool_calls_per_request",
+            "type": "number",
+            "label": "Monitoring Lookups per Agent Request",
+            "help": (
+                "The most lookups an agent can make about one follow-up before it has to answer. Owners can "
+                "set a lower limit."
+            ),
+            "default": 8,
+            "min": 1,
+            "max": 60,
+            "depends_on": {"key": "enable_workspace_monitoring_agents", "equals": True},
         },
         {
             "key": "enable_group_workspace_agreements",
@@ -10088,6 +10118,8 @@ V2_ONLY_FIELDS = {
     "workspace_monitoring_max_run_minutes": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "enable_workspace_monitoring_outside_sources": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_outside_checks_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "enable_workspace_monitoring_agents": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "workspace_monitoring_max_tool_calls_per_request": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "enable_workspace_follow_ups": "Added with Follow-ups, which the server-rendered pages do not have.",
     "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
     "enable_document_version_hashes": (
