@@ -1241,6 +1241,17 @@ def handoff_status(run, conversation, *, identity, settings, response_removed):
     return {'run_id': run.get('id'), 'handoffs': items}
 
 
+def handoff_card_open(run, conversation, *, identity, settings):
+    """Whether a hand-off card of ``run`` has a button now, for the step after an answer.
+
+    It runs before the answer is published, so content review has not removed the response.
+    """
+    shown = handoff_status(
+        run, conversation, identity=identity, settings=settings, response_removed=lambda: False,
+    )
+    return any(item['actions'] for item in shown['handoffs'])
+
+
 def handoff_draft(run, conversation, handoff_id, *, identity, settings, response_removed):
     """The hand-off's workflow as the editor shows it, for an edit before accepting."""
     handoff = _open_handoff(
@@ -1293,6 +1304,7 @@ __all__ = [
     'deny_handoff',
     'error_payload',
     'handoff_draft',
+    'handoff_card_open',
     'handoff_status',
     'workflow_handoff_request_id',
 ]
