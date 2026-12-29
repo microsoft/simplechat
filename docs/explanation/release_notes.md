@@ -24,6 +24,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   After you save a memory on a phone, the tick stays beside the text.
     *   (Ref: `MemoryChangeLines.tsx`, `ChatCard.tsx`, `test_v2_memory_offer.py`, `test_v2_memory_offer_card.py`)
 
+### **(v1.0.423)**
+
+#### Bug Fixes
+
+*   **Saving A Memory No Longer Stops A Run That Is Waiting**
+    *   A plan that waits for a workflow, a file or a form answer carries on when you save, change or remove a memory in another conversation. The answer uses your memories as they are when it is written.
+    *   The same goes for retries, and for agents and actions the plan doesn't use.
+    *   When a run does have to stop because its model, an agent, an action or the app's settings changed, it now says which one and what to do next. It doesn't offer a retry. Ask again to use things as they are now.
+    *   If a retry is refused, the page shows the reason once, and says to try again only when that can help.
+    *   Runs saved before this version keep the earlier check. An earlier version can't continue a run saved by this one, so update when few runs are waiting.
+    *   (Ref: `functions_orchestration_checkpoints.py`, `functions_orchestration_recovery.py`, `functions_orchestration_continuation.py`, `functions_orchestration_execution.py`, `functions_orchestration_failures.py`, `functions_task_completeness.py`, `functions_action_catalog.py`, `functions_agent_catalog.py`, `orchestrationController.ts`, `test_orchestration_waiting_run_holdings.py`, `ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md`)
+
 ### **(v1.0.419)**
 
 #### Bug Fixes

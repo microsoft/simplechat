@@ -825,7 +825,7 @@ def check_and_correct(
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
     delivered=(), run_record=None, results=(), public_results=(), cancel_requested=None, citation_markers=(),
-    continued=None, gathered=(),
+    continued=None, gathered=(), read_when_used=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -871,6 +871,10 @@ def check_and_correct(
     A contradiction that remains after the corrections is delivered with the answer, stated in
     the note (``answer_deliverable_with_gaps``; from 1.0.83).
 
+    ``read_when_used`` names pieces of ``evidence`` that are read as they stand each time the answer
+    is checked, such as the person's saved memories. The check is given them, and they are no part of
+    which check this is: a check that was saved goes on after one of them changed (from 1.0.423).
+
     A ``saved_state`` the check made on the whole answer left (before 1.0.201) is not gone on
     from: a finished one is returned as it was saved, and one still under way starts again from
     its original answer as a check made claim by claim (``_saved_check``).
@@ -899,7 +903,12 @@ def check_and_correct(
         for identifier, requirement in NARRATIVE_OBLIGATIONS
     ] if narrative and policy.get("semantic_enabled", True) else []
     state_version = saved_state.get("version") if saved_state else REPORT_VERSION
-    identity = _digest({"request": request, "original": candidate, "version": state_version})
+
+    def identity_with(pieces):
+        bound = {name: value for name, value in pieces.items() if name not in read_when_used}
+        return _digest({"request": {**request, "evidence": bound}, "original": candidate, "version": state_version})
+
+    identity = identity_with(evidence)
     state = deepcopy(saved_state) if saved_state else {
         "version": REPORT_VERSION, "identity": identity, "original": candidate,
         "candidate": candidate, "policy": dict(policy), "corrections": 0, "checks": 0,
@@ -920,10 +929,7 @@ def check_and_correct(
             # them (from 1.0.262).
             and supplied == (instruction.get("request_reading") or instruction.get("approved_request"))
             and evidence == {**legacy_evidence, "user_provided_content": supplied}
-            and state.get("identity") == _digest({
-                "request": {**request, "evidence": legacy_evidence},
-                "original": candidate, "version": state_version,
-            })
+            and state.get("identity") == identity_with(legacy_evidence)
         ):
             state["identity"] = identity
     if state.get("identity") != identity or state.get("version") not in (1, REPORT_VERSION):

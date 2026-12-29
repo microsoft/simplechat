@@ -143,6 +143,9 @@ conversations never read or change memories.
 An agent that has the [Fact Memory action]({{ '/reference/actions/fact-memory/' | relative_url }}) works
 differently: it saves and changes memories itself, as one of its tools.
 
+An answer uses the memories as they are when it is written. If someone saves or
+removes one while a longer request is still running, the request carries on.
+
 Enable it when users repeatedly restate the same context, or when you want
 response preferences such as tone, format, or naming to persist without a custom
 agent. Leave it off in environments where per-user retained context is not
