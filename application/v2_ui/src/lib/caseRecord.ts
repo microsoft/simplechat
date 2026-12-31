@@ -8,13 +8,16 @@ import type { ContextItem } from './chatContext';
 import type { ConversationMetadata, WorkspaceRef } from './types';
 
 export interface CaseRecordScope {
-    /** The message searches everything the person can reach, or everything the conversation is locked to. */
+    /**
+     * The message searches everything the person can reach, or everything the conversation is locked to. A
+     * planned message in a locked conversation names those workspaces instead (`lockedSources`).
+     */
     searchAll: boolean;
     contextItems: readonly ContextItem[];
     /** The chosen agent's own group: an agent reads its group's documents without them being selected. */
     agentGroupId?: string;
     metadata?: ConversationMetadata | null;
-    /** A planned turn or a shared conversation. What its search was held to isn't stored with the question. */
+    /** A shared conversation. What its search was held to isn't stored with the question. */
     reachNotStored?: boolean;
 }
 

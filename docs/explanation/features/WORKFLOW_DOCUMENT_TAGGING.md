@@ -5,7 +5,7 @@
 A workflow task can read documents and add the tags that fit, following rules its author writes. With a
 schedule and **Since the last successful run**, it sorts new documents as they arrive.
 
-**Implemented in version: 1.0.492** (server). The editor and the result screen come in a later version.
+**Implemented in version: 1.0.497** (server). The editor and the result screen come in a later version.
 
 Dependencies: the task's document selection
 ([Per-task rolling document selection](WORKFLOW_DOCUMENT_SELECTION.md)), the shared tag save
