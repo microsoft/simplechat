@@ -324,6 +324,8 @@ def management(environment):
         "ORIGIN_FIELD_NAMES", "DocumentOriginError", "apply_document_provenance", "validate_origin",
         "ORIGIN_KIND_FIELD",
     )})
+    tag_sources = importlib.import_module("functions_document_tag_sources")
+    namespace.update(TAG_SOURCES_FIELD="tag_sources", carried_tag_sources=tag_sources.carried_tag_sources)
     namespace.update(
         VERSION_RECEIPT_FIELD="version_receipt", _new_version_receipt_fields=lambda *args, **kwargs: {},
     )
@@ -356,6 +358,8 @@ def management(environment):
     for holder in ("functions_documents", "functions_document_locations"):
         patch.setattr(sys.modules[holder], "get_document_blob_storage_info", namespace["get_document_blob_storage_info"])
     patch.setattr(sys.modules["functions_documents"], "get_document", namespace["get_document"], raising=False)
+    # Tag saves go through functions_document_tagging, which calls the documents module.
+    patch.setattr(sys.modules["functions_documents"], "update_document", namespace["update_document"])
     patch.setattr(env.group_access, "is_group_workspace_file_download_enabled",
                   lambda _settings, group: env.downloads and not group.get("disable_file_downloads", False))
     patch.setattr(env.management, "prepare_document_upload", Mock())

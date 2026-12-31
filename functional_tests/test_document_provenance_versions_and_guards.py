@@ -223,6 +223,7 @@ def documents():
         ),
         "_get_blob_container_name": lambda **kwargs: "documents",
         "apply_document_provenance": document_origin.apply_document_provenance,
+        "TAG_SOURCES_FIELD": "tag_sources", "carried_tag_sources": __import__("functions_document_tag_sources").carried_tag_sources,
         "validate_origin": provenance.validate_origin,
         "initial_document_marker": lambda metadata: None,
         "_new_version_receipt_fields": lambda *args, **kwargs: {},

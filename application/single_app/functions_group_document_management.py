@@ -38,6 +38,8 @@ from functions_documents import (
 )
 from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
 from functions_document_tag_filters import normalize_tag
+from functions_document_tag_sources import remove_tags, rename_tag, set_tags
+from functions_document_tagging import TAG_ACTIONS, TAG_WRITE_ATTEMPTS, save_document_tags
 from functions_file_sync import (
     FILE_SYNC_DELETE_ACTIONS,
     FILE_SYNC_SCOPE_GROUP,
@@ -265,23 +267,43 @@ def _ensure_document_tag_definitions(user_id, group_id, tags):
 
 def update_group_document_metadata(
     user_id, group_id, document_id, changes, *, operation="edit_metadata", ensure_definitions=True,
+    tag_change=None,
 ):
+    """Save metadata. A ``tag_change`` that loses to another write is applied to the newer copy."""
     validate_group_document_id(document_id)
     document = authorize_group_document_operation(user_id, group_id, document_id, operation)
+    others = {name: value for name, value in changes.items() if name != "tags"}
+    if "tags" in changes:
+        tag_change = set_tags(changes["tags"], user_id=user_id)
     if "tags" in changes and ensure_definitions:
         # A definition no document uses yet is valid (a created tag is one), so the vocabulary is
         # written first: a conflict leaves the document untouched, and a document write that fails
         # afterwards leaves at most an unused definition.
         _ensure_document_tag_definitions(user_id, group_id, changes["tags"])
-    guard = partial(
-        authorize_group_document_operation, user_id, group_id, document_id, operation,
-        expected_version=document.get("version"),
-    )
-    saved, search_sync = update_document(
-        document_id=document_id, user_id=user_id, group_id=group_id,
-        strict=True, expected_etag=document.get("_etag"), operation_guard=guard,
-        return_search_sync=True, **changes,
-    )
+
+    def guard_for(copy):
+        return partial(
+            authorize_group_document_operation, user_id, group_id, document_id, operation,
+            expected_version=copy.get("version"),
+        )
+
+    if tag_change is not None:
+        copies = iter([document])
+        saved_tags = save_document_tags(
+            tag_change, document_id=document_id, user_id=user_id, group_id=group_id, other_changes=others,
+            read=lambda: next(copies, None) or authorize_group_document_operation(user_id, group_id, document_id, operation),
+            guard_for=guard_for, strict=True,
+            # Other fields are not merged, so an edit that also changes them is refused as before.
+            attempts=1 if others else TAG_WRITE_ATTEMPTS,
+        )
+        saved, search_sync = saved_tags["document"], saved_tags["search_sync"]
+        changes = {**changes, "tags": saved_tags["tags"]}
+    else:
+        saved, search_sync = update_document(
+            document_id=document_id, user_id=user_id, group_id=group_id,
+            strict=True, expected_etag=document.get("_etag"), operation_guard=guard_for(document),
+            return_search_sync=True, **changes,
+        )
     if not isinstance(saved, dict) or saved.get("id") != document_id or saved.get("group_id") != group_id:
         raise DocumentMutationPropagationError("The scoped document update could not be confirmed.")
     invalidate_group_search_cache(group_id)
@@ -298,6 +320,7 @@ def update_group_document_metadata(
         "document_id": document_id, "group_id": group_id,
         "updated_fields": list(changes), "status": "updated",
         "search_sync": search_sync,
+        **({"tags": changes["tags"]} if "tags" in changes else {}),
     }
 
 
@@ -324,20 +347,12 @@ def tag_group_documents(user_id, group_id, payload):
     search_syncs = []
     for document_id in document_ids:
         try:
-            document = authorize_group_document_operation(user_id, group_id, document_id, "tag_documents")
-            current_tags = document.get("tags") or []
-            if action == "add_tags":
-                updated_tags = list(dict.fromkeys([*current_tags, *tags]))
-            elif action == "remove_tags":
-                updated_tags = [tag for tag in current_tags if normalize_tag(tag) not in tags]
-            else:
-                updated_tags = tags
             receipt = update_group_document_metadata(
-                user_id, group_id, document_id, {"tags": updated_tags}, operation="tag_documents",
-                ensure_definitions=False,
+                user_id, group_id, document_id, {}, operation="tag_documents",
+                tag_change=TAG_ACTIONS[action](tags, user_id=user_id),
             )
             search_syncs.append(receipt.get("search_sync"))
-            result["success"].append({"document_id": document_id, "tags": updated_tags})
+            result["success"].append({"document_id": document_id, "tags": receipt["tags"]})
         except Exception as error:
             failure, _status = group_operation_error(error, "tag_documents", document_id=document_id, group_id=group_id)
             result["errors"].append(failure)
@@ -422,16 +437,14 @@ def change_group_document_tag(user_id, group_id, tag_name, payload=None, *, dele
             document = authorize_group_document_operation(user_id, group_id, document_id, "tag_documents")
             if document.get("is_current_version") is False or document.get("version") != target.get("version"):
                 raise GroupDocumentOperationError("The current document revision changed. Refresh and retry.", 409)
-            updated_tags = [
-                new_name if normalize_tag(tag) == old_name else tag for tag in document.get("tags") or []
-                if not (delete and normalize_tag(tag) == old_name)
-            ]
-            updated_tags = list(dict.fromkeys(updated_tags))
+            tag_change = (
+                remove_tags([old_name], user_id=user_id) if delete else rename_tag(old_name, new_name, user_id=user_id)
+            )
             receipt = update_group_document_metadata(
-                user_id, group_id, document_id, {"tags": updated_tags}, operation="tag_documents", ensure_definitions=False,
+                user_id, group_id, document_id, {}, operation="tag_documents", tag_change=tag_change,
             )
             search_syncs.append(receipt.get("search_sync"))
-            result["success"].append({"document_id": document_id, "tags": updated_tags})
+            result["success"].append({"document_id": document_id, "tags": receipt["tags"]})
         except Exception as error:
             failure, _status = group_operation_error(error, "manage_tags", document_id=document_id, group_id=group_id)
             result["errors"].append(failure)

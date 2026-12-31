@@ -49,6 +49,8 @@ import pytest
 from azure.core import MatchConditions
 from azure.cosmos import exceptions as cosmos_exceptions
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
+from functions_document_tag_sources import remove_tags, rename_tag  # noqa: E402
 from test_file_sync_concurrent_write_safety import FakeContainer
 from test_support.agent_delegation import APP_ROOT
 from test_support.app_source import definitions as source_definitions, refusing_module_stub
@@ -191,6 +193,11 @@ class PublicDocuments:
             raise RuntimeError("The document store is unavailable.")
         self.records[document_id]["tags"] = list(tags)
 
+    def save_document_tags(self, change, *, document_id, user_id, public_workspace_id):
+        """``functions_document_tagging.save_document_tags`` over these records, without its retry."""
+        tags = change(self.records[document_id]).get("tags")
+        self.update_document(document_id, public_workspace_id, user_id, tags)
+
     def tags(self):
         return {document_id: record["tags"] for document_id, record in self.records.items()}
 
@@ -267,6 +274,8 @@ def _build_env():
         "PUBLIC_WORKSPACE_WRITE_CONFLICT_MESSAGE": ws_ns["PUBLIC_WORKSPACE_WRITE_CONFLICT_MESSAGE"],
         "PUBLIC_WORKSPACE_WRITE_CONFLICT_CODE": ws_ns["PUBLIC_WORKSPACE_WRITE_CONFLICT_CODE"],
         "cosmos_public_documents_container": documents,
+        "save_document_tags": documents.save_document_tags,
+        "remove_tags": remove_tags, "rename_tag": rename_tag,
         "invalidate_public_workspace_search_cache": lambda ws_id: events.append(("invalidate", ws_id)),
         "log_route_exception": lambda context, exc, extra=None: events.append(("route_error", context)),
     }

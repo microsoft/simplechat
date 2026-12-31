@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.496)**
+
+#### Bug Fixes
+
+*   **File Sync Keeps Tags It Didn't Add**
+    *   A sync used to set a document's tags to exactly the tags of its source, so tags that people had added were lost. Now it only adds and removes the source's own tags.
+    *   If you remove one of the source's tags from a document, later syncs leave it off.
+    *   For documents that were synced before this version, nothing says who added their tags. The first sync after the upgrade keeps every tag they have and adds any of the source's tags that are missing.
+    *   Two people who change a document's tags at the same moment no longer undo each other, in personal, group and public workspaces.
+    *   (Ref: `functions_document_tagging.py`, `functions_document_tag_sources.py`, `functions_file_sync.py`, `FILE_SYNC_KEEPS_OTHER_TAGS_FIX.md`, microsoft/simplechat#2040)
+
 ### **(v1.0.494)**
 
 #### Bug Fixes

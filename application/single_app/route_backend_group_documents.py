@@ -21,6 +21,7 @@ from functions_document_intake import (
     process_document_upload_background,
 )
 from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from config import *
 import uuid
 from flask import jsonify, request
@@ -28,6 +29,8 @@ from werkzeug.utils import secure_filename
 from functions_authentication import *
 from functions_settings import *
 from functions_group import *
+from functions_document_tag_sources import remove_tags, rename_tag, set_tags
+from functions_document_tagging import TAG_ACTIONS, save_document_tags
 from functions_documents import *
 from functions_group_document_reads import (
     GroupDocumentReadError,
@@ -1539,6 +1542,7 @@ def register_route_backend_group_documents(bp):
         # Track which fields were updated
         updated_fields = {}
         document_updates = {}
+        tag_change = None
 
         try:
             if 'title' in data:
@@ -1578,12 +1582,22 @@ def register_route_backend_group_documents(bp):
                     return jsonify({'error': error_msg}), 400
                 for tag in normalized_tags:
                     get_or_create_tag_definition(user_id, tag, workspace_type='group', group_id=active_group_id)
-                document_updates['tags'] = normalized_tags
+                tag_change = set_tags(normalized_tags, user_id=user_id)
                 updated_fields['tags'] = normalized_tags
 
             # Save every change in one update; search chunks are synced in the background
             update_result = {}
-            if document_updates:
+            if tag_change is not None:
+                update_result = save_document_tags(
+                    tag_change,
+                    document_id=document_id,
+                    group_id=active_group_id,
+                    user_id=user_id,
+                    other_changes=document_updates,
+                )
+                if update_result is None:
+                    raise CosmosResourceNotFoundError(message='Document not found', status_code=404)
+            elif document_updates:
                 update_result = update_document(
                     document_id=document_id,
                     group_id=active_group_id,
@@ -2929,45 +2943,20 @@ def register_route_backend_group_documents(bp):
         try:
             for doc_id in document_ids:
                 try:
-                    query = "SELECT TOP 1 * FROM c WHERE c.id = @document_id AND c.group_id = @group_id ORDER BY c.version DESC"
-                    parameters = [
-                        {"name": "@document_id", "value": doc_id},
-                        {"name": "@group_id", "value": active_group_id}
-                    ]
-
-                    document_results = list(
-                        cosmos_group_documents_container.query_items(
-                            query=query,
-                            parameters=parameters,
-                            enable_cross_partition_query=True
-                        )
+                    # Search chunks and blob tags sync in the background
+                    update_result = save_document_tags(
+                        TAG_ACTIONS[action](normalized_tags, user_id=user_id),
+                        document_id=doc_id,
+                        user_id=user_id,
+                        group_id=active_group_id,
                     )
-
-                    if not document_results:
+                    if update_result is None:
                         results['errors'].append({
                             'document_id': doc_id,
                             'error': 'Document not found or access denied'
                         })
                         continue
-
-                    doc = document_results[0]
-                    current_tags = doc.get('tags', [])
-                    new_tags = []
-
-                    if action == 'add_tags':
-                        new_tags = list(set(current_tags + normalized_tags))
-                    elif action == 'remove_tags':
-                        new_tags = [t for t in current_tags if t not in normalized_tags]
-                    elif action == 'set_tags':
-                        new_tags = normalized_tags
-
-                    # Search chunks and blob tags sync in the background
-                    update_document(
-                        document_id=doc_id,
-                        group_id=active_group_id,
-                        user_id=user_id,
-                        tags=new_tags
-                    )
+                    new_tags = update_result['tags']
 
                     results['success'].append({
                         'document_id': doc_id,
@@ -3068,15 +3057,12 @@ def register_route_backend_group_documents(bp):
 
                 for doc in all_docs:
                     if normalized_old_tag in doc.get('tags', []):
-                        current_tags = doc['tags']
-                        new_tags = [normalized_new_tag if t == normalized_old_tag else t for t in current_tags]
-
                         # Search chunks and blob tags sync in the background
-                        update_document(
+                        save_document_tags(
+                            rename_tag(normalized_old_tag, normalized_new_tag, user_id=user_id),
                             document_id=doc['id'],
                             group_id=active_group_id,
                             user_id=user_id,
-                            tags=new_tags
                         )
 
                         updated_count += 1
@@ -3182,14 +3168,12 @@ def register_route_backend_group_documents(bp):
 
             for doc in all_docs:
                 if normalized_tag in doc.get('tags', []):
-                    new_tags = [t for t in doc['tags'] if t != normalized_tag]
-
                     # Search chunks and blob tags sync in the background
-                    update_document(
+                    save_document_tags(
+                        remove_tags([normalized_tag], user_id=user_id),
                         document_id=doc['id'],
                         group_id=active_group_id,
                         user_id=user_id,
-                        tags=new_tags
                     )
 
                     updated_count += 1

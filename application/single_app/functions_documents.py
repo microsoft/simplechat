@@ -110,6 +110,7 @@ from functions_document_revisions import (
     set_document_chunk_visibility,
 )
 from functions_document_tag_filters import normalize_tag
+from functions_document_tag_sources import TAG_SOURCES_FIELD, carried_tag_sources
 from functions_document_origin import (
     ORIGIN_FIELD_NAMES,
     DocumentOriginError,
@@ -1997,6 +1998,7 @@ def _build_carried_forward_metadata(document_item, is_group=False):
         "authors": ensure_list(document_item.get("authors")),
         "document_classification": document_item.get("document_classification", "None"),
         "tags": document_item.get("tags", []),
+        TAG_SOURCES_FIELD: carried_tag_sources(document_item),
     }
 
     if is_group:
@@ -2398,6 +2400,8 @@ def create_document(
                     "enhanced_citations": True,
                     "xsd_blob_etag": staged_xsd_source.get("blob_etag"),
                 })
+        if carried_forward.get(TAG_SOURCES_FIELD):
+            document_metadata[TAG_SOURCES_FIELD] = carried_forward[TAG_SOURCES_FIELD]
         apply_document_provenance(document_metadata, origin=origin, server_tags=server_tags)
         document_metadata.update(receipt_fields)
         if screening_exemption is not None:
@@ -3578,7 +3582,9 @@ def update_document(**kwargs):
     request's token, and the save itself does no per-chunk work. Access-control changes are projected
     to the chunks synchronously and fail closed. Non-strict calls return
     {'updated': bool, 'search_sync': {...}}; strict calls return the saved document, or
-    (saved document, search_sync) when return_search_sync is set.
+    (saved document, search_sync) when return_search_sync is set. A conditional call is a non-strict one
+    that is refused with ScreeningConflictError when the document is no longer the copy its
+    expected_etag names.
     """
     # Screening state and every screening_* field, including the generated-content
     # exemption, are server-managed and set only when a version is created.
@@ -3594,6 +3600,7 @@ def update_document(**kwargs):
     group_id = kwargs.get('group_id')
     public_workspace_id = kwargs.get('public_workspace_id')
     strict = kwargs.pop('strict', False)
+    conditional = kwargs.pop('conditional', False)
     expected_etag = kwargs.pop('expected_etag', None)
     operation_guard = kwargs.pop('operation_guard', None)
     num_chunks_increment = kwargs.pop('num_chunks_increment', 0)
@@ -3696,7 +3703,7 @@ def update_document(**kwargs):
         if is_group and not is_document_being_processed(existing_document.get('status')):
             # A document that arrived before its group was archived may finish processing.
             assert_group_editable(group_id)
-        if strict and (not expected_etag or expected_etag != existing_document.get("_etag")):
+        if (strict or conditional) and (not expected_etag or expected_etag != existing_document.get("_etag")):
             raise ScreeningConflictError()
         capture = current_extraction(document_id)
         if capture is not None and getattr(capture, "heartbeat", None) is not None:
@@ -3744,7 +3751,7 @@ def update_document(**kwargs):
             )
 
         for key, value in kwargs.items():
-            if strict and key in {'document_id', 'user_id', 'group_id', 'public_workspace_id'}:
+            if (strict or conditional) and key in {'document_id', 'user_id', 'group_id', 'public_workspace_id'}:
                 continue
             previous_value = existing_document.get(key)
             if value is not None and previous_value != value:
@@ -3856,7 +3863,8 @@ def update_document(**kwargs):
                 operation_guard()
             _upsert_document_and_sync_access_index(
                 cosmos_container, existing_document, operation='document_updated',
-                strict=reconciles_metadata_warning,
+                strict=reconciles_metadata_warning, conditional=conditional,
+                keep_stored_tags='tags' not in kwargs,
             )
 
         if search_sync['status'] == DOCUMENT_SEARCH_SYNC_STATUS_PENDING:

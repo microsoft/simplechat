@@ -30,6 +30,8 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from flask import jsonify, request
 from werkzeug.utils import secure_filename
 from functions_authentication import *
+from functions_document_tag_sources import remove_tags, rename_tag, set_tags
+from functions_document_tagging import TAG_ACTIONS, save_document_tags
 from functions_documents import *
 from functions_appinsights import log_event
 from functions_settings import *
@@ -1339,6 +1341,7 @@ def register_route_backend_documents(bp):
         # Track which fields were updated
         updated_fields = {}
         document_updates = {}
+        tag_change = None
 
         try:
             # Update allowed fields
@@ -1392,13 +1395,21 @@ def register_route_backend_documents(bp):
                 for tag in normalized_tags:
                     get_or_create_tag_definition(user_id, tag, workspace_type='personal')
 
-                # Update document with normalized tags
-                document_updates['tags'] = normalized_tags
+                tag_change = set_tags(normalized_tags, user_id=user_id)
                 updated_fields['tags'] = normalized_tags
 
             # Save every change in one update; search chunks are synced in the background
             update_result = {}
-            if document_updates:
+            if tag_change is not None:
+                update_result = save_document_tags(
+                    tag_change,
+                    document_id=document_id,
+                    user_id=user_id,
+                    other_changes=document_updates,
+                )
+                if update_result is None:
+                    raise CosmosResourceNotFoundError(message='Document not found', status_code=404)
+            elif document_updates:
                 update_result = update_document(
                     document_id=document_id,
                     user_id=user_id,
@@ -2098,65 +2109,20 @@ def register_route_backend_documents(bp):
         try:
             for doc_id in document_ids:
                 try:
-                    # Query Cosmos DB directly (get_document returns Flask response tuple)
-                    query = """
-                        SELECT TOP 1 *
-                        FROM c
-                        WHERE c.id = @document_id
-                            AND (
-                                c.user_id = @user_id
-                                OR ARRAY_CONTAINS(c.shared_user_ids, @user_id)
-                                OR EXISTS(SELECT VALUE s FROM s IN c.shared_user_ids WHERE STARTSWITH(s, @user_id_prefix))
-                            )
-                        ORDER BY c.version DESC
-                    """
-                    parameters = [
-                        {"name": "@document_id", "value": doc_id},
-                        {"name": "@user_id", "value": user_id},
-                        {"name": "@user_id_prefix", "value": f"{user_id},"}
-                    ]
-                    
-                    document_results = list(
-                        cosmos_user_documents_container.query_items(
-                            query=query,
-                            parameters=parameters,
-                            enable_cross_partition_query=True
-                        )
-                    )
-                    
-                    if not document_results:
-                        error_msg = 'Document not found or access denied'
-                        debug_print(f"[BULK_TAG] Error for doc {doc_id}: {error_msg}")
-                        results['errors'].append({
-                            'document_id': doc_id,
-                            'error': error_msg
-                        })
-                        continue
-                    
-                    doc = document_results[0]
-                    debug_print(f"[BULK_TAG] Processing doc {doc_id}, current tags: {doc.get('tags', [])}")
-                    
-                    current_tags = doc.get('tags', [])
-                    new_tags = []
-                    
-                    if action == 'add_tags':
-                        # Add new tags to existing (avoid duplicates)
-                        new_tags = list(set(current_tags + normalized_tags))
-                    elif action == 'remove_tags':
-                        # Remove specified tags
-                        new_tags = [t for t in current_tags if t not in normalized_tags]
-                    elif action == 'set_tags':
-                        # Replace all tags
-                        new_tags = normalized_tags
-                    
-                    debug_print(f"[BULK_TAG] New tags for doc {doc_id}: {new_tags}")
-                    
-                    # Update document; search chunks and blob tags sync in the background
-                    update_result = update_document(
+                    # Search chunks and blob tags sync in the background
+                    update_result = save_document_tags(
+                        TAG_ACTIONS[action](normalized_tags, user_id=user_id),
                         document_id=doc_id,
                         user_id=user_id,
-                        tags=new_tags
-                    ) or {}
+                    )
+                    if update_result is None:
+                        results['errors'].append({
+                            'document_id': doc_id,
+                            'error': 'Document not found or access denied'
+                        })
+                        continue
+                    new_tags = update_result['tags']
+
                     search_syncs.append(update_result.get('search_sync'))
                     
                     results['success'].append({
@@ -2284,15 +2250,11 @@ def register_route_backend_documents(bp):
                 
                 for doc in all_docs:
                     if normalized_old_tag in doc.get('tags', []):
-                        # Replace old tag with new tag
-                        current_tags = doc['tags']
-                        new_tags = [normalized_new_tag if t == normalized_old_tag else t for t in current_tags]
-                        
                         # Search chunks and blob tags sync in the background
-                        update_result = update_document(
+                        update_result = save_document_tags(
+                            rename_tag(normalized_old_tag, normalized_new_tag, user_id=user_id),
                             document_id=doc['id'],
                             user_id=user_id,
-                            tags=new_tags
                         ) or {}
                         search_syncs.append(update_result.get('search_sync'))
                         
@@ -2435,14 +2397,11 @@ def register_route_backend_documents(bp):
             
             for doc in all_docs:
                 if normalized_tag in doc.get('tags', []):
-                    # Remove tag
-                    new_tags = [t for t in doc['tags'] if t != normalized_tag]
-                    
                     # Search chunks and blob tags sync in the background
-                    update_result = update_document(
+                    update_result = save_document_tags(
+                        remove_tags([normalized_tag], user_id=user_id),
                         document_id=doc['id'],
                         user_id=user_id,
-                        tags=new_tags
                     ) or {}
                     search_syncs.append(update_result.get('search_sync'))
                     
