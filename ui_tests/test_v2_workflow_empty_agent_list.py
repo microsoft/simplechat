@@ -25,8 +25,9 @@ from ui_tests.fixtures.workflow_editor import connect_options, workflow_ui  # no
 from ui_tests.fixtures.workflow_workbench import create_workflow  # noqa: E402
 from ui_tests.test_v2_workflow_chat_controls import options as chat_options  # noqa: E402
 
-# pytest finds this fixture by name; the reference shows static analysis that the import is used.
-_CONNECT_OPTIONS_EXPORT = connect_options
+# pytest finds these fixtures by name in this module.
+__all__ = ["connect_options", "workflow_ui"]
+
 pytestmark = pytest.mark.ui
 SENTENCE = "You don't have any agents yet. Create one in your workspace and it will show up here."
 
