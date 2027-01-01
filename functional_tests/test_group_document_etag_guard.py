@@ -1,12 +1,13 @@
 # test_group_document_etag_guard.py
 """
 Functional test for the conditional group-document writer.
-Version: 0.261.160
+Version: 1.0.500
 Implemented in: 0.261.140
 No-bump commits (``cache_reason=None``): 0.261.146
 Native membership writers' cache reasons: 0.261.151
 Classic membership writers on the guard: 0.261.151
 Group settings writers: 0.261.154
+The switch for tags from workflows: 1.0.500
 
 ``update_group_document_with_etag_guard`` is the group-document equivalent of the
 File Sync ``_write_with_etag_guard`` (``fae9d6ef``). The real ``functions_group``
@@ -232,6 +233,8 @@ def test_every_guarded_writer_names_its_cache_reason():
         "functions_case_details.py": {"None"},
         # No bootstrap payload reads a group's legal hold.
         "functions_legal_hold.py": {"None"},
+        # No bootstrap payload reads whether workflows may create tags in a group.
+        "functions_workflow_tag_creation.py": {"None"},
         # An archive locks the group and opens it again, and the bootstrap payload has its status.
         "functions_workspace_archive_approval.py": {"'group_status_updated'"},
         # The native group settings writes name theirs at each _write call.
@@ -363,6 +366,10 @@ def _cache_reasons_by_function(file_name, callee):
     ("functions_simplechat_operations.py", "update_group_document_with_etag_guard", {
         "add_group_member_for_current_user": {"'group_member_added'"},
         "make_group_inactive_for_current_user": {"'group_marked_inactive'"},
+    }),
+    # The group's switch for tags from workflows. Every run and the settings page read it from the group itself.
+    ("functions_workflow_tag_creation.py", "update_group_document_with_etag_guard", {
+        "set_workspace_allows_new_tags": {"None"},
     }),
     # The metrics cache is read by no chat bootstrap payload, as before.
     ("functions_control_center_metrics.py", "update_group_document_with_etag_guard", {

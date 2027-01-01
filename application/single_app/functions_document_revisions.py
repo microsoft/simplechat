@@ -244,7 +244,12 @@ def _query_accessible_documents(user_id, group_id=None, public_workspace_id=None
     return documents
 
 
-def _upsert_document_and_sync_access_index(cosmos_container, document_item, operation, *, strict=False):
+def _upsert_document_and_sync_access_index(cosmos_container, document_item, operation, *, strict=False, conditional=False, keep_stored_tags=False):
+    # ``conditional`` saves only over the copy the caller read, as ``strict`` does, but does not fail when
+    # the access projection has to be repaired later.
+    # ``keep_stored_tags`` is for a write that doesn't change the tags. When it is unguarded it takes them
+    # from the stored copy, so it doesn't put back older tags over ones somebody just saved.
+    guarded = strict or conditional
     try:
         current_document = cosmos_container.read_item(
             item=document_item["id"], partition_key=document_item["id"],
@@ -261,11 +266,11 @@ def _upsert_document_and_sync_access_index(cosmos_container, document_item, oper
     coordinated_group = bool(document_item.get("group_id")) and not document_item.get("public_workspace_id")
     if current_document and coordinated_group:
         assert_group_document_source_writable(current_document)
-    if (strict or coordinated_group) and current_document is None and document_item.get("_etag"):
+    if (guarded or coordinated_group) and current_document is None and document_item.get("_etag"):
         raise ScreeningConflictError()
-    if current_document and (strict or coordinated_group or SCREENING_FIELD in current_document):
+    if current_document and (guarded or coordinated_group or SCREENING_FIELD in current_document):
         expected_etag = document_item.get("_etag")
-        if ((strict or coordinated_group) and not expected_etag) or expected_etag != current_document.get("_etag"):
+        if ((guarded or coordinated_group) and not expected_etag) or expected_etag != current_document.get("_etag"):
             raise ScreeningConflictError()
         if document_item.get("version") != current_document.get("version"):
             raise ScreeningConflictError()
@@ -275,9 +280,13 @@ def _upsert_document_and_sync_access_index(cosmos_container, document_item, oper
             item=document_item["id"], body=document_item,
             etag=expected_etag, match_condition=MatchConditions.IfNotModified,
         )
-    elif current_document is None and (strict or coordinated_group or SCREENING_FIELD in document_item):
+    elif current_document is None and (guarded or coordinated_group or SCREENING_FIELD in document_item):
         persisted_document = cosmos_container.create_item(document_item)
     else:
+        if current_document and keep_stored_tags:
+            tag_fields = ("tags", "tag_sources")
+            document_item = {key: value for key, value in document_item.items() if key not in tag_fields}
+            document_item.update({key: current_document[key] for key in tag_fields if key in current_document})
         persisted_document = cosmos_container.upsert_item(document_item)
     projection = sync_document_access_index_for_document_fail_open(
         persisted_document if isinstance(persisted_document, dict) else document_item,

@@ -23,7 +23,9 @@ export interface DocumentFilterGroup {
 export type DocumentFilter = DocumentFilterPredicate | DocumentFilterGroup;
 /** When a document has to have been added. No window means a rolling one, kept as minutes beside the selection. */
 export type DocumentWindow =
-    | { kind: 'since_last_run'; first_run_minutes: number }
+    | { kind: 'since_last_run'; first_run_minutes: number; first_run?: undefined }
+    /** The first run starts with the oldest document in the workspace. */
+    | { kind: 'since_last_run'; first_run: 'all'; first_run_minutes?: undefined }
     | { kind: 'none' }
     | { kind: 'between'; from: string; to: string; timezone: string };
 export type DocumentWindowKind = DocumentWindow['kind'] | 'rolling';
@@ -57,7 +59,8 @@ export function isTaskDocumentSelection(value: unknown): value is TaskDocumentSe
     const onlyKeys = (item: Record<string, unknown>, allowed: string[]) => Object.keys(item).every((key) => allowed.includes(key));
     const isWindow = (window: unknown): boolean => record(window) && (
         window.kind === 'none' ? onlyKeys(window, ['kind'])
-            : window.kind === 'since_last_run' ? onlyKeys(window, ['kind', 'first_run_minutes']) && typeof window.first_run_minutes === 'number'
+            : window.kind === 'since_last_run' ? (onlyKeys(window, ['kind', 'first_run_minutes']) && typeof window.first_run_minutes === 'number') ||
+                (onlyKeys(window, ['kind', 'first_run']) && window.first_run === 'all')
             : window.kind === 'between' && onlyKeys(window, ['kind', 'from', 'to', 'timezone']) &&
                 [window.from, window.to, window.timezone].every((item) => typeof item === 'string'));
     if (!record(value) || !onlyKeys(value, ['scopes', 'filters', 'on_empty', 'time_basis', 'window']) ||
@@ -83,11 +86,15 @@ export function isTaskDocumentSelection(value: unknown): value is TaskDocumentSe
     };
     return visit(value.filters, 1);
 }
+/** How far back the first run looks, in minutes. "All documents" is kept as the longest length. */
+export function windowFirstRunMinutes(window: Extract<DocumentWindow, { kind: 'since_last_run' }>): number {
+    return window.first_run === 'all' ? MAX_DOCUMENT_WINDOW_MINUTES : window.first_run_minutes;
+}
 export function documentSelectionErrors(selection: TaskDocumentSelection, minutes: number): string[] {
     const errors: string[] = [];
     if (!isTaskDocumentSelection(selection)) return ['This document selection was saved in a form this editor can’t read. Reset it before you save.'];
     const window = selection.window;
-    const length = window?.kind === 'since_last_run' ? window.first_run_minutes : minutes;
+    const length = window?.kind === 'since_last_run' ? windowFirstRunMinutes(window) : minutes;
     if (!Number.isInteger(length) || length < 1 || length > MAX_DOCUMENT_WINDOW_MINUTES) {
         errors.push('Enter a length of time between 1 minute and 365 days.');
     }

@@ -105,7 +105,7 @@ connections through it, so it is reported rather than offered as a switch.
 | Govern Personal Actions | Checks the Personal Actions feature policy, and any personal action-type policy, before someone creates or runs an action in their own workspace. | Off | `governance_user_actions`; waits for Allow Personal Actions |
 | Govern Group Actions | The same check for actions in group workspaces, using the Group Actions feature policy and group action-type policies. | Off | `governance_group_actions`; waits for Allow Group Actions |
 | Govern Global Endpoints | People who pass the Global Endpoints feature policy can use the shared AI connections, and a delegated item policy can narrow one connection. | On | `governance_global_endpoints`; always enforced, read-only |
-| Govern Global Agents | Checks the Global Agents feature policy, then any item policy on the agent, before someone selects or chats with an agent the organization publishes. | Off | `governance_global_agents_usage`; waits for Enable Agents |
+| Govern Global Agents | Checks the Global Agents feature policy, then any item policy on the agent, before someone selects or chats with an agent the organization publishes, or uses it in a workflow. | Off | `governance_global_agents_usage`; waits for Enable Agents |
 | Govern Global Actions | Checks the Global Actions feature policy and global action-type policies, then any item policy on the action, before an agent uses a published action. | Off | `governance_global_actions_usage`; waits for Enable Agents |
 
 Every change to these switches, and to the two MCP destination switches, is recorded in

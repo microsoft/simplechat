@@ -6,7 +6,7 @@ A legal workspace can keep its own copy of the conversations that use its docume
 
 The copy alone changes who can delete, not who can read. A second setting lets the workspace's Owner and Admins read the copy (see [Reading](#reading)). An archive package of the workspace includes it.
 
-**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources), **1.0.492** (the search index, and searches of all documents in a conversation locked to the case)
+**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources), **1.0.492** (the search index, and searches of all documents in a conversation locked to the case), **1.0.494** (the same for messages that Orchestrate plans)
 
 **Dependencies:** legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)), legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -119,9 +119,14 @@ The message is never refused for lack of an answer. The turn is kept in the reco
 
 A conversation can be locked to the workspaces it uses. Chat applies the lock before it saves a question, and saves what was left as `document_scope` and `active_group_ids` beside the selection. The reading rule uses those two fields, so locking or unlocking the conversation later changes nothing about earlier turns. They count only when they name groups and nothing else, because a mix of kinds is saved as "all". These don't have them, so a search of all documents stays closed there unless the member agreed to one:
 
-- a turn that Orchestrate planned, also one that continues with an earlier question's sources, because each step searches again and the lock may have changed
-- a retried or edited question
+- a retried or edited question, unless it was planned and named its workspaces
+- a planned turn that continues with the sources of such a question, because it searches them again and the lock may have changed
+- a planned turn sent before version 1.0.494
 - a shared conversation
+
+**Planned messages name the workspaces.** In a locked conversation, a message sent with Orchestrate names the workspaces the conversation is locked to instead of asking for everything (`lockedSources` in `scopeLock.ts`). The rule then reads them as it reads sources a person chose: the case alone or with a public workspace opens, and the case with another source needs the member's answer. This applies to every locked conversation, also one without a legal workspace, and it searches the same documents as before.
+
+The page sends `sources_from_lock` with those names. The server checks each name against the lock and the member's access. One that can't be used is left out, as it is from a search of everything. A source that the member picked is still refused, so they learn why. A later message that continues with these sources, and a message that is tried again, stay within what was named, also after the conversation is unlocked.
 
 A shared conversation is never opened by an answer, because the other people in it were not asked.
 
@@ -266,6 +271,7 @@ Turning off `enable_legal_case_records` stops copying and keeps the records. Con
 - `functional_tests/test_case_records.py`: who keeps a record, where it starts, changes, simultaneous and failed copies, and every module that opens the container
 - `functional_tests/test_case_reading.py`: each condition, shared conversations, a live message that differs from the copy, unknown sources, and the record of each read
 - `functional_tests/test_case_sources.py`: which answers open a turn, what no answer covers, and who can store one
+- `functional_tests/test_locked_chat_planned_sources.py`: what a planned message in a locked conversation saves and searches, a name outside the lock, and later messages
 - `functional_tests/test_v2_case_sources_logic.mjs`: when the question is asked, which answers settle it, and what it names
 - `ui_tests/test_v2_case_sources_question.py`: the dialog, what is stored before what is sent, and leaving the chat, light and dark, desktop and phone
 - `functional_tests/test_case_conversation_search.py`: who can search, an index that is behind or wrong, what the index is given, and the record of each search
@@ -293,7 +299,8 @@ With the setting on, a chat turn that belongs to no case costs one point read. A
 - One message that is too large to copy keeps its whole conversation closed.
 - A member can't change an answer for the same sources in the same conversation. A new conversation asks again.
 - A member who agrees may still have closed turns after an agent, a workflow, Microsoft 365 or another conversation was used, because no answer covers those.
-- In a conversation that is locked to the case, a planned, retried or edited search of all documents stays closed, because what it was held to isn't stored. The same goes for a conversation that is locked to the case and a public workspace.
+- In a conversation that is locked to the case, a search of all documents that is retried or edited in regular chat stays closed, because what it was held to isn't stored. The same goes for a regular message in a conversation that is locked to the case and a public workspace.
+- A planned message that is sent before the page has loaded the conversation's lock asks for everything. The server still holds it to the lock, but the message stays closed.
 - The server-rendered pages don't show the line in chat or ask the question. Mixed turns sent there stay closed.
 - The person who asked can still export or copy their own chat, publish a file from it, or use an agent in it later, which reads the chat's history. That is their own act, as it is with documents.
 - Masked or withdrawn text can stay in the index for about a day. A search never returns it.

@@ -950,6 +950,7 @@ def test_a_refused_merge_save_says_why_without_repeating_the_task_name(app):
             "uuid": __import__("uuid"), "WORKFLOW_TASK_LIMIT_DEFAULT": 50, "WORKFLOW_TASK_LIMIT_MIN": 1,
             "WORKFLOW_TASK_LIMIT_MAX": 100, "WORKFLOW_MAX_TASKS": 50, "WORKFLOW_TASK_INSTRUCTIONS_MAX_LENGTH": 12000,
             "WORKFLOW_TASK_NAME_MAX_LENGTH": 120, "WORKFLOW_TASK_RUNNER_TYPES": {"inherit", "agent", "model"},
+            "TaggingContractError": app.actions.TaggingContractError,
             "MergeActionError": app.actions.MergeActionError, "WorkflowPublicValidationError": WorkflowInputError,
         },
     )

@@ -34,6 +34,7 @@ from functions_file_sync import (
 )
 from functions_group import find_group_by_id, require_active_group
 from functions_workflow_file_sync_sources import collect_personal_workflow_file_sync_sources
+from functions_workflow_tagging_policy import is_tagging_action, tagging_tasks
 from functions_document_actions import DOCUMENT_ACTION_TYPE_ANALYZE, DOCUMENT_ACTION_TYPE_NONE, build_analyze_config
 from functions_thoughts import get_thoughts_for_message
 from functions_workflow_activity import build_workflow_activity_snapshot
@@ -72,6 +73,7 @@ from functions_group_workflows import (
     list_group_workflow_run_items,
     list_group_workflow_runs,
     save_group_workflow,
+    take_over_tagging_workflow,
     save_group_workflow_run,
     update_group_workflow_runtime_fields,
 )
@@ -549,6 +551,10 @@ def _workflow_flow_response(workflow_id=None, run_id=None, *, group=False, previ
         return jsonify({'error': 'Workflow Flow inspection is temporarily unavailable.'}), 503
 
 
+# A tagging run can hold 2,000 documents, and its tasks are listed with them.
+RUN_ITEMS_SHOWN = 2500
+
+
 def _workflow_run_steps_response(workflow_id, run_id, *, group=False):
     """One status per step for a run, read through the run history's own access checks."""
     user_id = get_current_user_id()
@@ -570,7 +576,7 @@ def _workflow_run_steps_response(workflow_id, run_id, *, group=False):
 
         def read_items():
             return [_workflow_run_item_response(item, run) for item in sanitize_workflow_analysis_history(
-                workflow, run, user_id, items=list_items(run_id, limit=1000),
+                workflow, run, user_id, items=list_items(run_id, limit=RUN_ITEMS_SHOWN),
             )[1]]
 
         since = request.args.get('since')
@@ -793,8 +799,10 @@ def _workflow_document_selection_preview_response(*, group=False):
             context = {'user_id': user_id}
         action = request.get_json(silent=True)
         if not isinstance(action, dict) or action.keys() - {
-            'type', 'recent_window_minutes', 'document_selection', 'merge_kind', 'workflow_id', 'task_id',
-        } or action.get('type') not in {'analyze', 'search', 'comparison', 'merge', 'choose'}:
+            'type', 'recent_window_minutes', 'document_selection', 'merge_kind', 'tagging', 'workflow_id', 'task_id',
+        } or action.get('type') not in {'analyze', 'search', 'comparison', 'merge', 'choose', 'tag'} or (
+            'tagging' in action and not isinstance(action['tagging'], dict)
+        ):
             return jsonify({'error': 'Invalid task document selection.'}), 400
         workflow_id, task_id = action.pop('workflow_id', None), action.pop('task_id', None)
         if any(value is not None and (not isinstance(value, str) or not 1 <= len(value) <= 256)
@@ -814,7 +822,8 @@ def _workflow_document_selection_preview_response(*, group=False):
             'count': result['count'], 'count_exact': True, 'limit': limit, 'within_limit': True,
             'cutoff_ts': result['cutoff_ts'], 'items': [
                 {**entry['document'], **details.get(entry['document']['document_id'], {})}
-                for entry in result['entries'][:50]
+                # A tagging task reads its documents oldest first, so its author sees them in that order.
+                for entry in (result['entries'][::-1] if action['type'] == 'tag' else result['entries'])[:50]
             ],
             **({'window': result['window']} if 'window' in result else {}),
             'advisory': True,
@@ -841,6 +850,142 @@ def _workflow_document_selection_preview_response(*, group=False):
         log_event('[WORKFLOW_ROUTES] Task selection preview unavailable',
                   extra={'error_type': type(exc).__name__}, level=logging.ERROR)
         return jsonify({'error': 'Document selection is temporarily unavailable.'}), 503
+
+
+def _workflow_tagging_retry_response(workflow_id, run_id, task_id, *, group=False):
+    """Have the next run try again the documents this run gave up on."""
+    from functions_workflow_document_selection import selection_mark_key
+    from functions_workflow_tagging import retry_given_up
+
+    user_id = get_current_user_id()
+    try:
+        if group:
+            group_id, _ = _resolve_active_group_for_workflow_management(user_id)
+            workflow, run = get_group_workflow(group_id, workflow_id), get_group_workflow_run(group_id, run_id)
+            list_items = list_group_workflow_run_items
+        else:
+            workflow, run = get_personal_workflow(user_id, workflow_id), get_personal_workflow_run(user_id, run_id)
+            list_items = list_personal_workflow_run_items
+        if not workflow or not run or _normalize_identifier(run.get('workflow_id')) != _normalize_identifier(workflow_id):
+            return jsonify({'error': 'Workflow run not found.'}), 404
+        if not any(str((task or {}).get('id') or '') == task_id for task, _action in tagging_tasks(workflow)):
+            return jsonify({'error': 'This task no longer tags documents.'}), 404
+        if workflow.get('active_run_id'):
+            return jsonify({'error': 'This workflow is running. Wait until it has finished, then try again.'}), 409
+        key = selection_mark_key(task_id)
+        mark = (workflow.get('selection_watermarks') or {}).get(key)
+        if not mark:
+            return jsonify({'error': 'The next run reads all of this task\'s documents again.'}), 409
+        mark, count = retry_given_up(mark, [
+            item['tagging'] for item in list_items(run_id, limit=RUN_ITEMS_SHOWN)
+            if item.get('task_id') == task_id and isinstance(item.get('tagging'), dict)
+        ])
+        if count:
+            updates = {'selection_watermarks': {key: mark}}
+            if group:
+                update_group_workflow_runtime_fields(group_id, workflow_id, updates)
+            else:
+                update_personal_workflow_runtime_fields(user_id, workflow_id, updates)
+        return jsonify({'success': True, 'count': count})
+    except WorkflowDefinitionConflict as exc:
+        return jsonify({'error': exc.public_message, 'code': exc.code}), 409
+    except (LookupError, ValueError):
+        return jsonify({'error': 'Workflow run not found.'}), 404
+    except PermissionError:
+        return jsonify({'error': 'You can\'t change this group\'s workflows.'}), 403
+
+
+def _workflow_tag_creation_response(group_id=None):
+    """Read or change whether workflows may create tags in a workspace."""
+    from functions_workflow_tag_creation import CHANGE_ROLES, set_workspace_allows_new_tags, workspace_allows_new_tags
+    from functions_workflow_tagging_policy import tag_creation_enabled
+
+    user_id = get_current_user_id()
+    try:
+        if request.args:
+            return jsonify({'error': 'Invalid request.'}), 400
+        role = assert_group_role(
+            user_id, group_id, allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+        ) if group_id else 'Owner'
+        if request.method == 'PATCH':
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict) or payload.keys() != {'allowed'} or not isinstance(payload['allowed'], bool):
+                return jsonify({'error': 'Choose whether workflows can create tags.'}), 400
+            if not tag_creation_enabled(get_settings()):
+                return jsonify({'error': 'Your administrator doesn\'t currently allow workflows to create tags.'}), 409
+            set_workspace_allows_new_tags(payload['allowed'], user_id=user_id, group_id=group_id)
+        response = jsonify({
+            'available': tag_creation_enabled(get_settings()), 'allowed': workspace_allows_new_tags(user_id, group_id),
+            'can_change': role in CHANGE_ROLES,
+        })
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except LookupError:
+        return jsonify({'error': 'Group not found.'}), 404
+    except PermissionError as exc:
+        if getattr(exc, 'status_code', None) == 409:
+            return jsonify({'error': 'This group is archived, so its settings can\'t be changed.'}), 409
+        return jsonify({'error': 'You can\'t change this for the group.'}), 403
+    except Exception as exc:
+        log_event('[WORKFLOW_TAGGING] The tag creation setting could not be read or saved', extra={
+            'group_id': group_id, 'error_type': type(exc).__name__,
+        }, level=logging.ERROR, exceptionTraceback=True)
+        return jsonify({'error': 'That couldn\'t be saved. Try again.' if request.method == 'PATCH' else 'That couldn\'t be loaded.'}), 500
+
+
+def _workflow_tagging_try_response(*, group=False):
+    """Ask the model about one document as a tagging task would, and change nothing."""
+    from functions_workflow_runner import try_document_tagging
+    from functions_workflow_tagging import TaggingBlocked
+    from functions_workflow_tagging_policy import BLOCKED_MESSAGES_FOR_AUTHOR, TaggingContractError, normalize_tagging
+
+    user_id = get_current_user_id()
+    try:
+        if set(request.args) - ({'group_id'} if group else set()) or (group and not request.args.get('group_id')):
+            raise PublicValueError('An explicit, unambiguous workspace scope is required.')
+        if group:
+            group_id, settings = _resolve_active_group_for_workflow_management(user_id)
+            workflow = {'user_id': user_id, 'group_id': group_id}
+        else:
+            settings = get_settings()
+            _assert_personal_workflow_draft_access(settings)
+            workflow = {'user_id': user_id}
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict) or payload.keys() - {'tagging', 'document_id', 'model'}:
+            return jsonify({'error': 'Invalid tagging request.'}), 400
+        document_id, model = payload.get('document_id'), payload.get('model') or {}
+        names = ('model_endpoint_id', 'model_id', 'model_scope_type', 'model_scope_id')
+        if not isinstance(document_id, str) or not 1 <= len(document_id) <= 256 or not isinstance(model, dict) or (
+            model.keys() - set(names) or not all(isinstance(value, str) and len(value) <= 256 for value in model.values())
+        ):
+            return jsonify({'error': 'Invalid tagging request.'}), 400
+        if model.get('model_id'):
+            workflow.update(model, runner_type='model')
+        else:
+            workflow.update(runner_type='model', model_binding_summary={'mode': 'default_selection'})
+        return jsonify(try_document_tagging(workflow, normalize_tagging(payload.get('tagging')), document_id, settings))
+    except TaggingContractError as exc:
+        return jsonify({'error': exc.public_message, 'code': exc.code}), 400
+    except TaggingBlocked as exc:
+        return jsonify({'error': BLOCKED_MESSAGES_FOR_AUTHOR.get(exc.code, exc.public_message), 'code': exc.code}), 409
+    except PublicValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except (LookupError, PermissionError):
+        return jsonify({'error': 'You can\'t try this in this workspace.'}), 403
+    except Exception as exc:
+        log_event('[WORKFLOW_TAGGING] Trying a tagging task failed', extra={'error_type': type(exc).__name__},
+                  level=logging.ERROR, exceptionTraceback=True)
+        return jsonify({'error': 'The model could not be reached. Check the task\'s model and try again.'}), 502
+
+
+def _group_workflow_response(workflow, user_id):
+    """A group's workflow as its editor and list show it. One that tags documents says who it runs as."""
+    response = _workflow_definition_response(workflow)
+    if not any(is_tagging_action(action) for _task, action in tagging_tasks(workflow)):
+        return response
+    from functions_workflow_tagging_access import tagging_run_as
+
+    return {**response, 'tagging_run_as': tagging_run_as(workflow, user_id=user_id)}
 
 
 def _m365_admission_refusal(workflow):
@@ -1714,6 +1859,42 @@ def register_route_backend_workflows(bp):
     def preview_group_workflow_document_selection():
         return _workflow_document_selection_preview_response(group=True)
 
+    @bp.route('/api/user/workflow-tag-creation', methods=['GET', 'PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('allow_user_workflows')
+    @workflow_user_required
+    def user_workflow_tag_creation():
+        return _workflow_tag_creation_response()
+
+    @bp.route('/api/groups/<group_id>/workflow-tag-creation', methods=['GET', 'PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('enable_group_workspaces')
+    @enabled_required('allow_group_workflows')
+    def group_workflow_tag_creation(group_id):
+        return _workflow_tag_creation_response(group_id)
+
+    @bp.route('/api/user/workflows/document-tagging/try', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('allow_user_workflows')
+    @workflow_user_required
+    def try_user_workflow_tagging():
+        return _workflow_tagging_try_response()
+
+    @bp.route('/api/group/workflows/document-tagging/try', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('enable_group_workspaces')
+    @enabled_required('allow_group_workflows')
+    def try_group_workflow_tagging():
+        return _workflow_tagging_try_response(group=True)
+
     @bp.route('/api/user/workflows/<workflow_id>/runs/<run_id>/executions/<execution_id>/items', methods=['GET'])
     @swagger_route(security=get_auth_security())
     @login_required
@@ -2316,10 +2497,28 @@ def register_route_backend_workflows(bp):
             'workflow_id': workflow_id,
             'run_id': run_id,
             'items': [_workflow_run_item_response(item, run_record) for item in sanitize_workflow_analysis_history(
-                workflow, run_record, user_id, items=list_personal_workflow_run_items(run_id, limit=1000),
+                workflow, run_record, user_id, items=list_personal_workflow_run_items(run_id, limit=RUN_ITEMS_SHOWN),
             )[1]],
         })
 
+
+    @bp.route('/api/user/workflows/<workflow_id>/runs/<run_id>/tasks/<task_id>/tagging/retry', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('allow_user_workflows')
+    @workflow_user_required
+    def retry_user_workflow_tagging(workflow_id, run_id, task_id):
+        return _workflow_tagging_retry_response(workflow_id, run_id, task_id)
+
+    @bp.route('/api/group/workflows/<workflow_id>/runs/<run_id>/tasks/<task_id>/tagging/retry', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('enable_group_workspaces')
+    @enabled_required('allow_group_workflows')
+    def retry_group_workflow_tagging(workflow_id, run_id, task_id):
+        return _workflow_tagging_retry_response(workflow_id, run_id, task_id, group=True)
 
     @bp.route('/api/user/workflows/<workflow_id>/runs/<run_id>/tasks/<task_id>/result', methods=['GET'])
     @swagger_route(security=get_auth_security())
@@ -2462,7 +2661,7 @@ def register_route_backend_workflows(bp):
         try:
             group_id, _ = _resolve_group_workflow_request_group(user_id)
             return jsonify({'workflows': [
-                _workflow_definition_response(workflow)
+                _group_workflow_response(workflow, user_id)
                 for workflow in get_group_workflows(group_id)
             ]})
         except ValueError as exc:
@@ -2532,7 +2731,7 @@ def register_route_backend_workflows(bp):
         user_id = get_current_user_id()
         try:
             group_id, settings = _resolve_active_group_for_workflows(user_id)
-            return jsonify({'agents': get_group_workflow_agent_options(group_id, settings=settings)})
+            return jsonify({'agents': get_group_workflow_agent_options(user_id, group_id, settings=settings)})
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except LookupError as exc:
@@ -2564,6 +2763,8 @@ def register_route_backend_workflows(bp):
 
         try:
             group_id, _ = _resolve_active_group_for_workflow_management(user_id)
+            # The list adds it for display. It is worked out from the record each time.
+            payload.pop('tagging_run_as', None)
             payload = _prepare_workflow_url_access_payload(payload, user_id)
             workflow = save_group_workflow(
                 group_id,
@@ -2613,7 +2814,34 @@ def register_route_backend_workflows(bp):
                 group_id=group_id,
             )
 
-        return jsonify({'success': True, 'workflow': _workflow_definition_response(workflow)}), 201 if is_create else 200
+        return jsonify({'success': True, 'workflow': _group_workflow_response(workflow, user_id)}), 201 if is_create else 200
+
+    @bp.route('/api/group/workflows/<workflow_id>/run-as-me', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('enable_group_workspaces')
+    @enabled_required('allow_group_workflows')
+    def run_group_workflow_as_me_route(workflow_id):
+        """Make a workflow that tags documents run as the person asking."""
+        user_id = get_current_user_id()
+        try:
+            group_id, _ = _resolve_active_group_for_workflow_management(user_id)
+            workflow = take_over_tagging_workflow(group_id, workflow_id, user_id)
+        except WorkflowDefinitionConflict as exc:
+            return jsonify({'error': exc.public_message, 'code': exc.code}), 409
+        except WorkflowPublicValidationError as exc:
+            return jsonify({'error': exc.public_message, 'code': exc.code}), 400
+        except (LookupError, ValueError):
+            return jsonify({'error': 'The workflow is not available.'}), 404
+        except PermissionError:
+            return jsonify({'error': 'You can\'t change this group\'s workflows.'}), 403
+        log_workflow_update(
+            user_id=user_id, workflow_id=workflow.get('id', ''), workflow_name=workflow.get('name', ''),
+            runner_type=workflow.get('runner_type'), trigger_type=workflow.get('trigger_type'),
+            workspace_type='group', group_id=group_id,
+        )
+        return jsonify({'success': True, 'workflow': _group_workflow_response(workflow, user_id)})
 
 
     @bp.route('/api/group/workflows/<workflow_id>', methods=['DELETE'])
@@ -2802,7 +3030,7 @@ def register_route_backend_workflows(bp):
             'workflow_id': workflow_id,
             'run_id': run_id,
             'items': [_workflow_run_item_response(item, run_record) for item in sanitize_workflow_analysis_history(
-                workflow, run_record, user_id, items=list_group_workflow_run_items(run_id, limit=1000),
+                workflow, run_record, user_id, items=list_group_workflow_run_items(run_id, limit=RUN_ITEMS_SHOWN),
             )[1]],
         })
 

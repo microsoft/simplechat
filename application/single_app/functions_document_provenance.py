@@ -29,11 +29,16 @@ from functions_document_origin import (
     _CONTROL_CHARACTERS,
     _DIGEST,
     _SUMMARY_STASH,
+    _TAG_ORIGINS_STASH,
     DocumentOriginError,
     _is_origin_text,
     document_origin_kind,
     stored_document_origin,
     validate_origin,
+)
+from functions_document_tag_filters import normalize_tag
+from functions_document_tag_sources import (
+    SOURCE_FILE_SYNC, SOURCE_PERSON, SOURCE_WORKFLOW, TAG_SOURCES_FIELD, workflow_added_tags,
 )
 
 
@@ -643,12 +648,92 @@ def summary_requested(args):
     return isinstance(value, str) and value.strip().lower() in _TRUE_VALUES
 
 
+def _group_people(group_id):
+    group = _mapping(import_module("functions_group").find_group_by_id(group_id) if group_id else None)
+    owner = _mapping(group.get("owner"))
+    return [
+        *({"userId": user.get("userId"), "name": user.get("displayName")} for user in group.get("users") or []),
+        {"userId": owner.get("id"), "name": owner.get("displayName")},
+    ]
+
+
+def _person_name(user_id, person_id, people):
+    if not any(person["userId"] == user_id for person in people):
+        # The document is shared from a group this reader isn't in.
+        return "a person"
+    return _display_text(next((person["name"] for person in people if person["userId"] == person_id), None), "a person")
+
+
+def resolve_tag_origins(user_id, document, *, settings=None, user_roles=None):
+    """Who added each of a document's tags, for one reader.
+
+    A workflow's name, link and reason are given only to a reader who may open the workflow. Tags with no
+    record are left out.
+    """
+    settings = _current_settings() if settings is None else settings
+    user_roles = _session_user_roles() if user_roles is None else user_roles
+    group_id = _id_text(document.get("group_id"))
+    scope_type, scope_id = ("group", group_id) if group_id else ("personal", _id_text(document.get("user_id")))
+    entries = _mapping(_mapping(document.get(TAG_SOURCES_FIELD)).get("tags"))
+    workflows, people, origins = {}, None, []
+    for tag in document.get("tags") or []:
+        entry = _mapping(entries.get(normalize_tag(tag)))
+        added, person = _mapping(entry.get(SOURCE_WORKFLOW)), _mapping(entry.get(SOURCE_PERSON))
+        if added:
+            origin = {"tag": tag, "kind": SOURCE_WORKFLOW, "label": "Added by a workflow", "at": added.get("at")}
+            workflow_id = _id_text(added.get("workflow_id"))
+            if workflow_id and scope_id:
+                if workflow_id not in workflows:
+                    workflows[workflow_id] = _authorized_workflow(user_id, scope_type, scope_id, workflow_id, settings, user_roles)
+                workflow = workflows[workflow_id]
+                if workflow is not None:
+                    origin.update(
+                        label=f"Added by the workflow {_display_text(workflow.get('name'), UNTITLED_WORKFLOW_LABEL)}",
+                        href=workflow_origin_href(scope_type, scope_id, workflow_id, _id_text(added.get("run_id")) or None),
+                        why=added.get("why") or "",
+                    )
+        elif person:
+            name = "you"
+            if person.get("user_id") != user_id:
+                # The group is read once for the document, however many tags people added.
+                people = _group_people(group_id) if people is None else people
+                name = _person_name(user_id, person.get("user_id"), people)
+            origin = {"tag": tag, "kind": SOURCE_PERSON, "at": person.get("at"), "label": f"Added by {name}"}
+        elif entry.get(SOURCE_FILE_SYNC):
+            origin = {"tag": tag, "kind": SOURCE_FILE_SYNC, "label": "Added by File Sync", "at": None}
+        else:
+            continue
+        origins.append(origin)
+    return origins
+
+
+def _remember_tag_origins(user_id, record):
+    if not workflow_added_tags(record):
+        return
+    try:
+        origins = resolve_tag_origins(user_id, record)
+    except Exception as exc:
+        _log_event(
+            "[DocumentProvenance] Who added a document's tags could not be resolved; the tags show without it.",
+            extra={"error_type": type(exc).__name__}, level=logging.WARNING,
+        )
+        return
+    remembered = getattr(g, _TAG_ORIGINS_STASH, None)
+    if not isinstance(remembered, dict):
+        remembered = {}
+        setattr(g, _TAG_ORIGINS_STASH, remembered)
+    remembered[record["id"]] = origins
+
+
 def remember_document_origin_summary(user_id, record):
-    """Resolve a detail read's origin summary and keep it for the response guard to attach."""
-    if not has_request_context() or document_origin_kind(record) is None:
+    """Resolve what a detail read may say about the document's origin and tags, for the response guard to attach."""
+    if not has_request_context():
         return None
     document_id = record.get("id")
     if not isinstance(document_id, str) or not document_id:
+        return None
+    _remember_tag_origins(user_id, record)
+    if document_origin_kind(record) is None:
         return None
     summary = resolve_origin_summary(user_id, record)
     if summary is None:

@@ -60,6 +60,10 @@ from functions_group_workflows import (
     get_group_workflow,
     update_group_workflow_runtime_fields,
 )
+from functions_workflow_tagging_access import (
+    blocked_reason_is_gone, report_blocked, tagging_refusal, workflow_tags_documents,
+)
+from functions_workflow_tagging_policy import BLOCKED_MESSAGES
 from functions_workspace_monitoring import queue_due_monitor_run
 from functions_workspace_monitoring_policy import is_monitor_workflow
 from functions_settings import get_settings, is_group_workflows_enabled_for_group, update_settings
@@ -771,6 +775,27 @@ def check_due_workflows_once():
                     started = queue_due_monitor_run(refreshed_workflow)
                     results.append({'scope': 'group', 'workflow_id': workflow_id, 'success': started})
                     continue
+
+                if workflow_tags_documents(refreshed_workflow) and not refreshed_workflow.get('active_run_id'):
+                    # The person it runs as may have left the group, and then no run could start to say so.
+                    blocked = tagging_refusal(refreshed_workflow, settings=settings)
+                    if blocked:
+                        report_blocked(
+                            refreshed_workflow, blocked, stored_code=refreshed_workflow.get('tagging_blocked'),
+                            due_at=next_run_at,
+                        )
+                        update_group_workflow_runtime_fields(group_id, workflow_id, {
+                            'tagging_blocked': blocked, 'last_run_status': 'failed',
+                            'last_run_error': BLOCKED_MESSAGES[blocked],
+                            'last_run_at': datetime.now(timezone.utc).isoformat(),
+                            'last_run_trigger_source': trigger_source,
+                            'next_run_at': compute_next_run_at(refreshed_workflow, from_time=datetime.now(timezone.utc)),
+                        })
+                        results.append({'scope': 'group', 'workflow_id': workflow_id, 'success': False})
+                        continue
+                    told = refreshed_workflow.get('tagging_blocked')
+                    if told and blocked_reason_is_gone(refreshed_workflow, told):
+                        update_group_workflow_runtime_fields(group_id, workflow_id, {'tagging_blocked': ''})
 
                 if refreshed_workflow.get('durable_execution') is True:
                     if not refreshed_workflow.get('active_run_id'):

@@ -14,6 +14,9 @@ from flask import g, has_request_context
 ORIGIN_FIELD = "origin"
 ORIGIN_KIND_FIELD = "origin_kind"
 ORIGIN_SUMMARY_FIELD = "origin_summary"
+# Which tags a workflow added, and who added each tag, for a reader of one document.
+WORKFLOW_TAGS_FIELD = "workflow_tags"
+TAG_ORIGINS_FIELD = "tag_origins"
 ORIGIN_FIELD_NAMES = (ORIGIN_FIELD, ORIGIN_KIND_FIELD, ORIGIN_SUMMARY_FIELD)
 ORIGIN_SCHEMA_VERSION = 1
 ORIGIN_KIND_WORKFLOW = "workflow"
@@ -33,6 +36,7 @@ _CHAT_OPTIONAL_FIELDS = frozenset({
     "collaboration_conversation_id",
 })
 _SUMMARY_STASH = "_document_origin_summaries"
+_TAG_ORIGINS_STASH = "_document_tag_origins"
 
 
 class DocumentOriginError(ValueError):
@@ -119,14 +123,23 @@ def attached_origin_summary(payload):
     """Return a projected single-document payload with its remembered origin summary attached."""
     if not has_request_context() or not isinstance(payload, dict):
         return payload
+    document_id = payload.get("id")
+    tag_origins = getattr(g, _TAG_ORIGINS_STASH, None)
+    if isinstance(tag_origins, dict) and isinstance(document_id, str) and document_id in tag_origins:
+        if payload.get(WORKFLOW_TAGS_FIELD):
+            payload = {**payload, TAG_ORIGINS_FIELD: list(tag_origins[document_id])}
     summaries = getattr(g, _SUMMARY_STASH, None)
     if not isinstance(summaries, dict) or not summaries:
         return payload
-    document_id = payload.get("id")
     summary = summaries.get(document_id) if isinstance(document_id, str) else None
     if not isinstance(summary, dict) or payload.get(ORIGIN_KIND_FIELD) != summary.get("kind"):
         return payload
     return {**payload, ORIGIN_SUMMARY_FIELD: dict(summary)}
+
+
+def has_origin_details(payload):
+    """Whether a projected document has something for a detail read to resolve."""
+    return bool(payload.get(ORIGIN_KIND_FIELD) or payload.get(WORKFLOW_TAGS_FIELD))
 
 
 def _is_origin_key(key):

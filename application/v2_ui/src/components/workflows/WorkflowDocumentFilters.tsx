@@ -30,8 +30,12 @@ const fieldHelp: Partial<Record<DocumentFilterField, string>> = {
 };
 const newFilter = (): DocumentFilterPredicate => ({ field: 'filename', operator: 'starts_with', value: '', match_case: false });
 
-function TagRow({ label, values, taken, tags, disabled, onChange }: {
+export function TagRow({ label, values, taken, tags, disabled, stacked = false, existingOnly = false, onChange }: {
     label: string; values: string[]; taken: string[]; tags: WorkspaceTag[]; disabled: boolean;
+    /** Puts a longer label above the tags. */
+    stacked?: boolean;
+    /** Offers only the workspace's own tags, so a name that isn't one can't be typed. */
+    existingOnly?: boolean;
     onChange: (values: string[]) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -41,7 +45,7 @@ function TagRow({ label, values, taken, tags, disabled, onChange }: {
     const typed = query.trim();
     const free = tags.filter((tag) => !taken.includes(tag.name));
     const found = free.filter((tag) => tag.name.toLocaleLowerCase().includes(typed.toLocaleLowerCase()));
-    const canUseTyped = Boolean(typed) && !taken.includes(typed) && !tags.some((tag) => tag.name === typed);
+    const canUseTyped = !existingOnly && Boolean(typed) && !taken.includes(typed) && !tags.some((tag) => tag.name === typed);
     useEffect(() => {
         if (open) search.current?.focus();
     }, [open]);
@@ -54,8 +58,8 @@ function TagRow({ label, values, taken, tags, disabled, onChange }: {
         onChange([...values, name]);
         close();
     };
-    return <div role="group" aria-label={`${label} these tags`}
-        className={clsx('grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-2', disabled && 'opacity-50')}>
+    return <div role="group" aria-label={stacked ? label : `${label} these tags`}
+        className={clsx(stacked ? 'space-y-1' : 'grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-2', disabled && 'opacity-50')}>
         <span className="pt-1.5 text-sm text-text-2">{label}</span>
         <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-1.5">
             {values.map((name) => <TagChip key={name} name={name} color={tags.find((tag) => tag.name === name)?.color}

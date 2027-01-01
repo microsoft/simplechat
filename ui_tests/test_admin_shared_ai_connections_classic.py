@@ -6,6 +6,8 @@ Implemented in: 0.261.105; embeddings added in 0.261.106
 Updated for the current AI Connections editor: 1.0.336 (saving the editor writes the
 connection through the API and toasts "Connection saved."; model rows use
 data-request-model-for).
+The key warning shown when an endpoint is duplicated waits for Bootstrap to finish showing it
+before Continue is pressed: 1.0.428
 """
 
 import copy
@@ -22,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 from ai_connections_admin import connection, embedding_import_error_notice, embedding_model, image_import_error_notice, reference
 from classic_ai_connections_admin import ClassicAIConnectionsFixture
 from playwright_connection import connect_options
+from ui_tests.fixtures.bootstrap_modal import wait_for_modal_shown
 
 # pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
 IMPORTED_FIXTURES = (connect_options,)
@@ -313,8 +316,13 @@ def test_classic_duplicate_editor_preserves_image_profiles_and_secret_copy_polic
     page = classic_ui.page
     page.locator("#model-endpoints-tbody tr").filter(has_text="Imported Studio").get_by_role("button", name="Duplicate", exact=True).click()
     if auth_type == "api_key":
-        expect(page.locator("#endpoint-duplicate-key-confirm-modal")).to_contain_text("will not include the API key")
+        warning = page.locator("#endpoint-duplicate-key-confirm-modal")
+        expect(warning).to_contain_text("will not include the API key")
+        # Continue closes the warning, and Bootstrap drops a close that arrives while the
+        # warning is still opening: it then stays open over the editor and takes its clicks.
+        wait_for_modal_shown(warning)
         page.locator("#endpoint-duplicate-key-confirm-btn").click()
+        expect(warning).not_to_be_visible()
     dialog = page.locator("#modelEndpointModal")
     expect(dialog).to_be_visible()
     secret = page.locator("#model-endpoint-api-key" if auth_type == "api_key" else "#model-endpoint-client-secret")

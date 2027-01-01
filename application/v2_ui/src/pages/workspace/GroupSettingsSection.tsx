@@ -11,6 +11,7 @@ import {
     type GroupSettingsAdapter, type GroupSettingsManagement,
 } from '../../lib/groupSettings';
 import { GroupArchivePanel } from '../../components/workspace/GroupArchivePanel';
+import { WorkflowTagCreationSwitch } from '../../components/workspace/WorkflowTagCreationSwitch';
 import { workspaceArchiveAvailable } from '../../lib/workspaceArchive';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { WorkspaceSettingsSection, type WorkspaceSettingsSectionScope } from './WorkspaceSettingsSection';
@@ -65,7 +66,7 @@ const GROUP_SETTINGS_SCOPE: WorkspaceSettingsSectionScope = {
 export function GroupSettingsSection({
     adapter, management, interactionDisabled, onBusyChange, onDirtyChange, onAccessChanged, onSaved, onDeleted, archiveGroupId, onReviewingArchive,
 }: {
-    /** The group's id when the viewer may archive it (its Owner and Admins), otherwise null. */
+    /** The group's id when the viewer may archive it and let workflows create tags (its Owner and Admins), otherwise null. */
     archiveGroupId: string | null;
     /** Reports when the archive's gaps are read in place of the settings, and when they are closed. */
     onReviewingArchive?: (reviewing: boolean) => void;
@@ -95,6 +96,7 @@ export function GroupSettingsSection({
             <div className={reviewingGaps ? 'hidden' : undefined}><WorkspaceSettingsSection scope={GROUP_SETTINGS_SCOPE} adapter={adapter} management={management}
                 interactionDisabled={interactionDisabled} onBusyChange={onBusyChange} onDirtyChange={onDirtyChange}
                 onAccessChanged={onAccessChanged} onSaved={onSaved} onDeleted={onDeleted} /></div>
+            {archiveGroupId && !reviewingGaps ? <WorkflowTagCreationSwitch key={`tags:${archiveGroupId}`} groupId={archiveGroupId} disabled={interactionDisabled} /> : null}
             {archiveAvailable && archiveGroupId ? <GroupArchivePanel key={archiveGroupId} groupId={archiveGroupId}
                 disabled={interactionDisabled} onChanged={onSaved} onReviewing={reviewGaps} /> : null}
         </div>

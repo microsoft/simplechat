@@ -79,7 +79,7 @@ export function FollowUpPills({
             })}
             <button
                 type="button"
-                title="Stop suggesting follow-up questions. You can turn them back on in Settings."
+                title="Stop suggesting follow-up questions. You can turn them back on in User Settings > Preferences > Memory and data."
                 onClick={() => void turnOffSuggestions('suggestedFollowUpsEnabled')}
                 className="inline-flex min-h-8 items-center rounded px-1.5 text-xs text-text-3 hover:text-text-1 hover:underline pointer-coarse:min-h-10"
             >

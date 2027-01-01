@@ -336,6 +336,8 @@ def test_workflow_agent_hook_executes_parent_and_child_and_preserves_cancellatio
         "_get_workflow_group_id": lambda *args: None, "Kernel": lambda: kernel,
         "load_user_semantic_kernel": lambda *args: (kernel, {"A": parent}),
         "get_workflow_kernel_settings": lambda settings: settings,
+        "get_agent_governance_check": importlib.import_module("functions_agent_scope").get_agent_governance_check,
+        "ensure_governance_access": lambda *args, **kwargs: None,
         "_resolve_workflow_conversation_context": lambda *args, **kwargs: None,
         "_build_workflow_agent_messages": lambda prompt, **kwargs: [SimpleNamespace(content=prompt)],
         "_build_agent_citations_from_invocations": lambda *args, **kwargs: [],

@@ -223,6 +223,7 @@ def documents():
         ),
         "_get_blob_container_name": lambda **kwargs: "documents",
         "apply_document_provenance": document_origin.apply_document_provenance,
+        "TAG_SOURCES_FIELD": "tag_sources", "carried_tag_sources": __import__("functions_document_tag_sources").carried_tag_sources,
         "validate_origin": provenance.validate_origin,
         "initial_document_marker": lambda metadata: None,
         "_new_version_receipt_fields": lambda *args, **kwargs: {},
@@ -599,9 +600,10 @@ def test_a_held_document_exposes_no_origin_and_never_resolves_a_summary(read_cli
 
 
 def test_group_and_public_detail_reads_gate_summaries_on_the_projected_kind():
-    for file_name, reader in (
-        ("functions_group_document_reads.py", "get_group_document_read_metadata"),
-        ("functions_public_document_reads.py", "get_public_document_read_metadata"),
+    # A public workspace has no tagging workflows, so only a file's origin is looked up there.
+    for file_name, reader, condition in (
+        ("functions_group_document_reads.py", "get_group_document_read_metadata", "has_origin_details(payload)"),
+        ("functions_public_document_reads.py", "get_public_document_read_metadata", "payload.get(ORIGIN_KIND_FIELD)"),
     ):
         node = function_node(app_tree(file_name), reader)
         remembers = calls_named(node, "remember_document_origin_summary")
@@ -610,7 +612,7 @@ def test_group_and_public_detail_reads_gate_summaries_on_the_projected_kind():
             parent for parent in ast.walk(node)
             if isinstance(parent, ast.If) and remembers[0] in ast.walk(parent)
         )
-        assert ast.unparse(guard.test) == "include_origin_summary and payload.get(ORIGIN_KIND_FIELD)"
+        assert ast.unparse(guard.test) == f"include_origin_summary and {condition}"
     # functions_documents does not import provenance: the personal route passes its summary reader.
     node = function_node(app_tree("functions_documents.py"), "get_document")
     reads = calls_named(node, "origin_summary_reader")
@@ -619,7 +621,7 @@ def test_group_and_public_detail_reads_gate_summaries_on_the_projected_kind():
         parent for parent in ast.walk(node)
         if isinstance(parent, ast.If) and reads[0] in ast.walk(parent)
     )
-    assert ast.unparse(guard.test) == "origin_summary_reader is not None and payload.get(ORIGIN_KIND_FIELD)"
+    assert ast.unparse(guard.test) == "origin_summary_reader is not None and has_origin_details(payload)"
     route = function_node(app_tree("route_backend_documents.py"), "api_get_user_document")
     [call] = calls_named(route, "get_document")
     assert ast.unparse(keyword_value(call, "origin_summary_reader")) == (

@@ -4195,8 +4195,8 @@ ADMIN_SETTINGS_FIELDS = {
                 "Instruction memories apply to every prompt; fact memories are "
                 "recalled only when relevant. This is a chat capability and does "
                 "not require agents or actions. Users manage their own entries "
-                "under Profile > Fact Memory. Existing entries are preserved while "
-                "this is off, but stay inactive."
+                "in their own settings, under Fact Memory. Existing entries are "
+                "preserved while this is off, but stay inactive."
             ),
             "default": True,
         },
@@ -4205,11 +4205,11 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "switch",
             "label": "Suggest Memories",
             "help": (
-                "After each answer, offers details and preferences from the chat to save "
-                "to memory, and offers to update a saved memory that a message contradicts. "
-                "Nothing is saved until the user chooses Save. When this is off, memories "
-                "are still saved when a user asks for it. Users can turn suggestions off "
-                "for themselves. Needs Fact Memory."
+                "After each answer, offers to save details and preferences from the chat to "
+                "memory, and to update or remove a saved memory, including when the user asks "
+                "for it. An offer is saved only when the user chooses Save. When this is off, "
+                "users manage their memories in their own settings, under Fact Memory. Users can "
+                "turn this off for themselves. Needs Fact Memory."
             ),
             "default": True,
         },
@@ -5465,6 +5465,38 @@ ADMIN_SETTINGS_FIELDS = {
             "min": 1,
             "max": 100,
             "step": 1,
+        },
+        {
+            "key": "enable_workflow_tagging",
+            "type": "switch",
+            "label": "Workflows May Tag Documents",
+            "help": (
+                "Adds a workflow task that reads documents and adds the tags that fit, following rules its "
+                "author writes. It adds tags that exist in the workspace, and never removes one. "
+                "A group's workflow needs an Owner, Admin or Document Manager."
+            ),
+            "default": False,
+        },
+        {
+            "key": "workflow_tagging_max_documents_per_run",
+            "type": "number",
+            "label": "Documents Tagged per Run",
+            "help": "The most documents one tagging task reads in a run, starting with the oldest. The rest wait for the next run.",
+            "default": 200,
+            "min": 1,
+            "max": 2000,
+            "depends_on": {"key": "enable_workflow_tagging", "equals": True},
+        },
+        {
+            "key": "enable_workflow_tag_creation",
+            "type": "switch",
+            "label": "Workflows May Create Tags",
+            "help": (
+                "Lets a tagging task create a tag when its rules ask for one the workspace doesn't have. "
+                "Each workspace also has its own switch for this, and each task says how many tags it may create in a run."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_workflow_tagging", "equals": True},
         },
         {
             "key": "workflow_max_loop_items",
@@ -10112,6 +10144,9 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_workflow_tagging": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
+    "workflow_tagging_max_documents_per_run": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
+    "enable_workflow_tag_creation": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
     "enable_workspace_monitoring": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_most_frequent": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_tokens_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",

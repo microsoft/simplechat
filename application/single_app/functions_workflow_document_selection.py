@@ -15,6 +15,7 @@ import regex
 
 from functions_document_action_defaults import MERGE_KIND_EXTENSIONS
 from functions_document_status import is_document_processing_failure
+from functions_workflow_tagging_policy import is_tagging_action
 
 
 MAX_RECENT_WINDOW_MINUTES = 365 * 24 * 60
@@ -29,6 +30,8 @@ WINDOW_ROLLING = 'rolling'
 WINDOW_SINCE_LAST_RUN = 'since_last_run'
 WINDOW_NONE = 'none'
 WINDOW_BETWEEN = 'between'
+# A since-last-run window whose first run starts with the oldest document in the workspace.
+FIRST_RUN_ALL = 'all'
 ON_EMPTY_SKIP_RUN = 'skip_run'
 DEFAULT_FIRST_RUN_MINUTES = 24 * 60
 # An action always stores a window length. A window with no length of its own keeps this one.
@@ -181,8 +184,12 @@ def normalize_selection_window(value):
             raise invalid
         return {'kind': kind, 'minutes': validate_recent_window(value['minutes'])}
     if kind == WINDOW_SINCE_LAST_RUN:
-        if value.keys() - {'kind', 'first_run_minutes'}:
+        if value.keys() - {'kind', 'first_run_minutes', 'first_run'}:
             raise invalid
+        if 'first_run' in value:
+            if value['first_run'] != FIRST_RUN_ALL or 'first_run_minutes' in value:
+                raise invalid
+            return {'kind': kind, 'first_run': FIRST_RUN_ALL}
         minutes = validate_recent_window(value.get('first_run_minutes', DEFAULT_FIRST_RUN_MINUTES))
         return {'kind': kind, 'first_run_minutes': minutes}
     if kind == WINDOW_NONE:
@@ -211,6 +218,8 @@ def selection_window_minutes(selection, recent_window_minutes):
         return validate_recent_window(
             DEFAULT_WINDOW_MINUTES if recent_window_minutes is None else recent_window_minutes
         )
+    if window.get('first_run') == FIRST_RUN_ALL:
+        return MAX_RECENT_WINDOW_MINUTES
     return window['minutes'] if window['kind'] == WINDOW_ROLLING else window['first_run_minutes']
 
 
@@ -313,7 +322,7 @@ class DocumentSelectionMatcher:
         self.window_kind = window.get('kind', WINDOW_ROLLING)
         self.any_time = self.window_kind == WINDOW_NONE
         self.before = None
-        if self.any_time:
+        if self.any_time or window.get('first_run') == FIRST_RUN_ALL:
             self.cutoff = 0
         elif self.window_kind == WINDOW_BETWEEN:
             self.cutoff, self.before = (int(bound) for bound in _between_bounds(window))
@@ -438,6 +447,11 @@ def selection_digest(selection, action=None):
     }
     if (action or {}).get('type') == 'merge':
         subject['merge_kind'] = action.get('merge_kind')
+    if is_tagging_action(action):
+        # A tagging task goes through its documents once, so another period, or being asked to look again,
+        # is a new pass. New rules or tags are not: they apply to the documents that are still to come.
+        subject['window'] = selection.get('window') or {'minutes': action.get('recent_window_minutes')}
+        subject['check_again'] = (action.get('tagging') or {}).get('check_again', 0)
     encoded = json.dumps(subject, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False)
     return hashlib.sha256(encoded.encode('ascii')).hexdigest()
 
@@ -519,6 +533,11 @@ def _select_since_last_run(
     stored = _stored_position(mark, digest, time_basis)
     start = stored or (matcher.cutoff, '')
     end = (matcher.captured_at - SINCE_LAST_RUN_SETTLE_SECONDS, '')
+    if not is_since_last_run(selection):
+        # A tagging task also works through a fixed or rolling period oldest first, within its bounds.
+        start = max(start, (matcher.cutoff, ''))
+        if matcher.before is not None:
+            end = min(end, (matcher.before, ''))
     # Only the added time is in the catalog, so only it can bound and order the read.
     ordered = time_basis == 'added'
     scopes = [
@@ -669,7 +688,8 @@ def resolve_document_selection(
     started = time.monotonic()
     candidates = 0
     timestamps = {}
-    since_last_run = is_since_last_run(matcher.selection)
+    # A tagging task goes on where it stopped whatever period it reads, so it never has too many documents.
+    since_last_run = is_since_last_run(matcher.selection) or is_tagging_action(action)
     matched_documents = set()
     over_limit_at = None
 

@@ -239,6 +239,10 @@ NOTIFICATION_TYPES = {
         'icon': 'bi-archive',
         'color': 'info'
     },
+    'workflow_tagging': {
+        'icon': 'bi-tags',
+        'color': 'warning'
+    },
     'workspace_monitoring': {
         'icon': 'bi-binoculars',
         'color': 'info'

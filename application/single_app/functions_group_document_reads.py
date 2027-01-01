@@ -39,7 +39,7 @@ from functions_group_document_access import (
     require_group_document_read_context,
 )
 from functions_settings import get_settings
-from functions_document_origin import ORIGIN_KIND_FIELD
+from functions_document_origin import has_origin_details
 from functions_document_provenance import remember_document_origin_summary
 from functions_group_document_policy import group_document_approval_pending
 from functions_group_document_policy import GROUP_DOCUMENT_MANAGER_ROLES
@@ -277,7 +277,7 @@ def get_group_document_read_metadata(user_id, group_id, document_id, *, include_
         payload["status"] = bookkeeping.get("status")
     payload["is_current_version"] = is_current_group_document(records[0])
     # Held or pending documents project no origin_kind, so they never resolve a summary.
-    if include_origin_summary and payload.get(ORIGIN_KIND_FIELD):
+    if include_origin_summary and has_origin_details(payload):
         remember_document_origin_summary(user_id, records[0])
     require_group_document_read_context(user_id, group_id)
     return payload

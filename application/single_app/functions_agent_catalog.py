@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from config import cosmos_activity_logs_container
 from functions_action_catalog import resolve_current_user_groups
+from functions_agent_scope import get_agent_governance_check
 from functions_appinsights import log_event
 from functions_assigned_knowledge import get_agent_assigned_knowledge
 from functions_global_actions import get_global_actions
@@ -71,17 +72,8 @@ def is_chat_agent_allowed_by_governance(
     """Return whether the current user may invoke this catalog agent in chat."""
     resolved_scope_type = str(scope_type or agent.get("scope_type") or "personal").strip().lower()
     try:
-        if resolved_scope_type == "global":
-            ensure_governance_access(
-                "governance_global_agents_usage",
-                user_id,
-                item_entity_type="global_agent",
-                item_id=str(agent.get("id") or agent.get("name") or ""),
-            )
-        elif resolved_scope_type == "group":
-            ensure_governance_access("governance_group_agents", user_id)
-        else:
-            ensure_governance_access("governance_user_agents", user_id)
+        feature_key, item_type, item_id = get_agent_governance_check(agent, resolved_scope_type)
+        ensure_governance_access(feature_key, user_id, item_entity_type=item_type, item_id=item_id)
         return True
     except PermissionError:
         return False

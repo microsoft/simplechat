@@ -905,3 +905,23 @@ def test_statistics_unavailable_state(group_settings_ui):
     expect(ui.page.get_by_text("Statistics unavailable", exact=True)).to_be_visible()
     expect(ui.page.get_by_text(GROUP_STATS_UNAVAILABLE_MESSAGE, exact=True)).to_be_visible()
     expect(ui.page.get_by_role("button", name="Retry", exact=True)).to_be_visible()
+
+
+# --------------------------------------------------------------------------
+# Whether workflows may create tags in the group (1.0.500).
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_the_owner_lets_workflows_create_tags_in_the_group(group_settings_ui, width):
+    from ui_tests.test_v2_document_provenance import allow_tag_creation, switch
+
+    ui = group_settings_ui
+    path = "/api/groups/group-a/workflow-tag-creation"
+    allow_tag_creation(ui, {"available": True, "allowed": False, "can_change": True}, path=path)
+    open_settings(ui, width=width, height=900)
+    expect(switch(ui)).not_to_be_checked()
+    switch(ui).focus()
+    ui.page.keyboard.press("Space")
+    expect(switch(ui)).to_be_checked()
+    assert ui.switch_reads == [path] and ui.switch_writes == [{"allowed": True}]
+    assert ui.page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")

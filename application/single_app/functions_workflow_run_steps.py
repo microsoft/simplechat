@@ -60,6 +60,13 @@ def points_to_confirm(result):
     return delivered_with_points_to_confirm(result)
 
 
+def _tagging_numbers(result):
+    """What a step that tags documents counted. No other step has these."""
+    selection = result.get('document_selection') if isinstance(result, dict) else None
+    numbers = selection.get('tagging') if isinstance(selection, dict) else None
+    return numbers if isinstance(numbers, dict) else None
+
+
 def _failure(entry, raw):
     message = entry.get('error') or entry.get('error_message')
     if not isinstance(message, str) or not message.strip():
@@ -113,6 +120,11 @@ def _add(row, raw, entry):
         row['gate_kind'] = GATE_KIND_BY_STATE.get(raw)
     if points_to_confirm(entry.get('workflow_result')):
         row['points_to_confirm'] += 1
+    tagging = _tagging_numbers(entry.get('workflow_result'))
+    if tagging is not None:
+        row['tagging'] = tagging
+        # The documents it read are listed by task, and a structured run's step has an id of its own.
+        row['task_id'] = entry.get('task_id')
 
 
 def _finish(rows):

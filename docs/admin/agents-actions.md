@@ -68,6 +68,19 @@ Turning Workspace Mode on otherwise hides the global set entirely, which is
 rarely what an administrator intends; this setting folds the shared agents back
 in alongside each person's own.
 
+Personal and group workflows follow the same two settings when they offer agents
+(from 1.0.426):
+
+| Workspace Mode | Add Global Agents and Actions to Workspaces | Agents a workflow offers |
+| --- | --- | --- |
+| Off | Not used | Global agents, and any agents the workspace already had |
+| On | On | The workspace's own agents and global agents |
+| On | Off | The workspace's own agents |
+
+**Allow Personal Agents** and **Allow Group Agents** decide only whether people and
+groups have agents of their own. Governance policies can narrow the list further for
+each person.
+
 **Agent Orchestration** appears only when the deployment offers more than one
 orchestration mode. This build ships a single mode, single-agent, so the control
 is not shown. Orchestration settings save through their own endpoint rather than

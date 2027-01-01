@@ -27,6 +27,21 @@
      "group-alpha"
     ],
     [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_group_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
+    ],
+    [
      "assert_group_role",
      "owner-1",
      "group-alpha",
@@ -50,6 +65,21 @@
     [
      "get_group_agents",
      "group-alpha"
+    ],
+    [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_group_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
     ]
    ],
    "error": null,
@@ -165,6 +195,21 @@
      "group-alpha"
     ],
     [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_group_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
+    ],
+    [
      "assert_group_role",
      "owner-1",
      "group-alpha",
@@ -188,6 +233,21 @@
     [
      "get_group_agents",
      "group-alpha"
+    ],
+    [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_group_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
     ]
    ],
    "error": null,
@@ -747,11 +807,20 @@
     ],
     [
      "get_settings"
+    ],
+    [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
     ]
    ],
    "error": {
     "code": null,
-    "message": "Group agents must be enabled before creating agent-based group workflows.",
+    "message": "Select an agent you can use in this group's workflows.",
     "type": "ValueError"
    },
    "label": "group_agents_disabled",
@@ -2469,6 +2538,27 @@
      "owner-1"
     ],
     [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
+    ],
+    [
      "get_user_settings",
      "owner-1",
      [],
@@ -2483,6 +2573,27 @@
     [
      "get_personal_agents",
      "owner-1"
+    ],
+    [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
     ]
    ],
    "error": null,
@@ -2583,6 +2694,27 @@
      "owner-1"
     ],
     [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
+    ],
+    [
      "get_user_settings",
      "owner-1",
      [],
@@ -2597,6 +2729,27 @@
     [
      "get_personal_agents",
      "owner-1"
+    ],
+    [
+     "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
     ]
    ],
    "error": null,
@@ -2698,6 +2851,24 @@
     ],
     [
      "get_global_agents"
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_user_agents",
+     "owner-1",
+     null
+    ],
+    [
+     "is_governance_access_allowed",
+     "governance_global_agents_usage",
+     "owner-1",
+     "agent-global"
     ]
    ],
    "error": null,

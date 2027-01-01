@@ -454,6 +454,7 @@ export function WorkflowRunHistory({
     onWorkflowRefresh,
     statusUnavailable = false,
     initialRunId = null,
+    canEdit = true,
 }: {
     scope: WorkflowScope;
     workflowId: string;
@@ -464,6 +465,7 @@ export function WorkflowRunHistory({
     statusUnavailable?: boolean;
     /** A run a link named: drawn and scrolled into view once the history loads. */
     initialRunId?: string | null;
+    canEdit?: boolean;
 }) {
     const scopeKey = workflowScopeKey(scope);
     const observedStates = useRef('');
@@ -575,7 +577,7 @@ export function WorkflowRunHistory({
             ) : (
                 <>
                     <WorkflowRunView key={`${scopeKey}:${workflowId}:${pickedId}`} scope={scope} workflowId={workflowId}
-                        runId={pickedId} triggerLabel={triggerLabel} refreshToken={viewRefresh} />
+                        runId={pickedId} triggerLabel={triggerLabel} refreshToken={viewRefresh} canEdit={canEdit} />
                     <WorkflowRuntimePanel
                         key={`${scopeKey}:${workflowId}:${pickedId}:runtime`}
                         onAccessLost={isStructuredRun ? onAccessLost : undefined}

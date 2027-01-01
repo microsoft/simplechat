@@ -34,6 +34,7 @@ from functions_m365_workflow_checkpoints import (
 from functions_m365_approvals import M365ApprovalRequired
 from m365_interaction import M365SignInRequired
 # Use the real import-safe capability guard in the isolated store function bodies.
+from functions_agent_scope import are_global_agents_available, filter_agents_by_governance
 from functions_ai_connections import require_model_capability
 from test_support.workflow_results import workflow_result_helpers
 
@@ -182,6 +183,9 @@ def load_personal_task_runner_helpers(personal_agents, global_agents, settings, 
         },
         {
             "WORKFLOW_TASK_RUNNER_TYPES": {"inherit", "agent", "model"},
+            "are_global_agents_available": are_global_agents_available,
+            "filter_agents_by_governance": filter_agents_by_governance,
+            "is_governance_access_allowed": lambda *args, **kwargs: True,
             "get_global_agents": lambda: list(global_agents),
             "get_personal_agents": lambda _user_id: list(personal_agents),
             "get_settings": lambda: settings,
@@ -220,6 +224,9 @@ def load_group_task_runner_helpers(group_agents, global_agents, settings, group_
             "assert_group_role": lambda user_id, group_id, allowed_roles: role_checks.append(
                 (user_id, group_id, allowed_roles)
             ),
+            "are_global_agents_available": are_global_agents_available,
+            "filter_agents_by_governance": filter_agents_by_governance,
+            "is_governance_access_allowed": lambda *args, **kwargs: True,
             "get_global_agents": lambda: list(global_agents),
             "get_group_agents": lambda _group_id: list(group_agents),
             "get_group_model_endpoints": lambda _group_id: list(group_endpoints or []),

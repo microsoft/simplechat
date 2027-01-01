@@ -34,11 +34,13 @@ import {
     type SelectionState,
     type SelectionIntent,
 } from '../../lib/documentExplorer';
+import { workflowTags } from '../../lib/documentProvenance';
 import {
     ClassificationBadge,
     DocumentIcon,
     DocumentStatusBadge,
     TagChipList,
+    WorkflowTagKey,
 } from './documentPresentation';
 import { KeptMark, useKeptItems } from '../workspace/AskToDeleteHeldItem';
 import { DocumentVersionList } from './DocumentVersionList';
@@ -156,6 +158,7 @@ export function DocumentTable({
 
     const kept = useKeptItems();
     return (
+        <>
         <table className="document-table w-full border-collapse text-sm md:min-w-[42rem]">
             <thead className="sticky top-0 z-10 bg-surface-1">
                 <tr className="border-b border-edge text-left">
@@ -342,6 +345,7 @@ export function DocumentTable({
                                                     tags={tags}
                                                     colors={tagColors}
                                                     limit={3}
+                                                    byWorkflow={workflowTags(document)}
                                                 />
                                             </td>
                                         );
@@ -419,5 +423,7 @@ export function DocumentTable({
                 })}
             </tbody>
         </table>
+        <WorkflowTagKey documents={documents} />
+        </>
     );
 }

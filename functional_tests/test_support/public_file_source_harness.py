@@ -410,6 +410,10 @@ def environment(monkeypatch):
         content_screening.document_scans = content_screening_scans
         scoped.setitem(sys.modules, "content_screening", content_screening)
         scoped.setitem(sys.modules, "content_screening.document_scans", content_screening_scans)
+        # Syncing a document saves its tags through this module. These tests never sync one.
+        scoped.setitem(sys.modules, "functions_document_tagging", module_stub(
+            "functions_document_tagging", save_document_tags=Mock(),
+        ))
 
         # --- authentication seam (real decorators + graph mocks) ---------
         auth_namespace = {
