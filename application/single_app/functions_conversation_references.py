@@ -69,7 +69,12 @@ def normalize_conversation_references(raw):
     return references
 
 
-def is_private_owned_conversation(conversation, user_id):
+def is_one_persons_chat(conversation, user_id):
+    """Whether a stored chat is this person's and nobody else was ever in it.
+
+    Who is in it decides, never its type. A chat of one person gets the type ``public``, or the older
+    ``group``, when a workspace was its main source.
+    """
     if not isinstance(conversation, Mapping) or not user_id or conversation.get("user_id") != user_id:
         return False
     if any(conversation.get(key) for key in (
@@ -79,7 +84,7 @@ def is_private_owned_conversation(conversation, user_id):
         return False
     if conversation.get("conversation_kind") in ("collaborative", "collaboration_source"):
         return False
-    if conversation.get("chat_type") in ("personal_multi_user", "group_multi_user", "group", "public"):
+    if conversation.get("chat_type") in ("personal_multi_user", "group_multi_user"):
         return False
     scope = conversation.get("scope") or {}
     if not isinstance(scope, Mapping) or scope.get("type", "personal") not in ("personal", "user"):
@@ -93,6 +98,11 @@ def is_private_owned_conversation(conversation, user_id):
         isinstance(tag, Mapping) and tag.get("category") == "participant" and tag.get("user_id") != user_id
         for tag in tags
     )
+
+
+def is_private_owned_conversation(conversation, user_id):
+    """The same, without the chats whose type names a group or public workspace. A reference can't be one of those."""
+    return is_one_persons_chat(conversation, user_id) and conversation.get("chat_type") not in ("group", "public")
 
 
 def _public_message(message):

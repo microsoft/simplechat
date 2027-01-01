@@ -136,6 +136,21 @@ def test_only_a_chat_of_ones_own_can_ask(chat, change):
     assert chat.index.asked == []
 
 
+@pytest.mark.parametrize("chat_type", ["public", "group", "group-single-user", "personal_single_user"])
+def test_what_a_chat_of_ones_own_was_about_does_not_matter(chat, chat_type):
+    chat.conversations.put({**CHAT, "chat_type": chat_type})
+    assert ask(chat).citations
+
+
+@pytest.mark.parametrize("change", [
+    {"chat_type": "group", "collaboration_conversation_id": "s1", "conversation_kind": "collaboration_source"},
+    {"chat_type": "public", "collaboration_conversation_id": "s1"}, {"chat_type": "group_multi_user"},
+])
+def test_the_hidden_original_of_a_shared_chat_cannot_ask(chat, change):
+    chat.conversations.put({**CHAT, **change})
+    assert refusal(lambda: ask(chat)).public_message == chat.chat.OWN_CHAT_ONLY
+
+
 def test_a_locked_chat_reaches_only_its_own_workspaces(chat):
     chat.conversations.put({**CHAT, "scope_locked": True, "locked_contexts": [{"scope": "group", "id": "other"}]})
     assert "locked to other workspaces" in refusal(lambda: ask(chat)).public_message

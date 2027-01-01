@@ -24,7 +24,7 @@ from functions_case_conversation_search import (
     refused_searches, search_case_conversations,
 )
 from functions_case_reading_policy import case_search_enabled
-from functions_conversation_references import is_private_owned_conversation
+from functions_conversation_references import is_one_persons_chat
 from functions_settings import get_settings
 from functions_workspace_conversation_usage import note_case_conversation_use
 from public_errors import PublicPermissionError, PublicValueError
@@ -102,7 +102,7 @@ def assert_may_ask(user_id, conversation, group_ids):
     """Refuse a chat that others can read, or that is locked to other workspaces."""
     if not case_search_enabled(get_settings()):
         raise CaseChatSearchError(_REFUSALS[SEARCH_OFF])
-    if not is_private_owned_conversation(conversation, user_id):
+    if not is_one_persons_chat(conversation, user_id):
         raise CaseChatSearchError(OWN_CHAT_ONLY)
     if conversation.get("scope_locked"):
         contexts = conversation.get("locked_contexts") or conversation.get("context") or []

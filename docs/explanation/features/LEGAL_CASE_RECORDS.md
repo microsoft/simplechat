@@ -182,7 +182,7 @@ A source is opened by reading its conversation through the case reader, with eve
 
 The chat stays with the person who asked:
 
-- Only a chat that is theirs alone can search. A shared conversation can't.
+- Only a chat that is theirs alone can search. A shared conversation can't. What the chat was about doesn't matter, so one that began with a public workspace can search too.
 - From the question on, the chat can't be shared (`case_answers_stay`), and another chat, a handoff or a workflow can't read it.
 - Later answers in the chat carry a note of the cases, so deleting the first question and answer changes nothing.
 - No memory is made or suggested in it, and feedback sent to admins keeps none of its text.
