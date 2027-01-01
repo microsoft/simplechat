@@ -4,6 +4,7 @@ Classic Content Screening policy, hold, review, and remediation workflows.
 Version: 0.261.230
 Implemented in: 0.261.106
 A modal opened and closed at once waits for Bootstrap to finish showing it, so the Close is not ignored: 1.0.336
+Every confirmation waits the same way before its button is pressed: 1.0.428
 Empty-policy scan feedback implemented in: 0.261.114
 Approvals screening notice follows the screening setting from: 0.261.230
 Updated for the current classic UI: 1.0.336 (the workspace toolbar renders only while
@@ -78,6 +79,9 @@ def classic_screening(page):
 def confirm_action(page):
     dialog = page.locator("#screening-confirm-modal")
     expect(dialog).to_be_visible()
+    # The page closes the dialog when its button is pressed, and Bootstrap drops a close that
+    # arrives while the dialog is still opening: the dialog then stays open for good.
+    wait_for_modal_shown(dialog)
     dialog.locator("#screening-confirm-action").click()
     expect(dialog).not_to_be_visible()
 

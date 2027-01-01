@@ -6,11 +6,12 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 #### Bug Fixes
 
-*   **Two Tests No Longer Depend On When They Run**
+*   **Four Tests No Longer Depend On When Or How Fast They Run**
     *   A browser test of Activity Logs expected a time from 2026 to be shown without its year. The page leaves the year off only for the current year, so the test failed from 1 January 2027. It now sets the page's clock, and a second test checks that a time from another year shows its year.
     *   A document transformation test compared two archives built a moment apart. Each entry carried the time it was written, so the test failed when a two-second boundary fell between the two. The archives the test builds now carry one fixed entry time.
+    *   Two browser tests of classic pages pressed a button in a confirmation dialog while the dialog was still opening. A close that arrives then is ignored, so the dialog stayed open and the test failed now and then. Both now wait until the dialog has finished opening, with the wait other classic tests already use.
     *   Only tests changed. The application behaves as it did in 1.0.426.
-    *   (Ref: `test_v2_control_center_activity_logs.py`, `test_document_transform_core.py`, `TESTS_DEPENDING_ON_THE_CLOCK_FIX.md`)
+    *   (Ref: `test_v2_control_center_activity_logs.py`, `test_document_transform_core.py`, `test_content_screening_classic.py`, `test_admin_shared_ai_connections_classic.py`, `bootstrap_modal.py`, `TESTS_DEPENDING_ON_THE_CLOCK_FIX.md`)
 
 ### **(v1.0.426)**
 
