@@ -208,6 +208,12 @@ def workflow_tags(tags, *, workflow_id, task_id, run_id, why):
     return change
 
 
+def workflow_added_tags(document):
+    """The document's tags that a workflow added, in their order. This much is safe to show in a list."""
+    entries, _removed = _records(document)
+    return [tag for tag in _tags(document) if SOURCE_WORKFLOW in entries.get(normalize_tag(tag), {})]
+
+
 def carried_tag_sources(document):
     """The record a new version of the document starts with, or an empty dict."""
     return dict(_mapping(document.get(TAG_SOURCES_FIELD)))

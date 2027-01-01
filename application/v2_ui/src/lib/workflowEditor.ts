@@ -288,6 +288,8 @@ export interface WorkflowEditorOptions {
             workflow_max_documents: number;
             /** Why this person can't save a task that tags documents here. */
             refusal?: string;
+            /** Whose switch keeps a task from creating tags here, and the most one may create in a run. */
+            new_tags?: { refused: 'administrator' | 'workspace' | null; most: number };
         };
         [key: string]: unknown;
     };
@@ -2742,6 +2744,8 @@ export async function fetchWorkflowEditorOptions(
         ) || tag !== undefined && (
             !isRecord(tag) || typeof tag.enabled !== 'boolean' || !Number.isInteger(tag.workflow_max_documents)
             || tag.refusal !== undefined && typeof tag.refusal !== 'string'
+            || tag.new_tags !== undefined && (!isRecord(tag.new_tags) || !Number.isInteger(tag.new_tags.most)
+                || ![null, 'administrator', 'workspace'].includes(tag.new_tags.refused as string | null))
         )
     )) {
         throw new Error('The workflow editor returned invalid document action options.');

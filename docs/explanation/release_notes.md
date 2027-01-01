@@ -2,6 +2,25 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.500)**
+
+#### New Features
+
+*   **Workflows Can Create Tags**
+    *   A workflow task that tags documents can now make a new tag when its rules ask for one the workspace doesn't have, such as the name of the city a report covers.
+    *   Three switches have to be on, and each is off by default: **Workflows May Create Tags** for the administrator, **Workflows can create tags** for the workspace, and **Let this task create new tags** in the task. The task starts with a limit of 5 new tags for each run.
+    *   **Try it** shows the tags the task would create without creating them. A run lists each tag it created, why, and how many documents got it. Later runs of the task use those tags again.
+    *   If a person deletes a tag a task created, a later run can create it again while the rules still ask for it.
+    *   (Ref: `functions_workflow_tag_creation.py`, `functions_workflow_tagging.py`, `WorkflowTaggingDialog.tsx`, `WorkflowTagCreationSwitch.tsx`, `WORKFLOW_DOCUMENT_TAGGING.md`, microsoft/simplechat#2040)
+
+#### User Interface Enhancements
+
+*   **See Which Tags A Workflow Added**
+    *   Document lists and details show a small mark on each tag that a workflow added.
+    *   A document's details say who added each tag and when. The workflow's name, its reason and a link to its run are shown only to people who can open that workflow.
+    *   Tags that were added before version 1.0.496 have no record of who added them, so they show without this.
+    *   (Ref: `functions_document_provenance.py`, `documentPresentation.tsx`, `DocumentDetailsPane.tsx`, microsoft/simplechat#2040)
+
 ### **(v1.0.498)**
 
 #### New Features

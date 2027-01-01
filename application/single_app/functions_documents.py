@@ -219,7 +219,7 @@ from functions_model_endpoint_types import (
     resolve_model_endpoint_request_model,
 )
 from functions_tabular_csv_query import read_tabular_csv
-from functions_document_origin import ORIGIN_KIND_FIELD
+from functions_document_origin import has_origin_details
 from functions_document_locations import (
     ARCHIVED_REVISION_BLOB_PATH_MODE,
     _get_blob_container_name,
@@ -5935,7 +5935,7 @@ def get_document(user_id, document_id, group_id=None, public_workspace_id=None, 
             payload["status"] = bookkeeping.get("status")
         # Held documents project no origin_kind, so they never resolve an origin summary.
         # The route passes provenance's summary reader when the read asked for one.
-        if origin_summary_reader is not None and payload.get(ORIGIN_KIND_FIELD):
+        if origin_summary_reader is not None and has_origin_details(payload):
             origin_summary_reader(user_id, document_record)
         return jsonify(payload), 200
 

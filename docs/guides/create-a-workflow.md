@@ -958,7 +958,7 @@ write. Run it every day with **Since the last successful run**, and new document
 are sorted as they arrive. Your administrator has to allow it first.
 
 {% include media.html src="guides/create-a-workflow-tags.png"
-                      alt="The Choose tags dialog. A sentence at the top describes what the task adds. Below it are the rules, the three tags the task can add with a limit for each document, and the result of trying the rules on five documents, with the tags each would get and why."
+                      alt="The Choose tags dialog. A sentence at the top describes what the task adds. Below it are the rules, the three tags the task can add with a limit for each document, the Let this task create new tags switch, and the result of trying the rules on five documents, with the tags each would get and why."
                       title="Choose a task's tags"
                       capture="In V2, edit a workflow whose task has the Tag documents action, choose Change tags, write rules, add three tags and choose Try it. Use sample data." %}
 
@@ -968,7 +968,8 @@ are sorted as they arrive. Your administrator has to allow it first.
 3. **Write your rules.** Choose **Choose tags** and say when each tag should be
    added, the way you would explain it to a new colleague.
 4. **Add the tags.** Pick tags the workspace already has, and how many each
-   document can get.
+   document can get. To let the task make tags of its own, see
+   [Let a task create tags](#let-a-task-create-tags).
 5. **Try it.** Choose **Try it** to see what the task would add to a few documents.
    It doesn't change them. Adjust your rules until you like the result.
 6. **Save it.** Choose **Use these tags**, then **Save workflow**.
@@ -989,6 +990,31 @@ the documents it has already read again.
 A group's workflow tags as the person shown on its page. If that person can no
 longer tag documents in the group, the workflow stops and the group's Owner and
 Admins are told. One of them can choose **Run as me** to carry on.
+
+On a document, a tag that a workflow added has a small sparkle mark. Open the
+document's details to see which workflow added it, when and why.
+
+### Let a task create tags
+
+A task can also make a new tag when your rules ask for one the workspace doesn't
+have. For example, "Tag each report with the name of the city it covers."
+
+1. **Turn it on for the workspace.** In your own workspace, open **Tags** and turn
+   on **Workflows can create tags**. In a group, an Owner or Admin finds the same
+   switch in the group's **Settings**. If you don't see it, your administrator
+   hasn't allowed it yet.
+2. **Turn it on for the task.** In **Choose tags**, turn on **Let this task create
+   new tags**, and set how many it may create in one run. It starts at 5.
+3. **Try it.** **Try it** shows the tags the task would create, marked **New tag**,
+   without creating them.
+{: .docs-steps}
+
+The run lists each tag it created, why, and how many documents got it. Later runs
+of the task use those tags again. When a tag your rules ask for already exists in
+the workspace, the task uses that one.
+
+If you delete a tag a task created, a later run can create it again. Change the
+rules, or turn the switch off, if you don't want it back.
 
 ### Build a useful document filter
 

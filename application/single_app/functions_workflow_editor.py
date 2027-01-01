@@ -28,7 +28,7 @@ from functions_workflow_limits import (
 )
 from functions_workflow_schedules import build_workflow_schedule_editor_options
 from functions_workflow_tagging_policy import (
-    BLOCKED_MESSAGES, BLOCKED_MESSAGES_FOR_AUTHOR, documents_per_run, tagging_enabled,
+    BLOCKED_MESSAGES, BLOCKED_MESSAGES_FOR_AUTHOR, NEW_TAGS_PER_RUN_BOUNDS, documents_per_run, tagging_enabled,
 )
 
 
@@ -370,11 +370,15 @@ def get_workflow_editor_options(user_id, settings, *, group_id=""):
         ),
     ))
     if tagging_enabled(settings):
+        from functions_workflow_tag_creation import new_tags_refusal
         from functions_workflow_tagging_access import tagging_refusal
 
-        blocked = tagging_refusal({'user_id': user_id, 'group_id': group_id}, settings=settings)
+        author = {'user_id': user_id, 'group_id': group_id}
+        blocked = tagging_refusal(author, settings=settings)
         options['document_actions']['tag'] = {
             'enabled': True, 'workflow_max_documents': documents_per_run(settings),
+            # Which switch keeps a task here from creating tags, or nothing when none does.
+            'new_tags': {'refused': new_tags_refusal(author, settings=settings), 'most': NEW_TAGS_PER_RUN_BOUNDS[1]},
             # Why this person can't save a task that tags documents here.
             **({'refusal': BLOCKED_MESSAGES_FOR_AUTHOR.get(blocked, BLOCKED_MESSAGES[blocked])} if blocked else {}),
         }

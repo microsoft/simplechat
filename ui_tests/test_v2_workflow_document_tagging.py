@@ -141,7 +141,7 @@ def test_a_tagging_task_is_set_up_tried_and_saved_exactly(workflow_ui, width):
     expect(results).to_contain_text('It already has forensics.')
     assert fits(dialog)
     picture(page, f'setup-{width}')
-    setup = {'version': 1, 'rules': RULES, 'tags': ['forensics', 'witness-statement'], 'max_tags_per_document': 1, 'check_again': 0}
+    setup = {'version': 1, 'rules': RULES, 'tags': ['forensics', 'witness-statement'], 'max_tags_per_document': 1, 'new_tags_per_run': 0, 'check_again': 0}
     assert sorted(body['document_id'] for body in tried) == ['doc-0', 'doc-1']
     assert tried[0]['tagging'] == setup
     assert tried[0]['model'] == {'model_endpoint_id': 'workspace-model-endpoint', 'model_id': 'workspace-model'}
@@ -214,7 +214,8 @@ def test_changing_a_setup_that_has_run_asks_about_the_documents_already_read(wor
     expect(dialog).to_have_count(0)
     save(page)
     assert saved_task(ui)['document_action']['tagging'] == {
-        'version': 1, 'rules': RULES, 'tags': ['forensics', 'financial-records'], 'max_tags_per_document': 3, 'check_again': check_again}
+        'version': 1, 'rules': RULES, 'tags': ['forensics', 'financial-records'], 'max_tags_per_document': 3, 'new_tags_per_run': 0,
+        'check_again': check_again}
 
 
 def test_the_keyboard_opens_leaves_and_keeps_an_unfinished_setup(workflow_ui):
@@ -373,3 +374,79 @@ def test_a_run_with_nothing_new_says_so_and_loads_no_documents(workflow_ui):
     result = open_workflow_runs(page, record['name']).get_by_role('region', name='Tagging result', exact=True)
     expect(result).to_have_text('There were no new documents to tag.')
     assert not [entry for entry in ui.requests if entry.path.endswith('/items')]
+
+
+# -- tags a task creates --------------------------------------------------------------
+
+@pytest.mark.parametrize('width', [375, 1440])
+def test_a_task_can_be_allowed_to_create_tags_with_the_keyboard(workflow_ui, width):
+    ui, page = workflow_ui, workflow_ui.page
+    allow_tagging(ui, count=1, new_tags={'refused': None, 'most': 25})
+    page.route('**/workflows/document-tagging/try', lambda route: route.fulfill(json={
+        'document_id': 'doc-0', 'file_name': 'Report.pdf', 'code': None, 'message': '', 'state': 'updated', 'tags': ['forensics'],
+        'already_has': [], 'why': 'It follows an exhibit.', 'new_tags': [{'name': 'chain-of-custody', 'why': 'No other tag fits.'}]}))
+    card = start_task(ui, width=width)
+    card.get_by_role('button', name='Choose tags', exact=True).click()
+    dialog = dialog_of(page)
+    switch = dialog.get_by_role('checkbox', name='Let this task create new tags', exact=False)
+    expect(switch).not_to_be_checked()
+    expect(dialog.get_by_label('New tags for each run, at most', exact=True)).to_have_count(0)
+    switch.focus()
+    page.keyboard.press('Space')
+    limit = dialog.get_by_label('New tags for each run, at most', exact=True)
+    expect(limit).to_have_value('5')
+    expect(sentence(dialog)).to_have_text('Creates tags that follow your rules, up to 5 new tags in each run. Tags a document already has stay as they are.')
+    # Clearing the number leaves the switch on and says what is missing.
+    limit.fill('')
+    expect(switch).to_be_checked()
+    expect(dialog.get_by_text('Allow from 1 to 25 new tags for each run.', exact=True)).to_be_visible()
+    expect(dialog.get_by_role('button', name='Use these tags', exact=True)).to_be_disabled()
+    limit.fill('2')
+    add_tag(dialog, 'forensics')
+    dialog.get_by_role('button', name='Try it', exact=True).click()
+    results = dialog.get_by_role('list', name='What the task would add', exact=True)
+    expect(results).to_contain_text('chain-of-custody')
+    expect(results.get_by_text('New tag', exact=True)).to_be_visible()
+    assert fits(dialog)
+    picture(page, f'new-tags-setup-{width}')
+    dialog.get_by_role('button', name='Use these tags', exact=True).click()
+    save(page)
+    assert saved_task(ui)['document_action']['tagging']['new_tags_per_run'] == 2
+
+
+@pytest.mark.parametrize('refused,words', [
+    ('administrator', 'Your administrator doesn’t currently allow workflows to create tags.'),
+    ('workspace', 'You can change that on its Tags page.'),
+])
+def test_a_task_says_who_can_turn_new_tags_on(workflow_ui, refused, words):
+    ui, page = workflow_ui, workflow_ui.page
+    allow_tagging(ui, new_tags={'refused': refused, 'most': 25})
+    card = start_task(ui)
+    card.get_by_role('button', name='Choose tags', exact=True).click()
+    dialog = dialog_of(page)
+    expect(dialog.get_by_role('checkbox', name='Let this task create new tags', exact=False)).to_be_disabled()
+    expect(dialog.get_by_text(words, exact=False)).to_be_visible()
+
+
+@pytest.mark.parametrize('width', [375, 1440])
+def test_a_run_lists_the_tags_it_created(workflow_ui, width):
+    ui, page = workflow_ui, workflow_ui.page
+    record = tagging_record(ui, ui.personal_workflows[WORKFLOW_ID], {'scope_type': 'personal'})
+    run = {**RUNS[1], 'workflow_id': WORKFLOW_ID}
+    ui.workflow_runs[WORKFLOW_ID] = [run]
+    numbers = {**NUMBERS, 'new_tags': {'limit': 2, 'refused': None, 'created': [
+        {'name': 'chain-of-custody', 'why': 'It follows an exhibit from hand to hand.', 'documents': 3},
+        {'name': 'lab-request', 'why': '', 'documents': 1}]}}
+    ui.run_steps = {run['id']: run_steps(run, [row('task-a', task_id='task-a', tagging=numbers)])}
+    page.route('**/api/documents/tags', lambda route: route.fulfill(json={'tags': TAGS}))
+    page.route(f'**/runs/{run["id"]}/items*', lambda route: route.fulfill(json={'items': tagged_items()}))
+    ui.open('/workspace/workflows', width=width, height=1200)
+    result = open_workflow_runs(page, record['name']).get_by_role('region', name='Tagging result', exact=True)
+    expect(result.get_by_role('heading', name='This run created 2 new tags', exact=True)).to_be_visible()
+    created = result.get_by_role('list', name='New tags', exact=True)
+    expect(created.get_by_role('listitem')).to_have_text([
+        'chain-of-custodyAdded to 3 documents. It follows an exhibit from hand to hand.', 'lab-requestAdded to 1 document.'])
+    expect(result.get_by_text('This run created as many tags as the task allows (2)', exact=False)).to_be_visible()
+    assert fits(result)
+    result.scroll_into_view_if_needed()
+    picture(page, f'new-tags-result-{width}')

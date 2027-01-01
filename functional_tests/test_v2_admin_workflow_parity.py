@@ -60,6 +60,7 @@ EXPECTED_DEPENDENCIES = {
     "require_group_assignment_for_group_workflows": "allow_group_workflows",
     "group_workflow_allowed_group_ids": "require_group_assignment_for_group_workflows",
     "workflow_tagging_max_documents_per_run": "enable_workflow_tagging",
+    "enable_workflow_tag_creation": "enable_workflow_tagging",
 }
 
 UNGATED_KEYS = (

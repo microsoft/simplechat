@@ -248,6 +248,16 @@ export interface DocumentOriginSummary {
     run_started_at?: string;
 }
 
+/** Who added one tag. A workflow has a name, a link and a reason only for readers who may open it. */
+export interface DocumentTagOrigin {
+    tag: string;
+    kind: 'workflow' | 'person' | 'file_sync';
+    label: string;
+    href?: string;
+    at?: string;
+    why?: string;
+}
+
 /** How a document version came in. */
 export type DocumentArrival = 'upload' | 'file_sync' | 'chat' | 'generated' | 'workflow';
 
@@ -313,6 +323,10 @@ export interface WorkspaceDocument {
     origin_kind?: DocumentOriginKind;
     /** Server-resolved for this reader; only on a single-document read that asks for it. */
     origin_summary?: DocumentOriginSummary;
+    /** Server-owned: which of the tags a workflow added. Never client-set. */
+    workflow_tags?: string[];
+    /** Server-resolved for this reader, with `origin_summary`: who added each tag. */
+    tag_origins?: DocumentTagOrigin[];
     /** `read` is the standard extraction, `layout` the enhanced one. */
     document_intelligence_extraction_mode?: string;
     enhanced_citations?: boolean;

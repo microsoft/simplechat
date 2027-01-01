@@ -28,6 +28,7 @@ install_offline_cosmos()
 
 import functions_document_actions as actions  # noqa: E402
 import functions_workflow_document_selection as selection  # noqa: E402
+import functions_workflow_tag_creation as creation  # noqa: E402
 import functions_workflow_tagging as tagging  # noqa: E402
 import functions_workflow_tagging_access as access  # noqa: E402
 import functions_workflow_tagging_policy as policy  # noqa: E402
@@ -66,6 +67,7 @@ class Engine:
         self.reply = lambda name: answer('t1')
         self.refusal, self.tags, self.raises = (lambda: None), ['forensics', 'statement'], {}
         self.crash_after = None
+        self.setup, self.made, self.new_refused, self.run_number = SETUP, {}, None, 0
 
     def services(self):
         def unit(key, operation, _inputs):
@@ -110,7 +112,18 @@ class Engine:
             self.mark = json.loads(json.dumps(mark))
             self.marks.append(self.mark)
 
+        def new_tags():
+            return {'refused': self.new_refused, 'known': [*self.tags, *self.made],
+                    'made': [{'name': name, 'in_this_run': made == self.run_number} for name, made in self.made.items()]}
+
+        def create_tag(name):
+            if name in self.tags or name in self.made:
+                return False
+            self.made[name] = self.run_number
+            return True
+
         return tagging.TaggingServices(
+            new_tags=new_tags, create_tag=create_tag, tag_name=creation.new_tag_name,
             unit=unit, check=lambda: None, refusal=lambda: self.refusal(), select=select, read=read, complete=complete,
             existing_tags=lambda names: [name for name in names if name in self.tags],
             stored_mark=lambda: self.mark, save_mark=save_mark, add_tags=add_tags,
@@ -121,14 +134,16 @@ class Engine:
     def run(self, limit=200, *, new=True, **options):
         if new:
             self.units, self.outcomes = {}, {}
-        return tagging.run_tagging_task(self.services(), policy.normalize_tagging(SETUP), limit=limit, **options)
+            self.run_number += 1
+        return tagging.run_tagging_task(self.services(), policy.normalize_tagging(self.setup), limit=limit, **options)
 
 
 # -- the contract ---------------------------------------------------------------
 
 def test_the_setup_is_closed_and_says_what_is_wrong():
     assert policy.normalize_tagging({**SETUP, 'tags': [' Forensics ', 'forensics']}) == {
-        'version': 1, 'rules': SETUP['rules'], 'tags': ['forensics'], 'max_tags_per_document': 2, 'check_again': 0}
+        'version': 1, 'rules': SETUP['rules'], 'tags': ['forensics'], 'max_tags_per_document': 2,
+        'new_tags_per_run': 0, 'check_again': 0}
     for change, code in [
         ({'rules': ' '}, 'tagging_rules_missing'), ({'rules': 'x' * 4001}, 'tagging_rules_too_long'),
         ({'tags': []}, 'tagging_tags_missing'), ({'tags': ['a', 5]}, 'tagging_tags_missing'),

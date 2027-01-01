@@ -895,6 +895,44 @@ def _workflow_tagging_retry_response(workflow_id, run_id, task_id, *, group=Fals
         return jsonify({'error': 'You can\'t change this group\'s workflows.'}), 403
 
 
+def _workflow_tag_creation_response(group_id=None):
+    """Read or change whether workflows may create tags in a workspace."""
+    from functions_workflow_tag_creation import CHANGE_ROLES, set_workspace_allows_new_tags, workspace_allows_new_tags
+    from functions_workflow_tagging_policy import tag_creation_enabled
+
+    user_id = get_current_user_id()
+    try:
+        if request.args:
+            return jsonify({'error': 'Invalid request.'}), 400
+        role = assert_group_role(
+            user_id, group_id, allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+        ) if group_id else 'Owner'
+        if request.method == 'PATCH':
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict) or payload.keys() != {'allowed'} or not isinstance(payload['allowed'], bool):
+                return jsonify({'error': 'Choose whether workflows can create tags.'}), 400
+            if not tag_creation_enabled(get_settings()):
+                return jsonify({'error': 'Your administrator doesn\'t currently allow workflows to create tags.'}), 409
+            set_workspace_allows_new_tags(payload['allowed'], user_id=user_id, group_id=group_id)
+        response = jsonify({
+            'available': tag_creation_enabled(get_settings()), 'allowed': workspace_allows_new_tags(user_id, group_id),
+            'can_change': role in CHANGE_ROLES,
+        })
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except LookupError:
+        return jsonify({'error': 'Group not found.'}), 404
+    except PermissionError as exc:
+        if getattr(exc, 'status_code', None) == 409:
+            return jsonify({'error': 'This group is archived, so its settings can\'t be changed.'}), 409
+        return jsonify({'error': 'You can\'t change this for the group.'}), 403
+    except Exception as exc:
+        log_event('[WORKFLOW_TAGGING] The tag creation setting could not be read or saved', extra={
+            'group_id': group_id, 'error_type': type(exc).__name__,
+        }, level=logging.ERROR, exceptionTraceback=True)
+        return jsonify({'error': 'That couldn\'t be saved. Try again.' if request.method == 'PATCH' else 'That couldn\'t be loaded.'}), 500
+
+
 def _workflow_tagging_try_response(*, group=False):
     """Ask the model about one document as a tagging task would, and change nothing."""
     from functions_workflow_runner import try_document_tagging
@@ -1820,6 +1858,24 @@ def register_route_backend_workflows(bp):
     @enabled_required('allow_group_workflows')
     def preview_group_workflow_document_selection():
         return _workflow_document_selection_preview_response(group=True)
+
+    @bp.route('/api/user/workflow-tag-creation', methods=['GET', 'PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('allow_user_workflows')
+    @workflow_user_required
+    def user_workflow_tag_creation():
+        return _workflow_tag_creation_response()
+
+    @bp.route('/api/groups/<group_id>/workflow-tag-creation', methods=['GET', 'PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('enable_group_workspaces')
+    @enabled_required('allow_group_workflows')
+    def group_workflow_tag_creation(group_id):
+        return _workflow_tag_creation_response(group_id)
 
     @bp.route('/api/user/workflows/document-tagging/try', methods=['POST'])
     @swagger_route(security=get_auth_security())

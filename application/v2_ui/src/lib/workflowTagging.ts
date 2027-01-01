@@ -13,6 +13,9 @@ import {
 export const TAGGING_RULES_LIMIT = 4000;
 export const TAGGING_TAGS_LIMIT = 50;
 export const TAGS_PER_DOCUMENT_LIMIT = 10;
+/** What the limit starts at when a task is first allowed to create tags. */
+export const NEW_TAGS_DEFAULT = 5;
+export const NEW_TAGS_LIMIT = 25;
 /** How many documents "Try it" reads. */
 export const TRY_DOCUMENTS = 5;
 
@@ -21,6 +24,8 @@ export interface WorkflowTagging {
     rules: string;
     tags: string[];
     max_tags_per_document: number;
+    /** How many tags the task may create in one run. 0 means it creates none. */
+    new_tags_per_run: number;
     /** Raised when a person asks for documents the task has already read to be read again. */
     check_again: number;
 }
@@ -40,6 +45,28 @@ export interface TaggingNumbers {
     waiting: number;
     waiting_exact: boolean;
     stopped_by: 'time' | 'model_unavailable' | null;
+    /** Only for a task that may create tags. */
+    new_tags?: {
+        limit: number;
+        refused: NewTagsRefusal | null;
+        created: { name: string; why: string; documents: number }[];
+    };
+}
+
+/** Whose switch keeps a task from creating tags. */
+export type NewTagsRefusal = 'administrator' | 'workspace';
+
+/** What the server says about creating tags in this workspace. */
+export interface NewTagsOptions {
+    refused: NewTagsRefusal | null;
+    most: number;
+}
+
+/** A workspace’s own switch for tags that workflows create. */
+export interface TagCreationSwitch {
+    available: boolean;
+    allowed: boolean;
+    can_change: boolean;
 }
 
 export interface TaggedDocument {
@@ -57,6 +84,8 @@ export interface TriedDocument {
     state: TaggingOutcome;
     tags: string[];
     already_has?: string[];
+    /** Tags the task would create. Trying it creates none of them. */
+    new_tags?: { name: string; why: string }[];
     why: string;
     message: string;
 }
@@ -79,9 +108,9 @@ export function isTaggingTask(task: Pick<WorkflowTask, 'document_action'>): bool
 }
 
 /** Tagging as the server offers it to this person. Absent while an administrator has it turned off. */
-export function taggingOptions(options: Pick<WorkflowEditorOptions, 'document_actions'>): { workflow_max_documents: number; refusal?: string } | null {
+export function taggingOptions(options: Pick<WorkflowEditorOptions, 'document_actions'>): { workflow_max_documents: number; refusal?: string; new_tags?: NewTagsOptions } | null {
     const tag = options.document_actions?.tag;
-    return tag?.enabled ? { workflow_max_documents: tag.workflow_max_documents, refusal: tag.refusal } : null;
+    return tag?.enabled ? { workflow_max_documents: tag.workflow_max_documents, refusal: tag.refusal, new_tags: tag.new_tags } : null;
 }
 
 export function readTagging(value: unknown): WorkflowTagging {
@@ -92,6 +121,7 @@ export function readTagging(value: unknown): WorkflowTagging {
         rules: typeof record.rules === 'string' ? record.rules : '',
         tags: Array.isArray(record.tags) ? record.tags.filter((tag): tag is string => typeof tag === 'string') : [],
         max_tags_per_document: whole(record.max_tags_per_document, 3),
+        new_tags_per_run: whole(record.new_tags_per_run, 0),
         check_again: whole(record.check_again, 0),
     };
 }
@@ -122,7 +152,11 @@ export function taggingErrors(tagging: WorkflowTagging): string[] {
     else if (tagging.rules.trim().length > TAGGING_RULES_LIMIT) {
         errors.push(`Shorten the rules to ${TAGGING_RULES_LIMIT.toLocaleString()} characters or fewer.`);
     }
-    if (!tagging.tags.length) errors.push('Choose at least one tag this task can add.');
+    const creates = tagging.new_tags_per_run !== 0;
+    if (creates && (!Number.isInteger(tagging.new_tags_per_run) || tagging.new_tags_per_run < 1 || tagging.new_tags_per_run > NEW_TAGS_LIMIT)) {
+        errors.push(`Allow from 1 to ${NEW_TAGS_LIMIT} new tags for each run.`);
+    }
+    if (!tagging.tags.length && !creates) errors.push('Choose at least one tag this task can add.');
     else if (tagging.tags.length > TAGGING_TAGS_LIMIT) errors.push(`Choose ${TAGGING_TAGS_LIMIT} tags or fewer.`);
     if (!Number.isInteger(tagging.max_tags_per_document) || tagging.max_tags_per_document < 1 ||
         tagging.max_tags_per_document > TAGS_PER_DOCUMENT_LIMIT) {
@@ -140,12 +174,15 @@ export function taggingTaskErrors(task: WorkflowTask, options: Pick<WorkflowEdit
 
 /** The setup in a sentence, for the task’s card and the top of the dialog. */
 export function taggingSentence(tagging: WorkflowTagging): string {
-    const { tags, max_tags_per_document: most } = tagging;
+    const { tags, max_tags_per_document: most, new_tags_per_run: fresh } = tagging;
+    const kept = 'Tags a document already has stay as they are.';
+    const creating = fresh > 0 ? `up to ${fresh === 1 ? '1 new tag' : `${fresh} new tags`} in each run` : '';
+    if (!tags.length && creating) return `Creates tags that follow your rules, ${creating}. ${kept}`;
     if (!tags.length) return 'Choose the tags this task can add to your documents.';
     const shown = tags.length > 6 ? [...tags.slice(0, 5), `${tags.length - 5} other tags`] : tags;
     const names = shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} or ${shown[shown.length - 1]}`;
     const limit = tags.length > 1 && most < tags.length ? `, ${most === 1 ? 'with one tag' : `up to ${most}`} for each document` : '';
-    return `Adds ${names} when a document fits your rules${limit}. Tags a document already has stay as they are.`;
+    return `Adds ${names} when a document fits your rules${limit}.${creating ? ` It can also create ${creating}.` : ''} ${kept}`;
 }
 
 /** Whether a finished run has already moved this task past some documents. */
@@ -168,6 +205,37 @@ export function tryDocumentTagging(
     scope: WorkflowScope, request: { tagging: WorkflowTagging; document_id: string; model: Record<string, string> }, signal?: AbortSignal,
 ): Promise<TriedDocument> {
     return api.post<TriedDocument>(workflowUrl(scope, undefined, '/document-tagging/try'), request, signal);
+}
+
+const tagCreationUrl = (groupId?: string) => (groupId
+    ? `/api/groups/${encodeURIComponent(groupId)}/workflow-tag-creation` : '/api/user/workflow-tag-creation');
+
+export function readTagCreation(groupId?: string, signal?: AbortSignal): Promise<TagCreationSwitch> {
+    return api.get<TagCreationSwitch>(tagCreationUrl(groupId), signal);
+}
+
+export function saveTagCreation(groupId: string | undefined, allowed: boolean): Promise<TagCreationSwitch> {
+    return api.patch<TagCreationSwitch>(tagCreationUrl(groupId), { allowed });
+}
+
+/** Why a task can’t be allowed to create tags, and who can change that. */
+export function newTagsRefusalText(refused: NewTagsRefusal | null, scope: WorkflowScope): string {
+    if (refused === 'administrator') return 'Your administrator doesn’t currently allow workflows to create tags.';
+    if (refused !== 'workspace') return '';
+    return scope.type === 'group' ? 'This group doesn’t let workflows create tags. Its Owner and Admins can change that in the group’s Settings.'
+        : 'Your workspace doesn’t let workflows create tags yet. You can change that on its Tags page.';
+}
+
+/** What a run couldn’t do about new tags, or an empty string. */
+export function newTagsNote(numbers: TaggingNumbers): string {
+    const made = numbers.new_tags;
+    if (!made) return '';
+    if (made.refused) {
+        const whose = made.refused === 'administrator' ? 'Your administrator doesn’t' : 'This workspace doesn’t';
+        return `${whose} let workflows create tags, so this run could only use tags that already existed.`;
+    }
+    return made.created.length >= made.limit
+        ? `This run created as many tags as the task allows (${made.limit}), so documents after that could only get existing tags.` : '';
 }
 
 export function retryTaggedDocuments(scope: WorkflowScope, workflowId: string, runId: string, taskId: string): Promise<{ count: number }> {
