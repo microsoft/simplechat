@@ -175,7 +175,7 @@ from semantic_kernel_plugins.snowflake_plugin_factory import SnowflakePluginFact
 from semantic_kernel_plugins.tableau_plugin_factory import TableauPluginFactory
 from semantic_kernel_plugins.yamcs_plugin_factory import YamcsPluginFactory
 from semantic_kernel_plugins.microsoft_decision_plugin_factory import MicrosoftDecisionPluginFactory
-from functions_agent_scope import find_agent_by_scope, is_selected_agent_scope_enabled
+from functions_agent_scope import are_global_agents_available, find_agent_by_scope, is_selected_agent_scope_enabled
 import app_settings_cache
 
 # Agent and Azure OpenAI chat service imports
@@ -3448,7 +3448,8 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
     # PATCH: Merge global agents if enabled
     merge_global = settings.get('merge_global_semantic_kernel_with_workspace', False)
     print(f"[SK_LOADER] merge_global_semantic_kernel_with_workspace: {merge_global}")
-    if merge_global:
+    # A workflow can run a global agent while Workspace Mode is off, where the merge setting does not apply.
+    if merge_global or (selected_agent_is_global and are_global_agents_available(settings)):
         global_agents = get_global_agents()
         print(f"[SK_LOADER] Found {len(global_agents)} global agents to merge")
         # Mark global agents

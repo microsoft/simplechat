@@ -2,8 +2,8 @@
 # test_workflow_tag_creation.py
 """
 Functional test for tags that a workflow creates.
-Version: 1.0.492
-Implemented in: 1.0.492
+Version: 1.0.500
+Implemented in: 1.0.500
 
 This test ensures that a tagging task creates tags only while the administrator, the workspace and the task all
 allow it, that the model's proposals are checked in code and stay within the run's limit even when a run is
@@ -428,6 +428,24 @@ def test_a_document_says_who_added_each_tag(opened):
     assert origins['forensics']['href'] == '/groups/gx/workflows?workflow_id=w&run_id=r'
     assert origins['mine']['label'] == 'Added by Dora Documents' and origins['synced']['label'] == 'Added by File Sync'
     assert provenance.resolve_tag_origins('dora', DOCUMENT)[0]['label'] == 'Added by you'
+
+
+def test_the_group_is_read_once_for_a_document_however_many_tags_people_added(opened, monkeypatch):
+    import functions_group
+    reads = []
+    monkeypatch.setattr(functions_group, 'find_group_by_id', lambda group_id: reads.append(group_id) or opened.groups.get(group_id))
+    tags = [f'tag-{number}' for number in range(6)]
+    added = {tag: {'person': {'user_id': 'dora' if number % 2 else 'uma', 'at': '2026-12-27T06:00:00+00:00'}}
+             for number, tag in enumerate(tags)}
+    document = {**DOCUMENT, 'tags': tags, 'tag_sources': {**SOURCES, 'tags': added}}
+    labels = [origin['label'] for origin in provenance.resolve_tag_origins('uma', document)]
+    assert labels == ['Added by you', 'Added by Dora Documents'] * 3 and reads == ['gx']
+    # A group that is gone is also asked for once, and the reader's own tags need no read.
+    reads.clear()
+    labels = [origin['label'] for origin in provenance.resolve_tag_origins('uma', {**document, 'group_id': 'gone'})]
+    assert labels == ['Added by you', 'Added by a person'] * 3 and reads == ['gone']
+    reads.clear()
+    assert provenance.resolve_tag_origins('uma', {**document, 'tags': tags[::2]}) and reads == []
 
 
 def test_people_who_cannot_open_the_workflow_or_the_group_get_no_names(opened):

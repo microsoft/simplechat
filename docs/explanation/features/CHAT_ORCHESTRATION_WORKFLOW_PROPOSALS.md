@@ -190,7 +190,7 @@ plan editor revision and a retry all use the same one.
 
 | Catalog | What it holds | At most |
 | --- | --- | --- |
-| Agents | The requester's personal agents and the global agents they may select, each with the action kinds it can use: email, calendar, OneDrive, SharePoint, directory, API calls, MCP tools and other tools. | 25 agents, 8 action kinds each |
+| Agents | The requester's personal agents and the global agents a workflow may use, each with the action kinds it can use: email, calendar, OneDrive, SharePoint, directory, API calls, MCP tools and other tools. | 25 agents, 8 action kinds each |
 | File Sync sources | The sources the requester may use in a personal workflow, as in the V2 editor. | 25 |
 | Documents | Only documents the user named in this request: the documents picked in the composer and accepted `#` references. Documents the pipeline found by searching are never offered, and there is never a workspace search or listing. A personal document must be the requester's own. | 25 |
 | Existing workflows | The requester's most recently changed personal workflows, with their triggers, so the planner and the card can point out similar ones. On the server only, each one's record also keeps the documents it reads: its shared references and its tasks' document actions. An answer that names a saved workflow must read the selected sources among them (from 1.0.133). | 20, from a scan of at most 500 |

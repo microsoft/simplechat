@@ -7,7 +7,7 @@ Implemented in version: **0.241.106** for workflow access governance.
 
 ## Overview
 
-Personal Workflows add an optional workspace capability that lets a user save repeatable tasks and run them either manually or on an interval schedule. Each workflow can target either a personal or merged global agent, or run directly against the configured default model or a specific personal/global model endpoint.
+Personal Workflows add an optional workspace capability that lets a user save repeatable tasks and run them either manually or on an interval schedule. Each workflow can target either a personal or global agent, or run directly against the configured default model or a specific personal/global model endpoint.
 
 Fixed/Implemented in version: **0.241.193** for configurable workflow agent action limits.
 Enhanced in version: **0.241.194** with admin capacity guidance for high action limits.

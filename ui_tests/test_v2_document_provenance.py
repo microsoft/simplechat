@@ -797,7 +797,7 @@ def test_group_member_sees_what_the_server_resolved_for_them(group_provenance_ui
 
 
 # --------------------------------------------------------------------------
-# Tags that a workflow added (1.0.492).
+# Tags that a workflow added (1.0.500).
 # --------------------------------------------------------------------------
 
 TAG_ORIGINS = [
@@ -881,7 +881,7 @@ def test_documents_without_such_tags_have_no_mark_and_no_key(provenance_ui):
 
 
 # --------------------------------------------------------------------------
-# Whether workflows may create tags, on the personal Tags page (1.0.492).
+# Whether workflows may create tags, on the personal Tags page (1.0.500).
 # --------------------------------------------------------------------------
 
 SWITCH_PATH = "/api/user/workflow-tag-creation"

@@ -648,14 +648,16 @@ def summary_requested(args):
     return isinstance(value, str) and value.strip().lower() in _TRUE_VALUES
 
 
-def _person_name(user_id, person_id, group_id):
-    if person_id == user_id:
-        return "you"
-    group = import_module("functions_group").find_group_by_id(group_id) if group_id else None
-    people = [
-        *({"userId": user.get("userId"), "name": user.get("displayName")} for user in _mapping(group).get("users") or []),
-        {"userId": _mapping(_mapping(group).get("owner")).get("id"), "name": _mapping(_mapping(group).get("owner")).get("displayName")},
+def _group_people(group_id):
+    group = _mapping(import_module("functions_group").find_group_by_id(group_id) if group_id else None)
+    owner = _mapping(group.get("owner"))
+    return [
+        *({"userId": user.get("userId"), "name": user.get("displayName")} for user in group.get("users") or []),
+        {"userId": owner.get("id"), "name": owner.get("displayName")},
     ]
+
+
+def _person_name(user_id, person_id, people):
     if not any(person["userId"] == user_id for person in people):
         # The document is shared from a group this reader isn't in.
         return "a person"
@@ -673,7 +675,7 @@ def resolve_tag_origins(user_id, document, *, settings=None, user_roles=None):
     group_id = _id_text(document.get("group_id"))
     scope_type, scope_id = ("group", group_id) if group_id else ("personal", _id_text(document.get("user_id")))
     entries = _mapping(_mapping(document.get(TAG_SOURCES_FIELD)).get("tags"))
-    workflows, origins = {}, []
+    workflows, people, origins = {}, None, []
     for tag in document.get("tags") or []:
         entry = _mapping(entries.get(normalize_tag(tag)))
         added, person = _mapping(entry.get(SOURCE_WORKFLOW)), _mapping(entry.get(SOURCE_PERSON))
@@ -691,10 +693,12 @@ def resolve_tag_origins(user_id, document, *, settings=None, user_roles=None):
                         why=added.get("why") or "",
                     )
         elif person:
-            origin = {
-                "tag": tag, "kind": SOURCE_PERSON, "at": person.get("at"),
-                "label": f"Added by {_person_name(user_id, person.get('user_id'), group_id)}",
-            }
+            name = "you"
+            if person.get("user_id") != user_id:
+                # The group is read once for the document, however many tags people added.
+                people = _group_people(group_id) if people is None else people
+                name = _person_name(user_id, person.get("user_id"), people)
+            origin = {"tag": tag, "kind": SOURCE_PERSON, "at": person.get("at"), "label": f"Added by {name}"}
         elif entry.get(SOURCE_FILE_SYNC):
             origin = {"tag": tag, "kind": SOURCE_FILE_SYNC, "label": "Added by File Sync", "at": None}
         else:

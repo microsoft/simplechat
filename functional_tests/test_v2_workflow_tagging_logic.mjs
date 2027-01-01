@@ -1,6 +1,6 @@
 // test_v2_workflow_tagging_logic.mjs
-// Version: 1.0.492
-// Implemented in: 1.0.492
+// Version: 1.0.498
+// Implemented in: 1.0.498
 // Exercises how the V2 editor sets up a task that tags documents, says it in words, and reads what a run did.
 
 import assert from 'node:assert/strict';

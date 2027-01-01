@@ -254,6 +254,8 @@ export interface WorkflowEditorOptions {
     can_manage: boolean;
     max_tasks: number;
     agents: WorkflowAgentOption[];
+    /** Why `agents` is empty, as a code from the server; see `workflowUnavailable.ts`. */
+    agents_unavailable_reason?: string;
     models: WorkflowModelOption[];
     default_model?: {
         label?: string;

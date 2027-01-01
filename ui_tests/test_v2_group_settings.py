@@ -908,7 +908,7 @@ def test_statistics_unavailable_state(group_settings_ui):
 
 
 # --------------------------------------------------------------------------
-# Whether workflows may create tags in the group (1.0.492).
+# Whether workflows may create tags in the group (1.0.500).
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("width", [390, 1440])

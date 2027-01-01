@@ -2,8 +2,8 @@
 # test_workflow_document_tagging_routes.py
 """
 Functional test for what the screens of a tagging workflow ask the server.
-Version: 1.0.492
-Implemented in: 1.0.492
+Version: 1.0.498
+Implemented in: 1.0.498
 
 This test ensures that a person can try a tagging task on a document without tagging it, run a group's tagging
 workflow as themselves, have documents a run gave up on tried again, and read what a run counted, and that each

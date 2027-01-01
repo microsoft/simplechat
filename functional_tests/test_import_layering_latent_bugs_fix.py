@@ -66,6 +66,7 @@ def _agent_builder(require_active_group):
     namespace = {
         'get_personal_agents': lambda user_id: [],
         'get_global_agents': lambda: [],
+        'are_global_agents_available': lambda settings: False,
         'require_active_group': require_active_group,
         'find_group_by_id': lambda group_id: {'id': group_id, 'name': 'Team'},
         'get_user_role_in_group': lambda group_doc, user_id: 'User',

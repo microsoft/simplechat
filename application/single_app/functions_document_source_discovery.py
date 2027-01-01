@@ -49,7 +49,13 @@ def source_catalog(user_id, settings, conversation_id=None):
     return catalog
 
 
-def admit_document_source_selection(value, user_id, *, settings=None, conversation_id=None):
+def admit_document_source_selection(value, user_id, *, settings=None, conversation_id=None, from_lock=False):
+    """Check a selection against what the person, and a locked conversation, can use now.
+
+    A source someone picked is refused when it can't be used, so they learn why. ``from_lock`` is for the
+    workspaces a page named because the conversation is locked to them. Nobody picked those, so one that can't
+    be used is left out, as it is from a search of everything.
+    """
     selection = normalize_document_source_selection(value)
     if selection is None:
         return None, []
@@ -66,6 +72,11 @@ def admit_document_source_selection(value, user_id, *, settings=None, conversati
             for s in catalog
         ]
     else:
+        if from_lock:
+            selection["sources"] = [
+                source for source in selection["sources"]
+                if (source["scope"]["kind"], source["scope"].get("id")) in scopes
+            ]
         sources = selection["sources"]
         for source in sources:
             scope = source["scope"]
@@ -87,6 +98,7 @@ def admit_document_source_selection(value, user_id, *, settings=None, conversati
 def prepare_document_source_selection(data, user_id, settings, conversation_id=None):
     selection, sources = admit_document_source_selection(
         data.get("document_source_selection"), user_id, settings=settings, conversation_id=conversation_id,
+        from_lock=data.pop("sources_from_lock", None) is True,
     )
     if selection is None:
         return None

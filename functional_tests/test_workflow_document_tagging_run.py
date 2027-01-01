@@ -2,8 +2,8 @@
 # test_workflow_document_tagging_run.py
 """
 Functional test for whole runs of a workflow that tags a group's documents.
-Version: 1.0.492
-Implemented in: 1.0.492
+Version: 1.0.497
+Implemented in: 1.0.497
 
 This test ensures that a tagging workflow that is saved, queued and carried out by the production store,
 runtime, worker and runner tags the group's documents, records its outcome for each one, keeps its place, and
