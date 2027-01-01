@@ -49,7 +49,7 @@ const LAST_RUN_LABELS: Readonly<Record<string, string>> = {
     // WORKFLOW_NEEDS_DECISION_LABEL does (from 1.0.194).
     waiting_recovery: 'Needs your decision',
     waiting_approval: 'Waiting for approval',
-    waiting_output: 'Waiting for output review',
+    waiting_output: 'Waiting for output',
     paused: 'Paused',
     awaiting_approval: 'Waiting for a Microsoft 365 approval',
     awaiting_sharing_approval: 'Waiting for a Microsoft 365 approval',

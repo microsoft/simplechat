@@ -1,3 +1,8 @@
+---
+title: "Fraud analysis: the accounts receivable table"
+description: "Which ledger to load into a SQL table for the fraud analysis agent demo, its columns, sample rows with the planted fraud, and the queries an agent would run."
+---
+
 To best simulate an IRS or forensic analysis scenario for an agent to uncover fraud, the **Accounts Receivable Ledger** is the ideal document to put into a SQL table. This is because the fraud is primarily centered around fictitious revenue recognition, and the AR Ledger provides the granular detail of who owes the company money and for what. It's also where the fabricated transactions will directly reside.
 
 Here's how we'll set it up:

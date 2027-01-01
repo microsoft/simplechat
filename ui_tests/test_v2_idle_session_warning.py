@@ -3,6 +3,7 @@
 Browser coverage for the V2 idle-session warning.
 Version: 0.261.448
 Implemented in: 0.261.448
+Updated for the current client (writes after half an hour renew the platform session at /.auth/refresh): 1.0.336
 
 Serve the real built SPA through Playwright request interception with a closed API boundary,
 and control the page's clock. Check that the warning opens at the administrator's warning
@@ -78,6 +79,7 @@ class IdleFixture:
         self.errors = []
         self.failed_resources = []
         self.unexpected_requests = []
+        self.platform_refreshes = []
         page.on("pageerror", lambda error: self.errors.append(str(error)))
         page.on("console", self._console)
         page.route("**/*", self._route)
@@ -143,6 +145,11 @@ class IdleFixture:
                 "ui": request.headers.get("x-simplechat-ui", ""),
             })
             route.fulfill(status=self.heartbeat_status, json=self.heartbeat_payload)
+        elif method == "GET" and path == "/.auth/refresh":
+            # A write made after half an hour of use also renews the platform's sign-in
+            # session (0.261.549). Answered as a deployment whose platform session renewed.
+            self.platform_refreshes.append(path)
+            route.fulfill(json={})
         elif method == "GET" and path == SIGN_OUT_PATH:
             self.signed_out.append(path)
             route.fulfill(status=200, content_type="text/html", body="<!doctype html><title>Signed out</title>Signed out")

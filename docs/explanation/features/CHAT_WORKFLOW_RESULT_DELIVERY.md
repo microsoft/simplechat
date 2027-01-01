@@ -303,6 +303,14 @@ Fixed note bodies from `delivery_note_text` are:
 | `analysis` | `` `{name}` finished with a saved analysis. Ask a follow-up question about it here. `` |
 | `skipped` | `` `{name}` didn't run: no new or changed files were detected. `` |
 
+From 1.0.331 a completed run whose tasks saved analyses, which most agent
+and model tasks do, posts its final text as the workflow wrote it, with no model
+call. The post keeps kind `analysis`, its result context, the disclosure line and
+the content check, and ends "Ask a follow-up question about it here." A text
+that is too long is cut at a line end outside any code block, and the post says
+to open the run for all of it. The fixed `analysis` note above is posted only
+when the final output isn't text.
+
 The failed reason comes only from a closed map: `failed`, `invalid`,
 `incomplete`, `skipped`, `deadline_exceeded`, `execution_budget_exceeded`,
 `repeat_iteration_limit`, `m365_authorization` and `authorization`. Unknown
@@ -530,6 +538,7 @@ not vanish when an administrator changes the setting mid-run.
       "completed_at": null,
       "elapsed_seconds": 416,
       "waiting": null,
+      "waiting_on": null,
       "delivery": {
         "status": "pending",
         "generation": 3,
@@ -589,10 +598,14 @@ Waiting mapping:
 | `waiting_approval` | `approval` | `approve` | Runtime gate id or null |
 | `awaiting_sign_in` | `microsoft_365_reconnect` | `reconnect` | Runtime gate id or null |
 | Other Microsoft 365 waiting states | `microsoft_365_approval` | `open_run` | Runtime gate id or null |
-| `waiting_output` | `output_review` | `open_run` | Runtime gate id or null |
+| `waiting_output`, for a publication that awaits approval | `output_review` | `open_run` | Runtime gate id or null |
 | `waiting_recovery` | `recovery` | `decide` | Runtime gate id or null |
 | `paused` with `deadline_exceeded` | `deadline_exceeded` | `open_run` | Runtime gate id or null |
 | Other `paused` | `paused` | `open_run` | Runtime gate id or null |
+
+From 1.0.381 any other `waiting_output` run is `running`: it waits on its own work, and
+`waiting_on` says on what (`calculation`, `file`, `run` or `publication`). `waiting_on` is null
+for every other row.
 
 `waiting` is null for every other state. Every waiting row also carries
 `waiting.choices`: what the person can do about the wait. A live read takes them

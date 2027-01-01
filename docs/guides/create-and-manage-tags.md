@@ -10,11 +10,6 @@ audience: user
 
 Tags are workspace labels that organize documents and create filtered source sets for chat. This guide creates a tag and applies it to documents.
 
-{% include media.html type="video"
-                      title="Create and manage tags walkthrough"
-                      poster="video-posters/guide-create-and-manage-tags.png"
-                      capture="Recording planned. Show create and manage tags end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use tags when folders and file names are not enough: a document can belong to a project, phase, customer, or review set without being moved. Tags replace brittle naming conventions and long manual selections, but they are not access control.

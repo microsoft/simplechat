@@ -2514,7 +2514,7 @@ def register_route_backend_workflows(bp):
         user_id = get_current_user_id()
         try:
             group_id, settings = _resolve_active_group_for_workflows(user_id)
-            return jsonify({'agents': get_group_workflow_agent_options(group_id, settings=settings)})
+            return jsonify({'agents': get_group_workflow_agent_options(user_id, group_id, settings=settings)})
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except LookupError as exc:

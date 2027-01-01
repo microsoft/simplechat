@@ -10,7 +10,11 @@ reminder controls render with stable IDs, external alert guidance, optional
 contact email telemetry controls, and safe local JavaScript wiring.
 """
 
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +34,7 @@ def _extract_function(source, function_name):
 
 def test_admin_key_vault_reminder_dashboard_contract():
     """Validate admin inventory controls, endpoint wiring, and safe rendering."""
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     source = ADMIN_JS.read_text(encoding="utf-8")
 
     required_ids = [

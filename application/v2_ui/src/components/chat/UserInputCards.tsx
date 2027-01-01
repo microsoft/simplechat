@@ -8,10 +8,16 @@ import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useAppSessionStore } from '../../stores/appSessionStore';
 import { continueInteractionChat, useChatStore } from '../../stores/chatStore';
 import { useUserInputStore, type UserInputRequest } from '../../stores/userInputStore';
-import { openUserInputContinuation, saveUserInput, stopUserInput, syncUserInput } from '../../lib/userInput';
+import { useOrchestrationStore } from '../../stores/orchestrationStore';
+import {
+    answeredFormView, openUserInputContinuation, saveUserInput, stopUserInput, syncUserInput,
+} from '../../lib/userInput';
 import { continueSavedInteraction } from '../../lib/orchestrationController';
-import type { ElicitationContext, ElicitationResponse } from '../../lib/orchestration';
+import {
+    isOrchestrationRunPastPersonWait, type ElicitationContext, type ElicitationResponse,
+} from '../../lib/orchestration';
 import type { ConversationKind } from '../../lib/endpoints';
+import { randomUuid } from '../../lib/randomUuid';
 
 export function UserInputCards({ conversationId, conversationKind }: {
     conversationId: string; conversationKind: ConversationKind | null;
@@ -59,10 +65,17 @@ export function UserInputCard({ input, csrf, onRefresh }: {
 }) {
     const record = useUserInputStore((state) => state.records[input.id]);
     const streaming = useChatStore((state) => state.streaming);
+    // The page's saved read of the form's run: whether the work goes on is the run's state.
+    const runPastWait = useOrchestrationStore((state) =>
+        Boolean(input.run_id) && isOrchestrationRunPastPersonWait(state.runRecovery[input.run_id ?? '']));
     const working = useRef(false);
     const [collapsed, setCollapsed] = useState(false);
     if (!record) return null;
     const draft = record.draft;
+    const view = input.status === 'pending' ? null
+        : answeredFormView(input, { submitting: draft.submitting, streaming, error: draft.error }, runPastWait);
+    // The run is being worked on again: its own card shows that, with Stop.
+    if (view === 'hidden') return null;
     const ownsRequest = () => {
         const state = useUserInputStore.getState();
         return useAppSessionStore.getState().status !== 'changed'
@@ -101,7 +114,7 @@ export function UserInputCard({ input, csrf, onRefresh }: {
         working.current = true;
         const fingerprint = JSON.stringify({ response, context });
         const submissionId = input.submission_id
-            ?? (draft.submissionFingerprint === fingerprint ? draft.submissionId : null) ?? crypto.randomUUID();
+            ?? (draft.submissionFingerprint === fingerprint ? draft.submissionId : null) ?? randomUuid();
         update((current) => ({
             ...current, submitting: true, error: null, submissionId, submissionFingerprint: fingerprint,
         }));
@@ -155,11 +168,11 @@ export function UserInputCard({ input, csrf, onRefresh }: {
                 </>
             ) : (
                 <section aria-label="Saved answers" className="space-y-3 rounded-2xl border border-edge-strong bg-surface-3 p-4">
-                    <p className="text-sm text-text-1">{input.cancel_requested ? 'Stop requested. Refresh the saved status to confirm the outcome.'
-                        : input.status === 'continuing'
+                    <p className="text-sm text-text-1">{view === 'stopping' ? 'Stop requested. Refresh the saved status to confirm the outcome.'
+                        : view === 'unconfirmed'
                         ? 'Your answers are saved. The work is continuing or needs its saved status checked.'
                         // This card is continuing the work itself: there is nothing to press.
-                        : draft.submitting || streaming ? 'Your answers are saved. The work is continuing.'
+                        : view === 'continuing' ? 'Your answers are saved. The work is continuing.'
                         : 'Your answers are saved. Continue the paused work when you are ready.'}</p>
                     {draft.error ? <p role="alert" className="text-sm text-danger">{draft.error}</p> : null}
                     {input.status === 'answered' && !draft.submitting && !streaming ? <GlassButton

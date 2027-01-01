@@ -62,7 +62,7 @@ CASES = {
     "W4_every_run_without_priority": ({"alert_mode": "every_run", "alert_priority": "none"},
                                       "Choose a pop-up priority for alerts on every run, or choose a different alert mode."),
     "W5_on_error": ({"alert_evaluation": {"on_error": "retry"}},
-                    "Choose skip or alert for model-evaluated conditions that cannot be judged."),
+                    "Choose skip or alert for conditions that cannot be checked."),
     "W6_rules_not_a_list": ({"alert_rules": MARKER}, "Alert rules must be a list."),
     "W7_too_many_rules": ({"alert_mode": "rules", "alert_rules": [copy.deepcopy(VALID_RULE) for _ in range(21)]},
                           "A workflow can have up to 20 alert rules."),
@@ -226,7 +226,7 @@ def test_each_alert_failure_returns_its_reviewed_message(routes, scope, case):
 
 @pytest.mark.parametrize("scope", ["personal", "group"])
 def test_every_condition_type_saves_on_both_routes(routes, scope):
-    """The reviewed branch refuses only invalid alerts; each of the seven condition types saves."""
+    """The reviewed branch refuses only invalid alerts; each of the eight condition types saves."""
     rules = [
         _condition({"type": "run_status", "statuses": ["failed", "completed"]}),
         _condition({"type": "task_status", "statuses": ["failed"]}, scope={"type": "task", "task_id": "collect"}),
@@ -237,6 +237,8 @@ def test_every_condition_type_saves_on_both_routes(routes, scope):
         _condition({"type": "no_output"}),
         _condition({"type": "model_evaluation", "prompt": "Any certificate expires within 14 days."}),
         _condition({"type": "agent_signal", "signal_name": "expiring", "min_severity": "high"}),
+        _condition({"type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90},
+                   scope={"type": "task", "task_id": "collect"}),
     ]
     response = routes.post(scope, _payload(
         scope, alert_mode="rules", alert_priority="none", alert_rules=rules,
@@ -247,8 +249,11 @@ def test_every_condition_type_saves_on_both_routes(routes, scope):
     saved = response.json["workflow"]
     assert [rule["condition"]["type"] for rule in saved["alert_rules"]] == [
         "run_status", "task_status", "text_match", "text_match", "file_sync", "no_output",
-        "model_evaluation", "agent_signal",
+        "model_evaluation", "agent_signal", "record_value",
     ]
+    assert saved["alert_rules"][8]["condition"] == {
+        "type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90,
+    }
     assert saved["alert_rules"][1]["scope"] == {"type": "task", "task_id": "collect"}
     assert saved["alert_evaluation"] == {"on_error": "alert"}
 

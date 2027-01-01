@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_planner.py
 """
 Functional test for the chat orchestration workflow hand-off planner guidance.
-Version: 1.0.208
+Version: 1.0.320
 Implemented in: 0.261.250
 
 This test ensures that the planner offers ``workflow_handoff`` only when every hand-off gate
@@ -264,8 +264,23 @@ def test_an_offered_hand_off_adds_instructions_limits_and_its_own_catalog(plan_w
     _require(system.endswith("\n".join(section)), "The system prompt must end with the Plan limits section.")
 
     _same(
-        sorted(planning), ["catalog", "handoff", "limits", "request_local_time", "time_zone"],
+        sorted(planning),
+        ["catalog", "default_model", "handoff", "limits", "request_local_time", "time_zone", "workflow_counts"],
         "the workflow planning projection's fields",
+    )
+    # From 1.0.320 a proposed workflow task may read the web. These settings offer web search and
+    # leave URL Access off, so web search is all the default model can use.
+    _same(planning["default_model"], {"action_kinds": ["web_search"]}, "what a proposed task may use")
+    # A hand-off task cannot declare those kinds: its schema has no field for them, its own part of
+    # the projection does not list them, and its instructions say they are not for it.
+    drafts = importlib.import_module("functions_workflow_drafts")
+    task_schema = drafts.workflow_handoff_blueprint_schema()["properties"]["tasks"]["items"]
+    _same(sorted(task_schema["properties"]), ["instructions", "runner", "title"], "a hand-off task's fields")
+    _require(task_schema["additionalProperties"] is False, "A hand-off task must stay closed.")
+    _require(
+        "workflow_planning.default_model, when present, describes workflow_propose tasks only"
+        in planner.WORKFLOW_HANDOFF_INSTRUCTIONS,
+        "The hand-off instructions must say the default model's kinds are not for its tasks.",
     )
     _same(
         sorted(handoff), ["catalog", "documents_max", "max_loop_items", "request_local_time", "time_zone"],

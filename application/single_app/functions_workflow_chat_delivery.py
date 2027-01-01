@@ -25,6 +25,7 @@ from urllib.parse import urlencode
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_m365_workflow_binding import M365_WAITING_STATES
+from functions_orchestration_failures import FAILURE_MESSAGES, failure_clause
 
 
 CHAT_DELIVERY_VERSION = 1
@@ -168,6 +169,9 @@ TRIMMED_FALLBACK_CHARS = 2000
 EXCERPT_BUDGET_BYTES = 48 * 1024
 TRIMMED_FALLBACK_INTRO = "I couldn't summarize the result, so here's the start of it:"
 FALLBACK_QUESTION = 'Summarize what this workflow run produced.'
+# Under a run's own final text, posted as the workflow wrote it.
+AS_WRITTEN_FOLLOW_UP = 'Ask a follow-up question about it here.'
+AS_WRITTEN_CUT_FOLLOW_UP = 'This is the start of the result. Open the run to see all of it, or ask a follow-up question about it here.'
 WORKFLOW_RUN_DELIVERY_FOLLOW_UP = (
     "I'll post the results here when the run finishes. You can also follow it in the workflow's "
     "run history in Workflows."
@@ -877,11 +881,17 @@ _FAILURE_REASONS = {
     'provider_quota_exceeded': 'the token quota is used up',
     'provider_rate_limited': 'the request limit was reached',
 }
-FAILURE_REASON_CODES = frozenset(_FAILURE_REASONS)
+# The run's own codes, which every page knows, and since 1.0.381 every code of the harness's table,
+# so a run says what it failed of and not only that it stopped.
+RUN_FAILURE_REASON_CODES = frozenset(_FAILURE_REASONS)
+FAILURE_REASON_CODES = RUN_FAILURE_REASON_CODES | frozenset(FAILURE_MESSAGES)
 
 
 def failure_reason_text(code):
-    return _FAILURE_REASONS.get(code, _FAILURE_REASONS['failed'])
+    """Why a run failed, as the end of a sentence: no first capital and no final period."""
+    if code in _FAILURE_REASONS or code not in FAILURE_MESSAGES:
+        return _FAILURE_REASONS.get(code, _FAILURE_REASONS['failed'])
+    return failure_clause(code)
 
 
 def delivery_note_text(kind, workflow_name, *, reason_code=None):
@@ -1137,6 +1147,8 @@ __all__ = (
     'TRIMMED_FALLBACK_CHARS',
     'EXCERPT_BUDGET_BYTES',
     'TRIMMED_FALLBACK_INTRO',
+    'AS_WRITTEN_CUT_FOLLOW_UP',
+    'AS_WRITTEN_FOLLOW_UP',
     'FALLBACK_QUESTION',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP_MANY',
@@ -1174,6 +1186,7 @@ __all__ = (
     'assemble_delivery_content',
     'delivery_note_text',
     'FAILURE_REASON_CODES',
+    'RUN_FAILURE_REASON_CODES',
     'failure_reason_text',
     'notice_workflow_name',
     'notice_title',

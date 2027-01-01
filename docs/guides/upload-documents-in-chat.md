@@ -10,11 +10,6 @@ audience: user
 
 Chat file upload adds a local file to the current conversation without first visiting a workspace document page. The upload starts automatically after you choose a file.
 
-{% include media.html type="video"
-                      title="Upload documents in chat walkthrough"
-                      poster="video-posters/guide-upload-documents-in-chat.png"
-                      capture="Recording planned. Show upload documents in chat end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use chat upload when you need to ask about a file in the moment: a PDF someone sent you, a spreadsheet you are checking, or a document that is not worth adding to a shared workspace yet. Use a workspace or File Sync source instead for material a team should reuse.
@@ -105,7 +100,7 @@ again, because a retry sends the file again.
 
 Files that SimpleChat refuses before sending, such as an unsupported type or a file over the size
 limit, do not show the agreement because they are never uploaded. See
-[V2 user agreement gate](../explanation/features/V2_USER_AGREEMENT_GATE.md) for how the gate works.
+[V2 user agreement gate](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/V2_USER_AGREEMENT_GATE.md) for how the gate works.
 
 ## Switching conversations in V2
 
@@ -126,6 +121,10 @@ Switching chats, removing a selection, and sending a message do not move or dele
 an already uploaded file. New chats start without the previous conversation's
 attachments. These unsent selections are kept in tab memory, not as drafts that
 survive a browser refresh.
+
+From version **1.0.337**, there is one exception. If you click **New chat** while a new chat's first
+message is still being sent, files and sources you added after pressing Send move to the new chat with
+your text. A file already uploaded into the first chat stays there, and a notice tells you.
 
 ## Answer an inline file question in V2
 

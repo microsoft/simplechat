@@ -31,6 +31,18 @@ const markers = [
     }],
 ];
 
+test('calls that found nothing are counted beside failed ones, never as failed', () => {
+    const activity = (key, status, outcome) => ({
+        step_type: 'agent_tool_call', activity: { activity_key: key, lane_key: 'agent', status, outcome },
+    });
+    const progress = buildLaneProgress([
+        activity('a', 'completed', 'not_found'), activity('b', 'completed', 'returned'), activity('c', 'completed'),
+        activity('d', 'failed', 'failed'),
+    ]);
+    assert.equal(progress.failedCount, 1);
+    assert.match(progress.summary, /^4\/4 .* \| 1 failed \| 1 found nothing/);
+});
+
 for (const [name, lane, thought] of markers) {
     test(`${name} claims its lane without drawing a live or saved card`, () => {
         for (const live of [true, false]) {

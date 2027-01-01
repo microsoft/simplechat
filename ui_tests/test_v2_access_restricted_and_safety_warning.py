@@ -3,6 +3,7 @@
 Browser coverage for the V2 Access restricted page and the safety warning dialog.
 Version: 0.261.297
 Implemented in: 0.261.297
+Updated for the current app (a focus re-read of bootstrap waits out the 15-second coalescing window): 1.0.336
 
 Serve the real built SPA through Playwright request interception with a closed API
 boundary. Check that a restricted user whose first call is refused lands on the Access
@@ -315,14 +316,18 @@ def test_failed_acknowledgment_keeps_the_warning(restriction_ui):
 
 
 def test_warnings_are_read_only_when_bootstrap_counts_some(restriction_ui):
-    restriction_ui.open("/v2/approvals")
     page = restriction_ui.page
+    # Coming back to the tab reads bootstrap again only when the last read is more than a few
+    # seconds old (bursts of focus events are coalesced), so the page's clock is controlled.
+    page.clock.install()
+    restriction_ui.open("/v2/approvals")
     expect(page.get_by_test_id("v2-approvals-page")).to_be_visible()
     expect(page.get_by_role("dialog", name="A warning from your administrators")).to_have_count(0)
     assert restriction_ui.pending_reads == 0
 
     # A warning sent while the tab was away shows when the reader comes back to it.
     restriction_ui.warnings = copy.deepcopy(WARNINGS[1:])
+    page.clock.fast_forward(16_000)
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     dialog = page.get_by_role("dialog", name="A warning from your administrators")
     expect(dialog.get_by_role("heading", name="Second warning")).to_be_visible()

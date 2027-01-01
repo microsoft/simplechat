@@ -9,6 +9,59 @@ WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE = (
     "Alert conditions could not be evaluated. Review the workflow model configuration or contact an administrator."
 )
 WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE = "No model evaluator was available for this run."
+WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE = "workflow_alert_evaluator_unavailable"
+# A model judged condition is judged on the whole of its scoped output or not at all (from 1.0.322).
+WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE = "workflow_alert_input_exceeds_model"
+WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_MESSAGE = (
+    "The run's output is longer than the alert model can read in one request, so this condition was not judged."
+)
+# An output text regex is searched over the whole text or not at all.
+WORKFLOW_ALERT_REGEX_TEXT_LIMIT_CODE = "workflow_alert_text_exceeds_regex_limit"
+WORKFLOW_ALERT_REGEX_TEXT_LIMIT_MESSAGE = (
+    "The output is longer than an output text pattern can search, so this condition was not checked."
+)
+# A record value condition is checked on every retained record of its task or not at all (from 1.0.333).
+WORKFLOW_ALERT_RECORDS_NONE_CODE = "workflow_alert_records_none"
+WORKFLOW_ALERT_RECORDS_NONE_MESSAGE = (
+    "The task did not calculate records from a spreadsheet in this run, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORDS_INCOMPLETE_CODE = "workflow_alert_records_incomplete"
+WORKFLOW_ALERT_RECORDS_INCOMPLETE_MESSAGE = (
+    "The task's calculated records are incomplete, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORD_FIELD_MISSING_CODE = "workflow_alert_record_field_missing"
+WORKFLOW_ALERT_RECORD_FIELD_MISSING_MESSAGE = (
+    "The task's calculated records have no field with this name, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_CODE = "workflow_alert_record_field_ambiguous"
+WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_MESSAGE = (
+    "The task calculated more than one set of records with this field, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_CODE = "workflow_alert_record_value_not_comparable"
+WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_MESSAGE = (
+    "The field's values cannot be compared with the rule's value, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORDS_UNAVAILABLE_CODE = "workflow_alert_records_unavailable"
+WORKFLOW_ALERT_RECORDS_UNAVAILABLE_MESSAGE = (
+    "The task's calculated records could not be opened, so this condition was not checked."
+)
+# Why a rule was not evaluated, as a closed list, with the reviewed sentence shown for each.
+WORKFLOW_ALERT_UNEVALUATED_MESSAGES = {
+    WORKFLOW_ALERT_EVALUATION_ERROR_CODE: WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE,
+    WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE: WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE,
+    WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE: WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_MESSAGE,
+    WORKFLOW_ALERT_REGEX_TEXT_LIMIT_CODE: WORKFLOW_ALERT_REGEX_TEXT_LIMIT_MESSAGE,
+    WORKFLOW_ALERT_RECORDS_NONE_CODE: WORKFLOW_ALERT_RECORDS_NONE_MESSAGE,
+    WORKFLOW_ALERT_RECORDS_INCOMPLETE_CODE: WORKFLOW_ALERT_RECORDS_INCOMPLETE_MESSAGE,
+    WORKFLOW_ALERT_RECORD_FIELD_MISSING_CODE: WORKFLOW_ALERT_RECORD_FIELD_MISSING_MESSAGE,
+    WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_CODE: WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_MESSAGE,
+    WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_CODE: WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_MESSAGE,
+    WORKFLOW_ALERT_RECORDS_UNAVAILABLE_CODE: WORKFLOW_ALERT_RECORDS_UNAVAILABLE_MESSAGE,
+}
+_REVIEWED_EVALUATION_ERRORS = {
+    WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE: WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE,
+    WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_MESSAGE: WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE,
+}
 _LEGACY_ERROR_PREFIX = "Alert condition could not be evaluated:"
 _RENDERED_FIELDS = ("message", "title", "alert_detail", "alert_summary", "trigger_reason")
 
@@ -63,11 +116,35 @@ def sanitize_workflow_alert_decision(decision):
         ]
     evaluation = cleaned.get("model_evaluation")
     if isinstance(evaluation, dict) and evaluation.get("error"):
-        if evaluation["error"] != WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE:
+        reviewed_code = _REVIEWED_EVALUATION_ERRORS.get(evaluation["error"])
+        if reviewed_code:
+            evaluation["error_code"] = reviewed_code
+        else:
             evaluation["error"] = WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE
             evaluation["error_code"] = WORKFLOW_ALERT_EVALUATION_ERROR_CODE
+    if "unevaluated_rules" in cleaned:
+        cleaned["unevaluated_rules"] = _project_unevaluated_rules(cleaned.get("unevaluated_rules"))
     _replace_rendered_reasons(cleaned, reasons)
     return cleaned
+
+
+def _project_unevaluated_rules(rules):
+    """Keep only rules with a reviewed reason code, with the reviewed sentence for that code."""
+    projected = []
+    for rule in rules if isinstance(rules, list) else []:
+        if not isinstance(rule, dict):
+            continue
+        code = rule.get("reason_code")
+        if code not in WORKFLOW_ALERT_UNEVALUATED_MESSAGES:
+            continue
+        projected.append({
+            "rule_id": str(rule.get("rule_id") or ""),
+            "rule_name": str(rule.get("rule_name") or ""),
+            "condition_type": str(rule.get("condition_type") or ""),
+            "reason_code": code,
+            "reason": WORKFLOW_ALERT_UNEVALUATED_MESSAGES[code],
+        })
+    return projected
 
 
 def sanitize_workflow_alert_record(record):

@@ -4,6 +4,7 @@
 Browser coverage for creating, editing and deleting Global Identities in V2 Admin Settings.
 Version: 0.261.448
 Implemented in: 0.261.448
+The offered authentication methods are waited for after each purpose change: 1.0.336
 
 Global Identities used to be a read-only list that sent an administrator to the classic admin page
 to change one. The section is now the identities workbench the workspaces use, bound to the admin
@@ -201,8 +202,11 @@ def test_a_new_identity_is_created_with_the_write_the_classic_editor_sends(globa
     # A File Sync identity is offered the file-sync methods, and never anonymous.
     editor.get_by_role("checkbox", name=re.compile("^File Sync")).check()
     editor.get_by_role("checkbox", name=re.compile("^Actions")).uncheck()
-    assert auth_options(ui) == ["Username and password", "Managed identity", "Client secret", "Connection string"]
+    file_sync_methods = ["Username and password", "Managed identity", "Client secret", "Connection string"]
+    expect(auth_method(ui).locator("option")).to_have_text(file_sync_methods)
     editor.get_by_role("checkbox", name=re.compile("^Actions")).check()
+    # The list changes back once both purposes are rendered; only then is it read.
+    expect(auth_method(ui).locator("option")).not_to_have_text(file_sync_methods)
     assert "Anonymous" not in auth_options(ui)
     editor.get_by_role("checkbox", name=re.compile("^File Sync")).uncheck()
     # Leaving File Sync made Username and password the selected method; an API key is what this one is.

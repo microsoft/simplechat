@@ -355,6 +355,8 @@ def test_a_finished_handoff_reads_its_report_through_exact_node_selectors():
     _same({key: value for key, value in result.items() if key not in {"descriptor", "excerpts"}}, {
         "partial": False, "output_count": 1, "saved_inputs": [], "truncated": False,
         "omitted_outputs": 0, "skipped_reports": 0, "analysis_only": False,
+        # Every read counts the saved analyses a chat plan was given as excerpts (1.0.313).
+        "analysis_excerpted": 0,
     }, "the result summary")
     _same(result["excerpts"], [{
         "label": "Board summary", "kind": "text", "final": True, "text": REPORT_TEXT, "truncated": False, "note": None,

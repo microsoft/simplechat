@@ -9,7 +9,7 @@ version: "0.261.450"
 
 <!-- action-slug: bitbucket -->
 
-## What this action does
+## What it does
 
 Supplies repository source and branch changes to an agent for code review.
 It supports self-hosted **Bitbucket Data Center** and **Bitbucket Cloud**.
@@ -18,6 +18,25 @@ merge branches, execute repository code, or clone repositories.
 
 Fixed/Implemented in version: **0.261.450**, recorded in
 `application/single_app/config.py`.
+
+## When to use it
+
+- **Choose it when** developers want an agent to review a branch's changes or explain code in an allowed repository.
+- **Choose something else when** you want the agent to push, comment, approve, or merge: the action only reads.
+
+## Example request
+
+> Review the changes on feature/payment-retry against main and point out anything risky.
+
+## What an admin sets up
+
+- The Bitbucket server or Cloud workspace, and the repositories the action may read.
+- Each person's own OAuth connection, or a token, username and password, or reusable identity.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Choose authentication
 
@@ -135,4 +154,3 @@ or reconnect; SimpleChat does not replay a possibly rotated refresh token.
 
 - [Personal action credentials]({{ '/guides/personal-action-credentials/' | relative_url }})
 - [Actions reference]({{ '/reference/actions/' | relative_url }})
-- [Bitbucket implementation details](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/BITBUCKET_REPOSITORY_ACTION.md)

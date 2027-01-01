@@ -3,6 +3,7 @@
 UI test for the V2 app-shell workflow run tracker in the real production SPA.
 Version: 0.261.251
 Implemented in: 0.261.251
+Updated for the current bootstrap refresh: a focus refresh within 15 seconds of the last read is skipped, so the failed-start test moves the page clock past it: 1.0.336
 
 This test ensures that the one run tracker the V2 app shell owns starts and stops at the right
 moments in the real built SPA, served from `application/single_app/static/v2` with every server
@@ -257,12 +258,17 @@ def test_the_tracker_stays_off_after_the_app_fails_to_start(tracker_ui):
     """A bootstrap refresh that succeeds behind the error page never starts the tracker."""
     ui = tracker_ui
     page = ui.page
+    # The page's clock is driven here: a focus refresh is skipped within 15 seconds of the last
+    # bootstrap read (App.tsx, FOCUS_REFRESH_MIN_INTERVAL_MS), so the test moves past that.
+    page.clock.install()
     ui.reject_next("GET", BOOTSTRAP_PATH, status=503)
     ui.load(CHAT_PATH)
     heading = page.get_by_role("heading", name="Could not start SimpleChat", exact=True)
     expect(heading).to_be_visible()
 
-    # The app refreshes its bootstrap when the window gains focus; that refresh succeeds here.
+    # The app refreshes its bootstrap when the window gains focus, once the last read is more
+    # than 15 seconds old; that refresh succeeds here.
+    page.clock.fast_forward(16_000)
     page.evaluate("() => window.dispatchEvent(new Event('focus'))")
     wait_for(page, lambda: len(ui.bootstrap_requests) >= 2, "The app never refreshed its bootstrap.")
     page.wait_for_timeout(1000)

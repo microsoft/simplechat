@@ -4,6 +4,8 @@ Production-SPA coverage for native V2 public workspace document browsing (M3A),
 management (M3B) and generated-artifact approval (M3C).
 Version: 0.261.347
 Implemented in: 0.261.132
+Updated for the current documents readiness gate: 1.0.336 (the bootstrap reports documents_available,
+without which the SPA offers no Upload, upload explanation or Documents composer control).
 A coded failure shows the server's sentence (apiClient), and an archive takes the server's
 name: 0.261.164
 The empty explorer and a refused change name this public workspace and who can change its
@@ -55,10 +57,11 @@ from ui_tests.fixtures.public_documents import (
     NUMERIC_SORT_FIELDS, PUBLIC_DOCUMENT_NOT_FOUND_ERROR, SORT_FIELDS, connect_options, document,  # noqa: F401
     public_documents_ui,
 )
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
 from ui_tests.fixtures.workspace_authoring import ORIGIN
 
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
 SCREENSHOTS = Path(os.environ.get(
     "SIMPLECHAT_UI_SCREENSHOTS", str(Path(__file__).parent / "artifacts" / "public-documents"),
 ))

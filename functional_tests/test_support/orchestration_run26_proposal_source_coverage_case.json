@@ -1,0 +1,33 @@
+{
+  "_about": "Run 26 (build 1.0.300) WF-05, WF-06 and WF-10 first turns: a workflow proposal and the compose step that explains it, as the app stored the plans. Document ids, handles, agent handles, names, file names and free text are replaced. document_handles are the server-side document handle records, taken from each approved workflow's reference_inputs. run26_source_coverage is what the plan carried before the fix.",
+  "WF-05": {
+    "selected_document_ids": ["document-1", "document-2", "document-3", "document-4", "document-5", "document-6", "document-7", "document-8"],
+    "file_names": {"document-1": "source-1.csv", "document-2": "source-2.csv", "document-3": "source-3.csv", "document-4": "source-4.csv", "document-5": "source-5.csv", "document-6": "source-6.csv", "document-7": "source-7.csv", "document-8": "source-8.csv"},
+    "steps": [
+      {"step_id": "propose_monthly_treasury_budget_workflow", "capability_id": "workflow_propose", "enabled": true, "arguments": {"blueprint": {"name": "<name>", "tasks": [{"title": "<title>", "instructions": "<instructions>", "inputs": [], "runner": {"type": "agent", "agent_ref": "agent-handle-1"}}, {"title": "<title>", "instructions": "<instructions>", "inputs": ["doc-handle-1", "doc-handle-2"], "runner": {"type": "model"}}], "trigger": {"day_of_month": 15, "frequency": "monthly", "time_of_day": "09:00", "timezone": "America/New_York", "type": "calendar"}}, "relation": {"kind": "new"}, "task_actions": [["openapi"], []]}},
+      {"step_id": "explain_proposal", "capability_id": "compose", "enabled": true, "arguments": {"content_intent": "substantive", "instruction": "<instruction>", "knowledge_basis": "general_knowledge", "response_policy": "available_information"}}
+    ],
+    "document_handles": {"doc-handle-1": {"document_id": "document-1", "scope_type": "personal", "scope_id": "owner-1"}, "doc-handle-2": {"document_id": "document-8", "scope_type": "personal", "scope_id": "owner-1"}},
+    "run26_source_coverage": {"selected_count": 8, "unused": ["document-1", "document-2", "document-3", "document-4", "document-5", "document-6", "document-7", "document-8"]}
+  },
+  "WF-06": {
+    "selected_document_ids": ["document-1", "document-2"],
+    "file_names": {"document-1": "source-1.md", "document-2": "source-2.csv"},
+    "steps": [
+      {"step_id": "propose_manual_site_plan_review", "capability_id": "workflow_propose", "enabled": true, "arguments": {"blueprint": {"name": "<name>", "tasks": [{"title": "<title>", "instructions": "<instructions>", "inputs": ["doc-handle-3", "doc-handle-4"], "runner": {"type": "agent", "agent_ref": "agent-handle-1"}}, {"title": "<title>", "instructions": "<instructions>", "inputs": ["doc-handle-3", "doc-handle-4"], "runner": {"type": "agent", "agent_ref": "agent-handle-1"}}, {"title": "<title>", "instructions": "<instructions>", "inputs": ["doc-handle-3", "doc-handle-4"], "runner": {"type": "model"}}], "trigger": {"type": "manual"}}, "relation": {"kind": "new"}, "task_actions": [[], [], []]}},
+      {"step_id": "summarize_workflow_proposal", "capability_id": "compose", "enabled": true, "arguments": {"content_intent": "substantive", "instruction": "<instruction>", "knowledge_basis": "general_knowledge", "response_policy": "available_information"}}
+    ],
+    "document_handles": {"doc-handle-3": {"document_id": "document-1", "scope_type": "personal", "scope_id": "owner-1"}, "doc-handle-4": {"document_id": "document-2", "scope_type": "personal", "scope_id": "owner-1"}},
+    "run26_source_coverage": {"selected_count": 2, "unused": ["document-1", "document-2"]}
+  },
+  "WF-10": {
+    "selected_document_ids": ["document-1", "document-2"],
+    "file_names": {"document-1": "source-1.md", "document-2": "source-2.csv"},
+    "steps": [
+      {"step_id": "propose_orbit1_post_contact_review", "capability_id": "workflow_propose", "enabled": true, "arguments": {"blueprint": {"name": "<name>", "tasks": [{"title": "<title>", "instructions": "<instructions>", "inputs": ["doc-handle-5", "doc-handle-6"], "runner": {"type": "agent", "agent_ref": "agent-handle-1"}}, {"title": "<title>", "instructions": "<instructions>", "inputs": [], "runner": {"type": "model"}}], "trigger": {"type": "manual"}}, "task_actions": [["other"], []]}},
+      {"step_id": "explain_proposal", "capability_id": "compose", "enabled": true, "arguments": {"content_intent": "substantive", "instruction": "<instruction>", "knowledge_basis": "general_knowledge", "response_policy": "available_information"}}
+    ],
+    "document_handles": {"doc-handle-5": {"document_id": "document-1", "scope_type": "personal", "scope_id": "owner-1"}, "doc-handle-6": {"document_id": "document-2", "scope_type": "personal", "scope_id": "owner-1"}},
+    "run26_source_coverage": {"selected_count": 2, "unused": ["document-1", "document-2"]}
+  }
+}

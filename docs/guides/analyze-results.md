@@ -20,11 +20,9 @@ The Sources placement was implemented in version: **0.261.424**, tracked in
 `application/single_app/config.py`. A compact warning remains visible when an
 analysis is partial, pending, not validated, invalid, or unavailable.
 
-{% include media.html id="slide-analyze-and-compare" %}
-
-The illustration contrasts reviewing selected documents with comparing a
-baseline and targets. This guide concerns retained Analyze findings: opening
-or discussing them is not a new Analyze or Compare pass. For the comparison
+Analyze reviews the documents you select; Compare checks targets against a
+baseline. This guide covers saved Analyze findings: opening or discussing them
+doesn't run a new Analyze or Compare pass. For the comparison
 capability, see [Document Compare]({{ '/features/document-compare/' | relative_url }}).
 
 Implemented in version: **0.261.109**. Application version alignment is tracked in

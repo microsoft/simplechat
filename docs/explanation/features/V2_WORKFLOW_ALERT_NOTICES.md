@@ -90,6 +90,9 @@ count suggests something changed:
 - When the count rises. A read asked for while another is on its way runs as soon
   as that one lands, because the earlier read may have left before the new alert
   was written.
+- On the count read that follows a read, dismissal or acknowledgment made in this
+  tab, while anything is unread. Each of those lowers the unread count, so an alert
+  that arrives at the same moment puts the count back where it was without a rise.
 - On every poll while the count is at the server's cap of 10, where a new alert
   can't raise it. Otherwise there is one safety read at most every five minutes.
 - When the count falls while an alert is waiting or showing and the card didn't

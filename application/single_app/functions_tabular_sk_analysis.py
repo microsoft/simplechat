@@ -41,6 +41,30 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
 
 TABULAR_SK_ANALYSIS_MAX_CHARS = 100000
 TABULAR_SK_MAX_INVOCATIONS_PER_REQUEST = 24
+# Earlier turns given to the table step: the most recent messages, each bounded.
+TABULAR_EARLIER_TURN_MESSAGE_LIMIT = 8
+TABULAR_EARLIER_TURN_MESSAGE_CHARS = 6000
+
+
+def bounded_earlier_turns(earlier_turns):
+    """The conversation's earlier user and assistant messages the table step reads, bounded.
+
+    A follow-up such as "put the exceptions in a CSV" names nothing the table can be filtered by
+    on its own. Before 1.0.319 the table step was asked the bare current message with no
+    conversation (run 26, NASA-02 turn 3) and returned the one unusual row of the only table it
+    held, which was not what "the exceptions" referred to.
+    """
+    bounded = []
+    for message in list(earlier_turns or [])[-TABULAR_EARLIER_TURN_MESSAGE_LIMIT:]:
+        if not isinstance(message, dict) or message.get('role') not in ('user', 'assistant'):
+            continue
+        content = str(message.get('content') or '').strip()
+        if not content:
+            continue
+        if len(content) > TABULAR_EARLIER_TURN_MESSAGE_CHARS:
+            content = f"{content[:TABULAR_EARLIER_TURN_MESSAGE_CHARS]}... [truncated]"
+        bounded.append({'role': message['role'], 'content': content})
+    return bounded
 
 
 def build_tabular_fact_memory_messages(
@@ -2840,6 +2864,7 @@ def build_tabular_activity_payload(invocation_or_start, state):
         'lane_label': 'Tabular',
         'plugin_name': plugin_name,
         'function_name': function_name,
+        'outcome': getattr(invocation_or_start, 'outcome', None),
     }
 
     filename = parameters.get('filename')
@@ -3414,8 +3439,12 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                                    tabular_file_contexts=None,
                                    thought_callback=None,
                                    model_context=None,
-                                   token_usage_callback=None):
+                                   token_usage_callback=None,
+                                   earlier_turns=None):
     """Run lightweight SK with tabular analysis and attachment follow-up support.
+
+    ``earlier_turns`` are the conversation's earlier user and assistant messages; they come
+    before the question so it is read as the follow-up it is (``bounded_earlier_turns``).
 
     Creates a temporary Kernel with TabularProcessingPlugin plus document-search
     helpers for attachment-backed rows, uses the same chat model as the user's
@@ -4109,6 +4138,12 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                 enabled=fact_memory_enabled,
             ):
                 chat_history.add_system_message(system_message['content'])
+
+            for earlier_message in bounded_earlier_turns(earlier_turns):
+                if earlier_message['role'] == 'user':
+                    chat_history.add_user_message(earlier_message['content'])
+                else:
+                    chat_history.add_assistant_message(earlier_message['content'])
 
             chat_history.add_user_message(
                 f"Analyze the tabular data to answer: {user_question}\n"
@@ -4850,7 +4885,8 @@ async def run_tabular_analysis_with_multi_file_support(user_question, tabular_fi
                                                        tabular_file_contexts=None,
                                                        thought_callback=None,
                                                        model_context=None,
-                                                       token_usage_callback=None):
+                                                       token_usage_callback=None,
+                                                       earlier_turns=None):
     """Run deterministic multi-file helpers first, then fall back to the SK planner."""
     analysis_file_contexts = normalize_tabular_file_contexts_for_analysis(
         tabular_filenames=tabular_filenames,
@@ -4898,6 +4934,7 @@ async def run_tabular_analysis_with_multi_file_support(user_question, tabular_fi
         thought_callback=thought_callback,
         model_context=model_context,
         token_usage_callback=token_usage_callback,
+        earlier_turns=earlier_turns,
     )
 
 
@@ -4910,7 +4947,8 @@ async def run_tabular_analysis_with_thought_tracking(user_question, tabular_file
                                                      thought_tracker=None,
                                                      live_thought_callback=None,
                                                      model_context=None,
-                                                     token_usage_callback=None):
+                                                     token_usage_callback=None,
+                                                     earlier_turns=None):
     """Run tabular analysis while streaming/persisting live tool thoughts when available."""
     plugin_logger = get_plugin_logger()
     callback_key = None
@@ -4970,6 +5008,7 @@ async def run_tabular_analysis_with_thought_tracking(user_question, tabular_file
             thought_callback=tabular_progress_callback,
             model_context=model_context,
             token_usage_callback=token_usage_callback,
+            earlier_turns=earlier_turns,
         )
 
         if callable(tabular_progress_callback):

@@ -4,6 +4,7 @@
 Browser coverage for the V2 Control Center dashboard.
 Version: 0.261.519
 Implemented in: 0.261.279
+Stacked-bar drill-through finds the remounted chart afresh after going back: 1.0.336
 
 Validates the dashboard's sections and plain-language definitions, named rankings, token
 filters that sit inside (and only change) the Token usage section, capability-aware
@@ -418,18 +419,22 @@ def test_admin_links_and_chart_drillthrough_follow_capabilities_and_filters(admi
     # A click on one segment of a stacked bar opens that series, not the first one at that date.
     page.go_back()
     uploads = ui.section("Conversations and documents").get_by_role("img", name=re.compile(r"^Daily document uploads"))
-    uploads.scroll_into_view_if_needed()
-    page.wait_for_function("""() => {
+    # Going back mounts the charts again, more than once while the data arrives, so a held
+    # element (scroll_into_view_if_needed) can be detached. The segment is read in one polled
+    # step, once the same chart has been there on two polls in a row; the click finds the
+    # canvas afresh.
+    segment = page.wait_for_function("""() => {
         const canvas = [...document.querySelectorAll('canvas')]
             .find((item) => (item.getAttribute('aria-label') || '').startsWith('Daily document uploads'));
-        return Boolean(canvas && window.Chart && window.Chart.getChart(canvas));
-    }""")
-    segment = page.evaluate("""() => {
-        const canvas = [...document.querySelectorAll('canvas')]
-            .find((item) => (item.getAttribute('aria-label') || '').startsWith('Daily document uploads'));
-        const bar = window.Chart.getChart(canvas).getDatasetMeta(1).data[2].getProps(['x', 'y', 'base'], true);
+        const chart = canvas && window.Chart && window.Chart.getChart(canvas);
+        const point = chart && chart.getDatasetMeta(1).data[2];
+        const settled = Boolean(point) && window.__uploadsChart === chart;
+        window.__uploadsChart = chart || null;
+        if (!settled) return false;
+        canvas.scrollIntoView({ block: 'center' });
+        const bar = point.getProps(['x', 'y', 'base'], true);
         return { x: bar.x, y: (bar.y + bar.base) / 2 };
-    }""")
+    }""", polling=250).json_value()
     uploads.click(position=segment)
     expect(page).to_have_url(re.compile(r"activity_type=document_creation"))
     query = parse_qs(urlsplit(page.url).query)

@@ -2,7 +2,7 @@
 # test_v2_workflow_activity.py
 """
 Functional test for the V2 Workflow Activity page (/v2/workflow-activity).
-Version: 1.0.296
+Version: 1.0.322
 Implemented in: 0.261.448
 
 This test ensures the V2 page is what the classic `/workflow-activity` page is, in React: it takes the
@@ -382,9 +382,33 @@ def _snapshots():
     conversation_only = build_workflow_activity_snapshot(
         conversation={"id": conversation_id, "title": "Workflow: Security Events", "chat_type": "workflow"},
     )
+    # A run whose model judged rule was not judged: the decision as the runner saves it (from 1.0.322),
+    # without the reviewed sentence, which the server's projection adds.
+    alert_not_checked = build_workflow_activity_snapshot(
+        run_record={
+            "id": "run-alert", "workflow_id": workflow_id, "workflow_name": "Security Events", "status": "completed",
+            "success": True, "started_at": "2025-01-05T00:00:00+00:00", "conversation_id": conversation_id,
+            "alert_decision": {
+                "should_alert": False, "mode": "rules", "matched_rules": [],
+                "summary": "No alert rule matched this run; 2 rules were not checked.",
+                "unevaluated_rules": [{
+                    "rule_id": "m1", "rule_name": "Occupancy over 90 percent", "condition_type": "model_evaluation",
+                    "reason_code": "workflow_alert_input_exceeds_model",
+                }, {
+                    "rule_id": "r1", "rule_name": "Occupancy field", "condition_type": "record_value",
+                    "reason_code": "workflow_alert_record_field_missing",
+                }],
+                "model_evaluation": {"state": "not_judged", "rule_ids": ["m1"], "skipped_rule_ids": [],
+                                     "error_code": "workflow_alert_input_exceeds_model"},
+            },
+        },
+        workflow={"id": workflow_id, "name": "Security Events"},
+        conversation={"id": conversation_id, "title": "Workflow: Security Events", "chat_type": "workflow"},
+        thoughts=[],
+    )
     return {
         "finished": finished, "running": running, "withAction": with_action,
-        "legacy": legacy, "conversationOnly": conversation_only,
+        "legacy": legacy, "conversationOnly": conversation_only, "alertNotChecked": alert_not_checked,
     }
 
 

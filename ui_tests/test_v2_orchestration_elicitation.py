@@ -7,6 +7,7 @@ Rich answers implemented in: 0.261.096
 Single orchestration contract updated in: 0.261.139
 Focus flow and reviewed submission updated in: 0.261.411
 A suggested list collects its minimum, one own answer per line: 1.0.224
+Checks wait for the card's scheduled render and for a click's result: 1.0.336
 
 When the planner cannot plan without more from the user it returns an elicitation -- a flat
 JSON-Schema object of primitives -- instead of a plan. The card renders it as a short, paged
@@ -33,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 import harness_build as hb  # noqa: E402
+from playwright.sync_api import expect  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -208,7 +210,7 @@ def test_enum_renders_as_a_choice_and_text_as_a_box():
         assert len(shape["radioNames"]) == 1, "the enum must remain one radio group"
         assert page.get_by_role("textbox", name="Additional details for Tone (optional)").count() == 0
         page.get_by_role("button", name="Add context or a file (optional)", exact=True).click()
-        assert page.get_by_role("textbox", name="Additional details for Tone (optional)").count() == 1
+        expect(page.get_by_role("textbox", name="Additional details for Tone (optional)")).to_have_count(1)
         assert shape["optionText"] == ["formal", "casual", "playful"], shape["optionText"]
         print("  ok  the enum is a radio group and the string is a text box")
         return True
@@ -271,7 +273,8 @@ def test_paging_next_back_and_finish():
                 "() => document.querySelector('#mount-a [aria-label^=\"Question page\"]').innerText.trim()"
             )
 
-        # Page 1: the text field, a Next submit, and no Back yet.
+        # Page 1: the text field, a Next submit, and no Back yet. Wait for the scheduled mount first.
+        expect(page.locator('#mount-a [aria-label^="Question page"]')).to_have_text("1/3")
         assert indicator() == "1/3", f"expected page 1 of 3, saw {indicator()}"
         assert page.inner_text(submit).strip() == "Next"
         assert page.get_by_role("textbox", name="Topic", exact=True).count() == 1
@@ -418,7 +421,8 @@ def test_a_suggested_list_collects_its_minimum_one_line_each():
             },
         }
         page.evaluate(_SEED_ELICITATION, {"conv": conv, "turn": turn, "elicitation": elicitation})
-        assert "Give 3 answers." in page.inner_text("#mount-a"), "the list must say how many answers it takes"
+        # The harness mounts with a scheduled render: wait for it before reading the card.
+        expect(page.locator("#mount-a"), "the list must say how many answers it takes").to_contain_text("Give 3 answers.")
         submit = "#mount-a button[type='submit']"
         page.get_by_role("checkbox", name="N7-PO11").check()
         page.get_by_role("checkbox", name="Write my own").check()
@@ -431,7 +435,7 @@ def test_a_suggested_list_collects_its_minimum_one_line_each():
             timeout=5000,
         )
         page.click(submit)
-        assert "N7-PO11, N7-PO13, N7-PO14" in page.inner_text("#mount-a"), page.inner_text("#mount-a")
+        expect(page.locator("#mount-a")).to_contain_text("N7-PO11, N7-PO13, N7-PO14")
         print("  ok  one suggestion and two own lines made the three answers")
         return True
     except Exception as exc:  # noqa: BLE001
@@ -450,6 +454,10 @@ PAGE_TESTS = [
     test_accepting_carries_the_answer,
     test_a_suggested_list_collects_its_minimum_one_line_each,
 ]
+
+# Under pytest these fixtures do what main() does: one harness page, reset before each page
+# check, set as _PAGE for its duration.
+hb.script_page_fixtures(globals(), required=True, fail_on_page_errors=True)
 
 
 def main():

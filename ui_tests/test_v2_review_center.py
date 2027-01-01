@@ -3,6 +3,7 @@
 Browser coverage for the V2 admin Review center.
 Version: 0.261.298
 Implemented in: 0.261.298
+Updated for the current editor (the record changes elsewhere only after the editor's own read): 1.0.336
 
 Serve the real built SPA through Playwright request interception with a closed API
 boundary. Check that each role sees only the Review center sections it may open, with a
@@ -472,7 +473,11 @@ def test_editor_guards_unsaved_changes_and_returns_to_the_same_list(review_ui):
     })
 
     # A record that changed underneath the editor is reloaded rather than overwritten.
-    page.get_by_test_id("v2-feedback-open-editor").click()
+    # The editor reads the record when it opens; it changes elsewhere only after that read.
+    with page.expect_response(lambda response: urlsplit(response.url).path == "/feedback/review/fb-3"
+                              and response.request.method == "GET"):
+        page.get_by_test_id("v2-feedback-open-editor").click()
+    expect(page.get_by_test_id("v2-feedback-editor-analysis")).to_have_value("Looked into it.")
     review_ui.feedback[2]["etag"] = "changed-elsewhere"
     page.get_by_test_id("v2-feedback-editor-analysis").fill("Second look.")
     page.get_by_role("button", name="Save review").click()

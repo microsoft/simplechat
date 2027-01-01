@@ -1,0 +1,95 @@
+# Questions about workflows.
+#
+# Fields:
+#   id:     anchor for the question on the FAQ page
+#   q:      the question, as a person would ask it
+#   a:      the answer, in Markdown; put links in `links`, not in the text
+#   links:  optional list of {title, url} for where to go next
+#   image:  optional path under docs/images/, with image_alt
+#   pages:  URLs of pages that show this question under "Questions about this"
+
+- id: who-can-create-workflows
+  q: Who can create workflows?
+  a: >-
+    Personal workflows need **Enable Personal Workflows**, and the
+    `WorkflowUser` app role when an admin requires it. Group workflows need
+    **Enable Group Workflows**, and the group must be assigned when assignment
+    is required. In a group, Owners and Admins author workflows, or only
+    Owners when Workspaces settings restrict it.
+  links:
+    - { title: "Workflow settings", url: /admin/workflow/ }
+  pages:
+    - /admin/workflow/
+    - /guides/create-a-workflow/
+    - /guides/how-workflows-work/
+
+- id: scheduled-run-needs-no-browser
+  q: Does a scheduled workflow need me to keep SimpleChat open?
+  a: >-
+    No. Scheduled runs happen in the background on the server, under the
+    access of the person the workflow runs for. If a run is still waiting for
+    a person when the next scheduled time comes, another run doesn't start on
+    top of it.
+  links:
+    - { title: "How workflows work", url: /guides/how-workflows-work/ }
+  pages:
+    - /guides/how-workflows-work/
+    - /guides/trigger-a-workflow/
+
+- id: editing-a-running-workflow
+  q: If I edit a workflow while it's running, does the run change?
+  a: >-
+    No. Each run freezes the workflow's definition when it starts, so your
+    edit applies from the next run. Progress is saved as the run goes, so a
+    restart doesn't lose finished work either.
+  links:
+    - { title: "How workflows work", url: /guides/how-workflows-work/ }
+  pages:
+    - /guides/how-workflows-work/
+    - /guides/create-a-workflow/
+
+- id: why-is-my-run-waiting
+  q: Why is my workflow run waiting?
+  a: >-
+    A run pauses for a person when a task needs approval, when the
+    Microsoft 365 Run as account has to approve a changed revision, or when
+    an interrupted run asks you to check whether an outside action already
+    happened before it retries. Open the run in its history to see which.
+  links:
+    - { title: "Continue a durable run", url: /guides/trigger-a-workflow/#continue-a-durable-run }
+  pages:
+    - /guides/how-workflows-work/
+    - /guides/trigger-a-workflow/
+    - /guides/view-workflow-activity/
+
+- id: turn-a-chat-request-into-a-workflow
+  q: Can I turn something I asked in chat into a workflow?
+  a: >-
+    Yes, with Orchestrate, where your admins allow it. A plan can propose a
+    personal workflow for recurring work on a card you approve, and you can
+    save a finished plan to repeat on a schedule. A plan can also start one of
+    your saved workflows, or hand work too large for one plan to a one-time
+    workflow. Each of these is a separate admin setting, off by default.
+  links:
+    - { title: "Repeat a chat plan on a schedule", url: /guides/create-a-workflow/#repeat-a-chat-plan-on-a-schedule }
+    - { title: "Orchestration capabilities", url: /admin/orchestration/#chat-orchestration-capabilities-section }
+  pages:
+    - /guides/how-workflows-work/
+    - /guides/create-a-workflow/
+    - /guides/how-orchestrate-works/
+    - /admin/orchestration/
+
+- id: where-do-workflow-results-go
+  q: Where do a workflow's results go?
+  a: >-
+    Where its author chose: run history only, a new results conversation for
+    each run, or delivery by a task or agent. Alerts can add a bell
+    notification or pop-up. For your personal workflows, **Ask in chat** lets
+    you ask about one run's saved result.
+  links:
+    - { title: "Choose where results appear", url: /guides/create-a-workflow/#choose-where-results-appear }
+    - { title: "Ask about workflow results", url: /guides/ask-about-workflow-results/ }
+  pages:
+    - /guides/how-workflows-work/
+    - /guides/ask-about-workflow-results/
+    - /admin/workflow/

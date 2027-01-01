@@ -1,6 +1,6 @@
 // AgentInstructionsFields.tsx
 
-import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { ActionConfiguration, AgentConfiguration } from '../../lib/workspaceAuthoring';
 import { AGENT_INPUT_CLASS, agentText, clearAgentDraftFields } from '../../lib/workspaceAgentAuthoring';
@@ -33,6 +33,8 @@ export function AgentInstructionsFields({
     const [dismissed, setDismissed] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);
     const [confirmReplace, setConfirmReplace] = useState(false);
+    // Where the caret goes once an inserted reference is in the instructions.
+    const [insertedCursor, setInsertedCursor] = useState<number | null>(null);
     const menuId = useId();
     const mentions = useMemo(() => agentMentions(draft, actions, catalog), [draft, actions, catalog]);
     const trigger = focused && !dismissed ? agentMentionTrigger(draft.instructions, cursor) : null;
@@ -51,11 +53,23 @@ export function AgentInstructionsFields({
         setDraft((current) => ({ ...current, instructions: nextText }));
         setDismissed(true);
         setCursor(nextCursor);
-        requestAnimationFrame(() => {
-            textarea.current?.focus();
-            textarea.current?.setSelectionRange(nextCursor, nextCursor);
-        });
+        setInsertedCursor(nextCursor);
     };
+
+    // The caret is placed after the inserted reference in the same commit that writes it, not on a
+    // later frame, and only while the keyboard is still on the instructions or their suggestions (or
+    // was dropped with a clicked suggestion): a field the reader has moved to keeps the keyboard.
+    useLayoutEffect(() => {
+        if (insertedCursor === null) return;
+        setInsertedCursor(null);
+        const element = textarea.current;
+        if (!element) return;
+        const active = document.activeElement;
+        const menu = document.getElementById(menuId);
+        if (active && active !== document.body && active !== element && !menu?.contains(active)) return;
+        element.focus();
+        element.setSelectionRange(insertedCursor, insertedCursor);
+    }, [insertedCursor, menuId]);
 
     const generate = async () => {
         if (draft.agent_type !== 'local' || readOnly) return;

@@ -5,6 +5,7 @@ Version: 1.0.224
 Implemented in: 0.261.411
 A question the content check withheld shows the notice and Cancel, never a form: 1.0.195
 A suggested list's own answers are one per line, labelled "Your answers for": 1.0.224
+Step checks wait for the render they read: 1.0.336
 Drives shipped components and transports with closed local API fixtures.
 """
 
@@ -13,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestration"))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
@@ -108,12 +110,12 @@ def test_focus_flow_reviews_all_answers_before_one_submit(mobile, dark, playwrig
         region.get_by_role("checkbox", name="Write my own", exact=True).check()
         region.get_by_label("Your answers for What should it emphasize?").fill("Costs")
         region.get_by_role("button", name="Back", exact=True).click()
-        assert region.get_by_label("Your answer for Who is this for?").input_value() == "Partners"
+        expect(region.get_by_label("Your answer for Who is this for?")).to_have_value("Partners")
         region.get_by_role("button", name="Next", exact=True).click()
         region.get_by_role("button", name="Next", exact=True).click()
         region.get_by_role("radio", name="Brief", exact=True).check()
         region.get_by_role("button", name="Review answers", exact=True).click()
-        assert region.get_by_role("heading", name="Review your answers").count() == 1
+        expect(region.get_by_role("heading", name="Review your answers")).to_have_count(1)
         assert "Partners" in region.inner_text() and "Costs" in region.inner_text()
         before = page.evaluate("window.__inputCalls.filter(call => call.body)")
         assert before == [], "step navigation must not send answers or invoke a model"
@@ -151,7 +153,7 @@ def test_failed_submission_keeps_review_and_custom_draft(playwright, connect_opt
         region.get_by_role("button", name="Use these answers", exact=True).click()
         region.get_by_role("alert").wait_for()
         region.get_by_role("button", name="Edit Who is this for?", exact=True).click()
-        assert region.get_by_label("Your answer for Who is this for?").input_value() == "Partners"
+        expect(region.get_by_label("Your answer for Who is this for?")).to_have_value("Partners")
 
 
 def test_required_boolean_has_an_explicit_no_answer(playwright, connect_options):
@@ -168,10 +170,11 @@ def test_required_boolean_has_an_explicit_no_answer(playwright, connect_options)
             }});
         }""")
         region = page.get_by_role("region", name="Follow-up questions")
-        assert region.get_by_role("button", name="Review answers", exact=True).is_disabled()
+        expect(region.get_by_role("button", name="Review answers", exact=True)).to_be_disabled()
         region.get_by_role("radio", name="No", exact=True).check()
         region.get_by_role("button", name="Review answers", exact=True).click()
-        assert region.get_by_text("No", exact=True).count() == 1
+        expect(region.get_by_role("heading", name="Review your answers")).to_be_visible()
+        expect(region.get_by_text("No", exact=True)).to_have_count(1)
 
 
 def test_late_question_from_another_sign_in_is_not_adopted(playwright, connect_options):

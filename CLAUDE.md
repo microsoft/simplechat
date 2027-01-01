@@ -8,6 +8,7 @@ SimpleChat is a Flask web application using Azure Cosmos DB, Azure AI Search, an
 - Place imports at the top, after the module docstring (exceptions must be documented)
 - Use 4-space indentation, never tabs
 - Use `log_event` from `functions_appinsights.py` for logging instead of `print()`
+- Import only from your module's band or a lower one, with no cycle, counting imports inside functions (bands in `functional_tests/import_layers.json`; `test_import_layering.py` enforces it and has no allow-list). Fix an upward import by moving the code down, passing it in as an argument, or a `platform_hooks` startup hook
 
 ## Code Style — JavaScript
 

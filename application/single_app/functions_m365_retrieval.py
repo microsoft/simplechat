@@ -46,6 +46,7 @@ from functions_m365_operations import (
     get_m365_action_definition,
     get_m365_enabled_function_names,
     get_m365_function_definitions,
+    m365_typed_result,
     normalize_m365_action_config,
 )
 from functions_m365_transport import (
@@ -1513,6 +1514,10 @@ class M365FilePlugin(BasePlugin):
         )
 
     def _invocation_error(self, operation, exc, *, provider="graph"):
+        # Typed as a failed call for every route, as other Microsoft 365 errors are (1.0.329).
+        return m365_typed_result(self._invocation_error_result(operation, exc, provider=provider))
+
+    def _invocation_error_result(self, operation, exc, *, provider="graph"):
         if isinstance(exc, M365PolicyError):
             log_m365_failure(exc.code, source=self._operations.source, operation=operation)
             return {

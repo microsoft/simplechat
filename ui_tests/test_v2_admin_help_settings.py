@@ -20,6 +20,10 @@ registration badge do what the classic page does, in the V2 design language:
 - The Registered/Unregistered badge registers the deployment.
 
 Nothing is written to live settings, and unexpected requests fail the test.
+
+Updated for the current Latest Features catalogues: 1.0.336 (the user count is
+derived from the catalogue, the v1.0.0 admin release leads with Scale and Backup
+& Recovery, and the Send Feedback card now sits in the collapsed previous release).
 """
 
 import re
@@ -47,6 +51,10 @@ HELP_SECTIONS = {
     ),
 }
 ARTIFACTS = "v2_admin_help"
+# The newest admin announcement with a shortcut to a tab outside this V2 group.
+CURRENT_ADMIN_FEATURE = "Scale and Backup & Recovery in the Modern Interface"
+# Announcements hidden from users by default.
+DEFAULT_HIDDEN_USER_FEATURES = ("deployment", "redis_key_vault")
 
 # Chromium has no mail handler in the test browser, so opening a draft logs this.
 MAILTO_LAUNCH_ERROR = re.compile(r"Failed to launch 'mailto:")
@@ -174,14 +182,16 @@ def test_user_facing_choices_preview_and_save_a_full_map(help_ui):
     publication = card.get_by_test_id("latest-features-publication")
     expect(publication).to_contain_text("Not published yet")
     expect(publication).to_contain_text("The Support menu is off")
-    expect(card.get_by_text("77 of 79 shared", exact=True)).to_be_visible()
+    total = sum(len(group["features"]) for group in help_ui._latest_features_payload()["user"])
+    shared = total - len(DEFAULT_HIDDEN_USER_FEATURES)
+    expect(card.get_by_text(f"{shared} of {total} shared", exact=True)).to_be_visible()
 
     first = help_ui._latest_features_payload()["user"][0]["features"][0]
     checkbox = card.get_by_role("checkbox", name=first["title"])
     expect(checkbox).to_be_checked()
     checkbox.uncheck()
     expect(card.get_by_text("Hidden from users").first).to_be_visible()
-    expect(card.get_by_text("76 of 79 shared", exact=True)).to_be_visible()
+    expect(card.get_by_text(f"{shared - 1} of {total} shared", exact=True)).to_be_visible()
 
     card.get_by_role("button", name=f"Preview for {first['title']}").click()
     expect(card.get_by_text("Steps users are given").first).to_be_visible()
@@ -195,7 +205,7 @@ def test_user_facing_choices_preview_and_save_a_full_map(help_ui):
     page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_role("button", name="Save changes")).to_have_count(0)
     saved = help_ui.patches[-1]["support_latest_features_visibility"]
-    assert len(saved) == 79, f"The saved map should name every announcement, got {len(saved)}"
+    assert len(saved) == total, f"The saved map should name every announcement, got {len(saved)}"
     assert saved[first["id"]] is False
     assert saved["deployment"] is False and saved["redis_key_vault"] is False
 
@@ -210,15 +220,17 @@ def test_admin_latest_features_card_and_shortcuts(help_ui):
     expect(page.get_by_role("button", name=re.compile(r"^Help\s*New$"))).to_be_visible()
     card = _region(page, "Admin Latest Features")
     expect(card.get_by_text("New", exact=True)).to_be_visible()
-    expect(card.get_by_text("Enterprise Data Management: Backup, Restore & Migration", exact=True)).to_be_visible()
+    expect(card.get_by_text(CURRENT_ADMIN_FEATURE, exact=True)).to_be_visible()
     expect(card.get_by_text("Custom Pages Administration", exact=True)).to_have_count(0)
 
-    card.get_by_role("button", name="Details for Enterprise Data Management: Backup, Restore & Migration").click()
+    card.get_by_role("button", name=f"Details for {CURRENT_ADMIN_FEATURE}").click()
     expect(card.get_by_text("Rollout notes").first).to_be_visible()
     backup = card.get_by_role("link", name=re.compile(r"^Open Backup"))
     expect(backup).to_have_attribute("href", "/admin/settings?ui=classic#backup")
 
+    # The Send Feedback shortcut is in the previous release, collapsed by default.
     title = "Feedback & Safety Violation Archive / Delete Lifecycle"
+    card.get_by_role("button", name=re.compile(r"^Previous Release Features")).click()
     card.get_by_role("button", name=f"Details for {title}").click()
     card.get_by_role("button", name="Open Send Feedback").click()
     expect(page.get_by_role("heading", name="Overview", level=2)).to_be_focused()
@@ -226,9 +238,7 @@ def test_admin_latest_features_card_and_shortcuts(help_ui):
     # A search finds an announcement by its content and opens its release.
     page.get_by_role("searchbox", name="Search settings").fill("Custom Pages Administration")
     expect(card.get_by_text("Custom Pages Administration", exact=True)).to_be_visible()
-    expect(
-        card.get_by_text("Enterprise Data Management: Backup, Restore & Migration", exact=True)
-    ).to_have_count(0)
+    expect(card.get_by_text(CURRENT_ADMIN_FEATURE, exact=True)).to_have_count(0)
     assert help_ui.latest_features_requests == 1, "The catalogues are fetched once per page load."
 
 
@@ -265,7 +275,7 @@ def test_help_group_fits_every_width_and_theme(help_ui, theme, width):
 
     _region(page, "Support").get_by_text("Enable Support Menu for End Users", exact=True).click()
     card = _region(page, "Admin Latest Features")
-    card.get_by_role("button", name="Details for Enterprise Data Management: Backup, Restore & Migration").click()
+    card.get_by_role("button", name=f"Details for {CURRENT_ADMIN_FEATURE}").click()
     user_card = _region(page, "User-Facing Latest Features")
     first = help_ui._latest_features_payload()["user"][0]["features"][0]
     user_card.get_by_role("button", name=f"Preview for {first['title']}").click()

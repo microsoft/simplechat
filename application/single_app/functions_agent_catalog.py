@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from config import cosmos_activity_logs_container
 from functions_action_catalog import resolve_current_user_groups
+from functions_agent_scope import get_agent_governance_check
 from functions_appinsights import log_event
 from functions_assigned_knowledge import get_agent_assigned_knowledge
 from functions_global_actions import get_global_actions
@@ -71,17 +72,8 @@ def is_chat_agent_allowed_by_governance(
     """Return whether the current user may invoke this catalog agent in chat."""
     resolved_scope_type = str(scope_type or agent.get("scope_type") or "personal").strip().lower()
     try:
-        if resolved_scope_type == "global":
-            ensure_governance_access(
-                "governance_global_agents_usage",
-                user_id,
-                item_entity_type="global_agent",
-                item_id=str(agent.get("id") or agent.get("name") or ""),
-            )
-        elif resolved_scope_type == "group":
-            ensure_governance_access("governance_group_agents", user_id)
-        else:
-            ensure_governance_access("governance_user_agents", user_id)
+        feature_key, item_type, item_id = get_agent_governance_check(agent, resolved_scope_type)
+        ensure_governance_access(feature_key, user_id, item_entity_type=item_type, item_id=item_id)
         return True
     except PermissionError:
         return False
@@ -145,6 +137,21 @@ def _get_agent_model_label(agent: Dict[str, Any], model_labels: Optional[Dict[st
         or "Default"
     ).strip() or "Default"
     return labels.get(raw_label, raw_label)
+
+
+def _get_agent_own_deployment(agent: Dict[str, Any]) -> str:
+    """The deployment an agent saved with no model binding runs on, or an empty string.
+
+    Such an agent names its deployment itself. ``model_label`` shows it, but a label can also
+    change by a rename, so what the agent runs on has its own field (from 1.0.423). A deployment
+    name only: never an endpoint address, a key or other configuration.
+    """
+    if str(agent.get("model_id") or "").strip():
+        return ""
+    fields = ("azure_openai_gpt_deployment", "azure_agent_apim_gpt_deployment")
+    if agent.get("enable_agent_gpt_apim"):
+        fields = tuple(reversed(fields))
+    return next((name for name in (str(agent.get(field) or "").strip() for field in fields) if name), "")
 
 
 def _add_model_labels_from_endpoints(model_labels: Dict[str, str], endpoints: Any) -> None:
@@ -284,6 +291,7 @@ def _serialize_catalog_agent(
         "model_id": agent.get("model_id") or "",
         "model_endpoint_id": agent.get("model_endpoint_id") or "",
         "model_provider": agent.get("model_provider") or "",
+        "model_deployment": _get_agent_own_deployment(agent),
         "model_label": _get_agent_model_label(agent, model_labels=model_labels),
         "actions_to_load": actions_to_load,
         "action_labels": _resolve_action_labels(actions_to_load, action_labels=action_labels),

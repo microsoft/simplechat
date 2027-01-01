@@ -111,7 +111,7 @@ from functions_orchestration_result_contracts import (
 )
 from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, DeliverableError, compile_deliverables
 from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
-from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
+from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, run_result_choice_problem, stored_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 from functions_orchestration_step_preparers import require_workflow_step_preparers
 from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, step_maker
@@ -968,6 +968,15 @@ UNAVAILABLE_SOURCE_ANSWER_NOTE = (
 )
 
 
+def completed_workflow_run(raw, retained):
+    """Whether a step of the plan that starts a saved workflow is among the completed steps."""
+    return any(
+        type(step) is dict and step.get('enabled', True)
+        and step.get('capability_id') == CAPABILITY_WORKFLOW_RUN and step.get('step_id') in retained
+        for step in raw.get('steps') or ()
+    )
+
+
 def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     """The approved plan answered without steps that stayed unavailable, or None.
 
@@ -983,8 +992,11 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     only, answers from what is available, and is told which planned steps were not available
     (by their capabilities' labels), so the answer says so. It adds no capability and no
     source. Every other step that did not complete must be a compose step or a file made
-    from one; anything else gives None, and so does a compose step that read nothing but the
-    unavailable steps.
+    from one; anything else gives None. A compose step that read nothing but the unavailable
+    steps gives None too, unless a completed step started a saved workflow (from 1.0.328): each
+    answer is told what became of that run (``workflow_run_answer_fact``), so it still has
+    something to say. In run 26 "Run it now" started the workflow and ended with no answer,
+    because the one search its answer read failed on every attempt (WF-09).
     """
     if type(raw) is not dict or type(raw.get('steps')) is not list:
         return None
@@ -1007,6 +1019,7 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
         elif step.get('capability_id') not in (CAPABILITY_COMPOSE, 'render_file'):
             return None
     note = UNAVAILABLE_SOURCE_ANSWER_NOTE.format(labels='; '.join(labels))
+    started_workflow = completed_workflow_run(raw, retained)
     plan = deepcopy(raw)
     plan['steps'] = [
         step for step in plan['steps'] if not (type(step) is dict and step.get('step_id') in unavailable)
@@ -1024,7 +1037,7 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
             return None
         if dropped:
             kept = {name: value for name, value in inputs.items() if name not in dropped}
-            if not kept:
+            if not kept and not started_workflow:
                 return None
             step['inputs'] = kept
             arguments = step.get('arguments') if type(step.get('arguments')) is dict else {}
@@ -1748,14 +1761,19 @@ def _reject_workflow_proposal_consumers(steps, final_response):
 
 
 def _workflow_proposals_first(steps):
-    """Run each workflow proposal before every other step, keeping the rest in their order.
+    """Run each workflow proposal, then each workflow start, before every other step, keeping the rest in order.
 
     The answer that reports a proposal is given what its card will show, so the proposal must
     end before that answer starts (from 1.0.10). A proposal reads nothing and nothing reads it
     (``_reject_workflow_proposal_consumers``), so moving it keeps every declared edge.
     """
     proposals = [step for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE]
-    return proposals + [step for step in steps if step['capability_id'] != CAPABILITY_WORKFLOW_PROPOSE]
+    # Starting a saved workflow comes next (run 26): every answer step is told what became of each
+    # run (``workflow_run_answer_fact``), so the run steps end before any answer starts. A
+    # workflow_run step depends on nothing, so moving it keeps every declared edge.
+    runs = [step for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_RUN]
+    first = {CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RUN}
+    return proposals + runs + [step for step in steps if step['capability_id'] not in first]
 
 
 def _reject_workflow_run_consumers(steps, final_response, waits=None):
@@ -2448,7 +2466,7 @@ def validate_dependency_plan(
         # Whether a run step waits is the server's decision: computed from the server-side planning
         # context when there is one, and otherwise kept from the stored plan only while it still fits.
         if workflow_planning is not None:
-            waits = compute_workflow_run_waits(accepted, plan.get('final_response'), workflow_planning)
+            waits = _new_plan_run_waits(accepted, plan.get('final_response'), workflow_planning)
         else:
             waits = stored_workflow_run_waits(plan.get('workflow_run_waits'), accepted, plan.get('final_response'))
         _reject_workflow_run_consumers(accepted, plan.get('final_response'), waits=waits)
@@ -2889,6 +2907,42 @@ def _step_ancestors(step, steps_by_id):
     return list(found.values())
 
 
+def workflow_input_document_ids(plan, workflow_planning=None):
+    """The documents the plan's enabled steps give a workflow to read when it runs.
+
+    A ``workflow_propose`` step names them as document handles in its blueprint tasks' ``inputs``;
+    a ``workflow_run`` step starts a saved workflow whose stored record lists the documents it
+    reads. Both resolve through the server-side handle records only, never through anything the
+    plan wrote, so a handle the request did not offer names nothing. Selected-source coverage
+    counts these as accounted for, not as read (from 1.0.315; run 26, WF-05, WF-06, WF-10).
+    """
+    if not isinstance(workflow_planning, dict):
+        return []
+    handles = workflow_planning.get('handles')
+    handles = handles if isinstance(handles, dict) else {}
+    documents = handles.get('documents') if isinstance(handles.get('documents'), dict) else {}
+    workflows = handles.get('workflows') if isinstance(handles.get('workflows'), dict) else {}
+    found = []
+    for step in (plan or {}).get('steps') or ():
+        if not isinstance(step, dict) or not step.get('enabled', True):
+            continue
+        arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+        capability = step.get('capability_id')
+        if capability == CAPABILITY_WORKFLOW_PROPOSE:
+            blueprint = arguments.get('blueprint') if isinstance(arguments.get('blueprint'), dict) else {}
+            for task in blueprint.get('tasks') or ():
+                for handle in (task.get('inputs') or ()) if isinstance(task, dict) else ():
+                    record = documents.get(handle) if isinstance(handle, str) else None
+                    if isinstance(record, dict):
+                        found.extend(_string_list(record.get('document_id')))
+        elif capability == CAPABILITY_WORKFLOW_RUN:
+            handle = arguments.get('workflow')
+            if workflow_run_catalog_entry(workflow_planning, handle) is None:
+                continue
+            found.extend(_string_list((workflows.get(handle) or {}).get('document_ids')))
+    return list(dict.fromkeys(found))
+
+
 def named_workflow_unread_sources(plan, seeds=None, workflow_planning=None, result_documents=None):
     """Selected sources a saved workflow the answer names reads, that the answer is not given.
 
@@ -3032,32 +3086,38 @@ def validate_plan_requirements(
     # not used (from 1.0.231).
     selected_documents = set(_string_list(seeds.get('document_ids'))) - set(unchosen_source_ids(accepted_choices))
     used_documents = set(effective_plan_document_ids(plan, seeds, result_documents))
+    # A selected source a step gives a workflow to read when it runs is accounted for: the
+    # planner is not told it is unread and the person is not told it was left out (from 1.0.315).
+    workflow_inputs = workflow_input_document_ids(plan, workflow_planning)
+    unaccounted = selected_documents - used_documents - set(workflow_inputs)
     messages = [
         f"The plan does not use the selected {get_capability(value)['label']} operation."
         if get_capability(value) else 'A selected operation is not available.'
         for value in sorted(missing)
     ]
-    if selected_documents - used_documents:
+    if unaccounted:
         messages.append('The plan does not use all selected documents.')
     stands = unused_sources_stand is True and not missing
+    # Recorded for every plan that is accepted, so a plan that hands its sources to a workflow
+    # still says the answer did not read them (the earlier-turn facts count what was read).
     coverage = source_coverage(
         _string_list(seeds.get('document_ids')), used_documents, coverage_names,
-        continued=scope_continued(seeds),
-    ) if coverage_names is not None and (allow_changes or stands) else None
+        continued=scope_continued(seeds), workflow_input_ids=workflow_inputs,
+    ) if coverage_names is not None and (allow_changes or stands or not messages) else None
     if coverage:
         plan['source_coverage'] = coverage
     if stands:
         # Only the review note that names the sources is added.
-        messages = [source_coverage_review(coverage)] if coverage else []
+        messages = [message for message in [source_coverage_review(coverage) if coverage else ''] if message]
     if messages and not allow_changes and not stands:
         raise PlanValidationError(
             ' '.join(messages), code='selected_requirements_missing',
             feedback={
-                'unused_selected_document_ids': sorted(selected_documents - used_documents),
+                'unused_selected_document_ids': sorted(unaccounted),
                 'unused_selected_capabilities': sorted(missing),
             },
             rule=(
-                'selected_documents_and_capabilities_missing' if missing and selected_documents - used_documents
+                'selected_documents_and_capabilities_missing' if missing and unaccounted
                 else 'selected_capabilities_missing' if missing else 'selected_documents_missing'
             ),
         )
@@ -4478,8 +4538,8 @@ def failure_repeats_on_retry(failure):
 
 
 ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this answer may be incomplete.'
-# Failures that say what a delivered answer left out: its note states them (from 1.0.86).
-ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
+# Failures that say what a delivered answer, or its file, was left without: its note states them.
+ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out', 'workflow_run_file_not_made'})
 
 # How the person takes a next step: through the run's Retry control, or by asking again.
 NEXT_STEP_THROUGH_RETRY = 'retry'
@@ -5241,8 +5301,13 @@ def step_value_feedback(raw):
 # ----------------------------------------------------------------------------------------
 
 def _person_fields(raw, capability_id):
-    """A step's readable ``person_fields``, for the one kind of step that states them."""
-    entries = normalize_person_fields(raw.get('person_fields')) if capability_id == 'action_invoke' else None
+    """A step's readable ``person_fields``, for the kinds of step that state them.
+
+    An action step, and from 1.0.325 an agent step: both may send email or create invites.
+    """
+    entries = normalize_person_fields(raw.get('person_fields')) if capability_id in (
+        'action_invoke', 'agent_invoke',
+    ) else None
     return {} if entries is None else {'person_fields': entries}
 
 
@@ -5303,3 +5368,40 @@ def validate_person_fields(
                 'correction': ' '.join(_PERSON_FIELD_CORRECTIONS[rule] for rule in unmet),
             },
         )
+
+
+def _new_plan_run_waits(steps, final_response, workflow_planning):
+    """The waits of a new or edited plan, once its answer states what it does with a waited result.
+
+    A step that reads a run the plan does not wait for is left to ``_reject_workflow_run_consumers``.
+    A saved plan checked again (``standing_plan``) has no planner to ask, so it stands as it is.
+    """
+    waits = compute_workflow_run_waits(steps, final_response, workflow_planning)
+    marker = workflow_planning.get('workflow_run_wait') if isinstance(workflow_planning, dict) else None
+    if isinstance(marker, dict) and marker.get('standing_plan') is True:
+        return waits
+    runs = {step['step_id'] for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_RUN}
+    if not waits and any(spec.binding.step_id in runs for step in steps for spec in step_input_specs(step)):
+        return waits
+    problem = run_result_choice_problem(steps, final_response, waits)
+    if problem is None:
+        return waits
+    step, rule = problem
+    raise _step_contract_error(
+        "A compose step must state correctly what it does with a saved workflow's result.", step,
+        code='plan_arguments_invalid', rule=rule,
+        feedback={
+            'step': step.get('step_id'),
+            'correction': (
+                'This step is the answer and its only input from this plan is the result of the workflow it '
+                'waits for. Set arguments.saved_run_result: "as_is" delivers the final text of the run unchanged '
+                'and ignores the instruction and any other input; "work_on" writes the answer from the result by following '
+                'the instruction.'
+                if rule == 'run_result_choice_missing' else
+                'arguments.saved_run_result "as_is" is only for the final_response compose step whose one '
+                'input from this plan is the required "run" output of a workflow it waits for, with one plain text '
+                'or Markdown output and no visuals, workflows, tabular_requirement or '
+                'annotation_provenance_input. Remove the argument, or set it to "work_on".'
+            ),
+        },
+    )

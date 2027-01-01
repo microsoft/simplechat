@@ -93,7 +93,7 @@ Group workflow:
 7. Use `Cancel` from the active workflow row or card, run history, or activity page. The runner stops before beginning further work and marks remaining queued or running document items as `cancelled`; an in-flight external request is allowed to return before the terminal state is recorded.
 
 Integration points:
-- Group agents and merged global agents are available in the group workflow agent picker.
+- Group agents are available in the group workflow agent picker. Global agents are too while Workspace Mode is off, or when it is on together with **Add Global Agents and Actions to Workspaces** (from 1.0.426).
 - Group model endpoints and merged global endpoints are available for direct model workflows.
 - Group workflow activity links open the shared workflow activity page with `scope=group` and `group_id` context.
 

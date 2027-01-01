@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for prompt attachments at actual message persistence boundaries.
-Version: 1.0.193
+Version: 1.0.413
 Implemented in: 0.261.096
 Turn-reuse integration coverage expanded in: 0.261.097
 Frozen turn-context persistence integration: 0.261.099
@@ -373,6 +373,8 @@ def _orchestration_boundary(info, content):
         "ConversationContextError": context.ConversationContextError,
         "CosmosResourceNotFoundError": cosmos_exceptions.CosmosResourceNotFoundError,
         "build_prompt_selection_metadata": build_prompt_selection_metadata,
+        # The route has the container by name; the attempt module reads it from ``config``.
+        "config": SimpleNamespace(cosmos_messages_container=storage),
         "cosmos_messages_container": storage, "datetime": datetime,
         "timezone": timezone, "uuid": uuid, "logging": logging, "log_event": Mock(),
         "create_orchestration_run": capture_run,
@@ -391,9 +393,12 @@ def _orchestration_boundary(info, content):
         "DEPENDENCY_PLAN_CONTRACT_VERSION": registry.DEPENDENCY_PLAN_CONTRACT_VERSION,
     }
     _load_functions(
-        "route_backend_orchestration.py", namespace,
+        "functions_orchestration_attempt_inputs.py", namespace,
         "_now_iso", "_save_message", "_save_turn_message", "_with_source_scope",
-        "_validate_turn_memory_context", "_persist_planned_turn", "_mirror_planned_turn",
+        "_validate_turn_memory_context",
+    )
+    _load_functions(
+        "route_backend_orchestration.py", namespace, "_persist_planned_turn", "_mirror_planned_turn",
     )
     function = _function("route_backend_orchestration.py", "orchestration_plan")
     selections = [

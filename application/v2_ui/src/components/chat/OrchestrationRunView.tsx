@@ -232,6 +232,11 @@ function readableArguments(step: OrchestrationStep): Array<[string, string]> {
             entries.push(['answer basis', KNOWLEDGE_BASIS_LABELS[value] ?? value]);
             continue;
         }
+        if (key === 'saved_run_result' && typeof value === 'string') {
+            entries.push(['saved workflow result', value === 'as_is' ? 'Shown as the workflow wrote it'
+                : value === 'work_on' ? 'Used to write the answer' : value]);
+            continue;
+        }
         if (key === 'response_policy' && typeof value === 'string') {
             entries.push(['answer behavior', value === 'available_information' ? 'Use available information'
                 : value === 'complete_inputs' ? 'Require complete inputs' : value]);

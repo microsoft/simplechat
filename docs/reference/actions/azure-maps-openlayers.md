@@ -10,7 +10,7 @@ audience: user
 
 {% include media.html src="reference/actions-azure-maps-openlayers-configuration.png" alt="The Configuration step of the Add Action wizard for Azure Maps, showing the built-in action notice, the Azure Maps subscription key field, and a Test Connection button." title="Azure Maps OpenLayers action configuration" capture="Capture the Azure Maps OpenLayers action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Draws maps in chat from places, routes and areas an agent knows about. The action has two map sources:
 
@@ -20,9 +20,23 @@ Draws maps in chat from places, routes and areas an agent knows about. The actio
   The agent opens the map, adds places in phases, updates or retracts what it got wrong, and each reply shows a card
   saying what changed. People open the live map beside the chat. Available from version **1.0.75**.
 
-## Why and when to use it
+## When to use it
 
-Use it when an agent needs to turn known locations, areas, or paths into a map inside chat. Do not use it for general GIS editing or broad geocoding.
+- **Choose it when** an answer is about locations: sites, a route, or a service area.
+- **Choose something else when** people need full GIS editing or broad geocoding.
+
+## Example request
+
+> Show our five warehouse locations on a map and outline the delivery area around each.
+
+## What an admin sets up
+
+- An Azure Maps subscription key, or a deployed shared map server turned on under **Shared Map Server**.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 
@@ -58,9 +72,9 @@ and that it belongs to the intended Azure Maps account.
 The alternate-tile check was implemented in version **0.261.453**. It does not change
 tile rendering in chat or prove why Azure returned no content for a particular request.
 
-## V2 editor cleanup
+## Modern interface editor cleanup
 
-The V2 editor no longer offers ad hoc custom fields for this action. Use **Advanced → JSON** only when reviewing preserved legacy values that are not part of the supported Azure Maps setup.
+The Modern interface editor no longer offers ad hoc custom fields for this action. Use **Advanced → JSON** only when reviewing preserved legacy values that are not part of the supported Azure Maps setup.
 
 ## What people see in chat
 

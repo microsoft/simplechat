@@ -290,6 +290,11 @@
     background: #cf222e;
 }
 
+/* A finished call the service answered "not found": neither green nor red. */
+.workflow-activity-node[data-outcome="not_found"] {
+    background: #6e7781;
+}
+
 .workflow-activity-card {
     width: 100%;
     border: 1px solid var(--workflow-activity-card-border);
@@ -326,6 +331,10 @@
 
 .workflow-activity-card[data-status="failed"] {
     border-left: 4px solid #cf222e;
+}
+
+.workflow-activity-card[data-outcome="not_found"] {
+    border-left: 4px solid #6e7781;
 }
 
 .workflow-activity-card-header {
@@ -396,6 +405,12 @@
 .workflow-activity-badge[data-status="failed"] {
     background: rgba(207, 34, 46, 0.12);
     color: #cf222e;
+}
+
+.workflow-activity-badge[data-outcome="not_found"] {
+    background: var(--bs-secondary-bg);
+    color: var(--bs-emphasis-color);
+    text-transform: none;
 }
 
 .workflow-activity-empty {

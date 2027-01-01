@@ -1,10 +1,11 @@
 # test_orchestration_catalog_auto_execution.py
 """Exercise catalog-selected agent/action execution and Auto routing.
 
-Version: 0.261.270
+Version: 1.0.325
 Implemented in: 0.261.126
 Single orchestration contract updated in: 0.261.139
 Agent and action engines run without an invocation capture in: 0.261.270
+Agent operate steps are told their planned items, and remote ones say they were not checked, in: 1.0.325
 
 Uses production adapters, model routing, and dependency-plan validation with offline
 provider responses and explicitly authorized candidate inventories.
@@ -178,6 +179,107 @@ def test_catalog_selected_agent_step_executes_with_the_server_identity(modules):
     assert result["summary"] == "Agent result"
     assert calls and calls[0][2]["identity"].user_id == "user1"
     assert "Visual output for this request" in calls[0][1]
+
+
+def _agent_step_run(modules, agent, step, *, stated=False):
+    """One operate step of ``agent`` through the production adapter, with a doubled journal."""
+    from contextlib import contextmanager
+
+    calls, opaque = [], []
+
+    async def invoke_scoped_agent(agent_cfg, task, **kwargs):
+        calls.append(task)
+        return {"response": "Done.", "citations": [], "usage": {}}
+
+    class Journal:
+        receipts = []
+
+        async def opaque_call(self, name, arguments, invoke):
+            opaque.append(name)
+            return await invoke()
+
+        def require_valid(self):
+            return None
+
+    @contextmanager
+    def operation_step_scope(*args, **kwargs):
+        yield Journal()
+
+    class Capture:
+        def __call__(self, *args, **kwargs):
+            return None
+
+        def require_valid(self, *, captured=False):
+            return None
+
+    stubs = {
+        "functions_agent_scope": fake_module("functions_agent_scope", is_selected_agent_scope_enabled=lambda *args: True),
+        "functions_agent_delegation": fake_module(
+            "functions_agent_delegation",
+            agent_reference=lambda agent_cfg, user_id: {"scope_type": "global", "scope_id": "global", "id": agent_cfg["id"]},
+        ),
+        "agent_delegation_runtime": fake_module(
+            "agent_delegation_runtime", invoke_scoped_agent=invoke_scoped_agent, delegation_citations=lambda budget: [],
+        ),
+        "semantic_kernel_plugins.plugin_invocation_logger": fake_module(
+            "semantic_kernel_plugins.plugin_invocation_logger",
+            get_plugin_logger=lambda: SimpleNamespace(invocations=lambda: []),
+        ),
+    }
+    operations = importlib.import_module("functions_orchestration_operations")
+    m365 = importlib.import_module("functions_orchestration_m365")
+    context = _context(modules, agent_catalog=[agent])
+    context.person_fields_stated = stated
+    with patch.dict(sys.modules, stubs), patch.object(operations, "operation_step_scope", operation_step_scope), \
+            patch.object(m365, "agent_operation_capabilities", lambda agent, user_id: None), patch.object(
+                modules.adapters, "_external_invocation_capture", lambda *args, **kwargs: Capture(),
+            ):
+        result = modules.adapters.run_agent_invoke(
+            step, context, settings={"enable_semantic_kernel": True}, user_id="user1", emit=None,
+            cancel_requested=lambda: False,
+        )
+    return result, calls, opaque
+
+
+def test_a_remote_agents_operate_step_says_its_effects_were_not_checked(modules):
+    """Tracker #4: a remote agent's sends happen on its own service; the step says so (from 1.0.325)."""
+    fields = importlib.import_module("functions_orchestration_person_fields")
+    agent = {
+        "id": "agent2", "name": "RemoteAgent", "agent_type": "aifoundry", "catalog_key": "global:global:agent2",
+    }
+    step = {
+        "step_id": "agent", "capability_id": "agent_invoke",
+        "arguments": {"agent_name": "RemoteAgent", "task": "Send the update.", "execution_intent": "operate"},
+    }
+    result, calls, opaque = _agent_step_run(modules, agent, step)
+    assert result["status"] == "completed", result
+    assert opaque == ["RemoteAgent"] and result[fields.REMOTE_UNCHECKED] is True
+    assert fields.REMOTE_UNCHECKED_NOTE in result["notes"]
+    gathered = deepcopy(step)
+    gathered["arguments"]["execution_intent"] = "gather"
+    result, _calls, _opaque = _agent_step_run(modules, agent, gathered)
+    assert fields.REMOTE_UNCHECKED not in result
+
+
+def test_a_local_agents_operate_step_is_told_its_planned_items(modules):
+    agent = {
+        "id": "agent3", "name": "MailAgent", "agent_type": "local", "actions_to_load": ["mail"],
+        "catalog_key": "global:global:agent3",
+    }
+    step = {
+        "step_id": "agent", "capability_id": "agent_invoke",
+        "arguments": {"agent_name": "MailAgent", "task": "Send the update.", "execution_intent": "operate"},
+        "person_fields": [{
+            "function": "send_mail", "field": "to_recipients", "origin": "request", "item": 1,
+            "value": ["reader@example.test"],
+        }],
+    }
+    result, calls, opaque = _agent_step_run(modules, agent, step, stated=True)
+    assert result["status"] == "completed", result
+    assert opaque == [] and "effects_not_checked" not in result
+    (task,) = calls
+    # The task is carried as JSON inside the operation's own task text.
+    assert '\\"person_fields\\"' in task and "reader@example.test" in task
 
 
 def test_auto_routed_catalog_plan_ends_in_compose_final_response():

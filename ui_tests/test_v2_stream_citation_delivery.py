@@ -1,10 +1,11 @@
 # test_v2_stream_citation_delivery.py
 """
 UI regressions for live tool/web evidence and recorded tool outcomes.
-Version: 0.261.472
+Version: 1.0.414
 Implemented in: 0.261.365
 Word comment inspection fixed in: 0.261.422
 Stream timing integration covered in: 0.261.472
+"Searched: nothing returned" tool outcome covered in: 1.0.330
 
 Drives the real send/SSE/store/message inspector locally with synthetic HTTP boundaries.
 The existing Azure Playwright-compatible fixture also supports local browsers. No live
@@ -409,6 +410,63 @@ def test_live_failed_tool_retains_error_arguments_and_available_result(citation_
     expect(details).not_to_contain_text("Tool call succeeded")
     if result is not None:
         expect(details).to_contain_text("HTTP 502")
+
+
+NOTHING_FOUND = {
+    **TOOL, "outcome": "not_found",
+    "function_result": {"outcome": "not_found", "reads_only": True, "message": "The service answered HTTP 404.",
+                        "status_code": 404, "method": "GET"},
+}
+NOTHING_FOUND_TEXT = "The call worked. The service answered that what was asked for was not found."
+
+
+def test_a_call_that_found_nothing_has_its_own_state_live_and_reopened(citation_page):
+    page = citation_page
+    message = _send(page, {"agent_citations": [NOTHING_FOUND]})
+    details = _tool_details(message)
+    page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.getState().reloadMessages()")
+    for _ in range(2):
+        outcome = details.get_by_test_id("v2-tool-call-outcome")
+        expect(outcome).to_have_attribute("data-outcome", "not_found")
+        expect(outcome).to_contain_text("Searched: nothing returned")
+        expect(outcome).to_contain_text(NOTHING_FOUND_TEXT)
+        expect(outcome.locator("svg")).to_have_attribute("aria-hidden", "true")
+        expect(details).not_to_contain_text("Tool call succeeded")
+        expect(details).not_to_contain_text("Tool call failed")
+        page.wait_for_timeout(200)
+
+
+def test_a_call_saved_before_the_outcome_field_is_shown_from_its_success(citation_page):
+    old = {key: value for key, value in NOTHING_FOUND.items() if key != "outcome"}
+    details = _tool_details(_send(citation_page, {"agent_citations": [old]}))
+    expect(details.get_by_test_id("v2-tool-call-outcome")).to_have_text("Tool call succeeded")
+
+
+@pytest.mark.parametrize("outcome, label, description", [
+    ("returned", "Tool call succeeded", ""), ("not_found", "Searched: nothing returned", NOTHING_FOUND_TEXT),
+    ("failed", "Tool call failed", ""), (None, None, None),
+])
+def test_the_classic_tool_window_shows_the_recorded_outcome(page, outcome, label, description):
+    fixture = CitationPage(page, "classic")
+    fixture.open()
+    tool = {key: value for key, value in TOOL.items() if key != "artifact_id"}
+    fixture.load([{
+        "id": "tool-reply", "conversation_id": "evidence-chat", "role": "assistant", "content": "Done.",
+        "agent_citations": [{**tool, "success": outcome != "failed", **({"outcome": outcome} if outcome else {})}],
+        "augmented": True, "metadata": {},
+    }])
+    page.locator("a.agent-citation-link").evaluate("link => link.click()")
+    dialog = page.locator("#agent-citation-modal")
+    expect(dialog).to_be_visible()
+    row = dialog.locator("#agent-tool-outcome")
+    if outcome is None:
+        expect(row).to_be_hidden()
+    else:
+        expect(row).to_be_visible()
+        expect(row.locator("#agent-tool-outcome-label")).to_have_text(label)
+        expect(row.locator("#agent-tool-outcome-description")).to_have_text(description)
+        expect(row.locator("i")).to_have_attribute("aria-hidden", "true")
+    assert fixture.errors == []
 
 
 def test_unknown_outcome_and_untrusted_error_render_as_text(citation_page):

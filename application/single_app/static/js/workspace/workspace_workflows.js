@@ -202,6 +202,7 @@ const WORKFLOW_ALERT_CONDITION_TYPES = [
     { value: "run_status", label: "Run finished with a status" },
     { value: "task_status", label: "A task finished with a status" },
     { value: "text_match", label: "Output text matches" },
+    { value: "record_value", label: "A record value passes a threshold" },
     { value: "file_sync", label: "File Sync result" },
     { value: "no_output", label: "The run produced no output" },
     { value: "model_evaluation", label: "A model judges a condition" },
@@ -222,6 +223,22 @@ const WORKFLOW_ALERT_TEXT_MATCH_MODES = [
     { value: "contains_all", label: "Contains all of" },
     { value: "not_contains", label: "Does not contain" },
     { value: "regex", label: "Matches regex" },
+];
+const WORKFLOW_ALERT_RECORD_OPERATORS = [
+    { value: "gt", label: "Is greater than" },
+    { value: "gte", label: "Is greater than or equal to" },
+    { value: "lt", label: "Is less than" },
+    { value: "lte", label: "Is less than or equal to" },
+    { value: "eq", label: "Is equal to" },
+    { value: "ne", label: "Is not equal to" },
+];
+// True and false have no order, so they are only equal to a value or not.
+const WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS = WORKFLOW_ALERT_RECORD_OPERATORS
+    .filter((option) => option.value === "eq" || option.value === "ne");
+const WORKFLOW_ALERT_RECORD_VALUE_KINDS = [
+    { value: "number", label: "A number" },
+    { value: "true", label: "True" },
+    { value: "false", label: "False" },
 ];
 const WORKFLOW_ALERT_FILE_SYNC_OUTCOMES = [
     { value: "changes_found", label: "Changed documents were found" },
@@ -1723,6 +1740,10 @@ function normalizeWorkflowAlertRule(rawRule) {
         matchValues: Array.isArray(condition.values) ? joinCsvList(condition.values) : "",
         matchPattern: normalizeText(condition.pattern),
         caseSensitive: Boolean(condition.case_sensitive),
+        recordField: normalizeText(condition.field),
+        recordOperator: normalizeText(condition.operator).toLowerCase() || "gt",
+        recordValueKind: typeof condition.value === "boolean" ? String(condition.value) : "number",
+        recordNumber: typeof condition.value === "number" ? String(condition.value) : "",
         fileSyncOutcome: normalizeText(condition.outcome).toLowerCase() || "changes_found",
         evaluationPrompt: normalizeText(condition.prompt),
         signalName: normalizeText(condition.signal_name),
@@ -1928,6 +1949,42 @@ function buildWorkflowAlertConditionFields(rule) {
                 "col-md-5",
             ));
         }
+    } else if (rule.conditionType === "record_value") {
+        fields.push(createWorkflowAlertField(
+            "Record field",
+            createWorkflowAlertInput(rule.recordField, "occupancy_percentage", (value) => {
+                rule.recordField = value;
+            }),
+        ));
+        fields.push(createWorkflowAlertField(
+            "Comparison",
+            createWorkflowAlertSelect(
+                rule.recordValueKind === "number" ? WORKFLOW_ALERT_RECORD_OPERATORS : WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS,
+                rule.recordOperator,
+                (value) => {
+                    rule.recordOperator = value;
+                },
+            ),
+        ));
+        fields.push(createWorkflowAlertField(
+            "Compare with",
+            createWorkflowAlertSelect(WORKFLOW_ALERT_RECORD_VALUE_KINDS, rule.recordValueKind, (value) => {
+                rule.recordValueKind = value;
+                if (value !== "number" && !WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS.some((option) => option.value === rule.recordOperator)) {
+                    rule.recordOperator = "eq";
+                }
+                renderWorkflowAlertRules();
+            }),
+            "col-md-2",
+        ));
+        if (rule.recordValueKind === "number") {
+            const numberInput = createWorkflowAlertInput(rule.recordNumber, "90", (value) => {
+                rule.recordNumber = value;
+            });
+            numberInput.type = "number";
+            numberInput.step = "any";
+            fields.push(createWorkflowAlertField("Number", numberInput, "col-md-2"));
+        }
     } else if (rule.conditionType === "file_sync") {
         fields.push(createWorkflowAlertField(
             "File Sync result",
@@ -1985,6 +2042,11 @@ function buildWorkflowAlertRuleRow(rule, index) {
             "Condition",
             createWorkflowAlertSelect(WORKFLOW_ALERT_CONDITION_TYPES, rule.conditionType, (value) => {
                 rule.conditionType = value;
+                if (value === "record_value") {
+                    // It reads the records one task calculated, so it always watches a task.
+                    rule.scopeType = "task";
+                    rule.scopeTaskId = rule.scopeTaskId || getWorkflowAlertTaskOptions()[0]?.value || "";
+                }
                 renderWorkflowAlertRules();
             }),
         ),
@@ -2010,7 +2072,9 @@ function buildWorkflowAlertRuleRow(rule, index) {
     if (!WORKFLOW_ALERT_SCOPELESS_CONDITIONS.has(rule.conditionType)) {
         conditionFields.push(createWorkflowAlertField(
             "Look at",
-            createWorkflowAlertSelect(WORKFLOW_ALERT_SCOPE_TYPES, rule.scopeType, (value) => {
+            createWorkflowAlertSelect(rule.conditionType === "record_value"
+                ? WORKFLOW_ALERT_SCOPE_TYPES.filter((option) => option.value === "task")
+                : WORKFLOW_ALERT_SCOPE_TYPES, rule.scopeType, (value) => {
                 rule.scopeType = value;
                 renderWorkflowAlertRules();
             }),
@@ -2037,6 +2101,14 @@ function buildWorkflowAlertRuleRow(rule, index) {
         conditionRow.className = "row g-2 mt-1";
         conditionFields.forEach((field) => conditionRow.appendChild(field));
         card.appendChild(conditionRow);
+    }
+
+    if (rule.conditionType === "record_value") {
+        const recordHelp = document.createElement("div");
+        recordHelp.className = "form-text";
+        recordHelp.textContent = "The task must calculate its records from spreadsheets, and is told to include this field. "
+            + "The rule matches when any record meets the comparison. No model is used.";
+        card.appendChild(recordHelp);
     }
 
     if (rule.conditionType === "text_match" && rule.matchMode !== "regex") {
@@ -2133,6 +2205,11 @@ function buildWorkflowAlertRulePayload(rule) {
             condition.values = parseCsvList(rule.matchValues);
             condition.case_sensitive = Boolean(rule.caseSensitive);
         }
+    } else if (rule.conditionType === "record_value") {
+        condition.field = normalizeText(rule.recordField);
+        condition.operator = rule.recordOperator;
+        condition.value = rule.recordValueKind === "number"
+            ? Number(rule.recordNumber) : rule.recordValueKind === "true";
     } else if (rule.conditionType === "file_sync") {
         condition.outcome = rule.fileSyncOutcome;
     } else if (rule.conditionType === "model_evaluation") {
@@ -2273,6 +2350,18 @@ function validateWorkflowAlertRules() {
         if (rule.conditionType === "model_evaluation" && !normalizeText(rule.evaluationPrompt)) {
             showToast(`Describe the condition a model should judge for "${ruleLabel}".`, "warning");
             return false;
+        }
+
+        if (rule.conditionType === "record_value") {
+            if (!normalizeText(rule.recordField)) {
+                showToast(`Add the name of the record field "${ruleLabel}" should compare.`, "warning");
+                return false;
+            }
+            if (rule.recordValueKind === "number"
+                && (!normalizeText(rule.recordNumber) || !Number.isFinite(Number(rule.recordNumber)))) {
+                showToast(`Add the number "${ruleLabel}" should compare with.`, "warning");
+                return false;
+            }
         }
 
         const usesScope = !WORKFLOW_ALERT_SCOPELESS_CONDITIONS.has(rule.conditionType);

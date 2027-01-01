@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the medium-severity code scanning fixes.
-Version: 1.0.105
+Version: 1.0.317
 Implemented in: 1.0.105
 
 This test ensures that routes no longer send an unexpected exception's text to the
@@ -60,7 +60,6 @@ WORKFLOWS = [
     'release-notes-check.yml',
     'python-syntax-check.yml',
     'enforce-branch-flow.yml',
-    'docker_image_publish.yml',
     'docker_image_publish_nadoyle.yml',
     'broken-access-control-full-scan.yml',
     'broken-access-control-check.yml',

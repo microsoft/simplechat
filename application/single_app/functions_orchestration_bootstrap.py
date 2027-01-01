@@ -41,7 +41,7 @@ from functions_orchestration_external_sources import (
     SESSION_TRUSTED_CAPABILITIES, SESSION_TRUSTED_SOURCE_TYPES, OrchestrationExternalSourceProvider,
 )
 from functions_orchestration_output_store import (
-    OrchestrationOutputStore, OutputError, OutputUnavailableError,
+    OrchestrationOutputStore, OutputError, OutputStorageError, OutputUnavailableError,
 )
 from functions_orchestration_registry import resolve_available_capability_ids
 from functions_orchestration_result_contracts import (
@@ -236,7 +236,7 @@ def _authorize_render_output(record, *, operation, rendering_service):
     access = rendering_service.results.access
     if user_id != access.user_id or conversation_id != access.conversation_id:
         raise OutputUnavailableError("output_binding_invalid")
-    read_owned_conversation(user_id, conversation_id)
+    conversation = read_owned_conversation(user_id, conversation_id)
     run = get_orchestration_run(record["run_id"], user_id, conversation_id, strict=True)
     if not run or (run.get("plan") or {}).get("planner_contract_version") != 2:
         raise OutputUnavailableError("output_run_unavailable")
@@ -276,7 +276,26 @@ def _authorize_render_output(record, *, operation, rendering_service):
         or spec["title"] != request.title or spec["sheet_name"] != request.sheet_name
     ):
         raise OutputUnavailableError("output_plan_changed")
+    if run["plan"].get("workflow_run_waits"):
+        _authorize_waited_run_file(run, step, user_id, conversation)
     return True
+
+
+def _authorize_waited_run_file(run, step, user_id, conversation):
+    """Hold a file written from a saved workflow's result to that result's own access (run 26)."""
+    # The workflow result reader loads only for a plan that waited for a run.
+    from functions_orchestration_workflow_results import WorkflowResultsComposeError, authorize_waited_run_file
+
+    try:
+        authorize_waited_run_file(user_id, run["plan"], step, run.get("execution_steps") or [], conversation)
+    except WorkflowResultsComposeError as exc:
+        if exc.code == "workflow_results_unavailable":
+            # The result's storage could not be read now; the next read may.
+            raise OutputStorageError() from None
+        raise OutputUnavailableError("output_source_changed") from None
+    except PermissionError:
+        # Without a cause: the reader of a file's state takes an unknown one for a storage fault.
+        raise OutputUnavailableError("output_access_denied") from None
 
 
 def build_merge_document_reader(user_id):

@@ -6,6 +6,8 @@ Implemented in: 0.261.105
 Single orchestration contract updated in: 0.261.139
 Cosmos SDK response coverage added in: 0.261.140
 A reloaded thread shows only the retry's answer, not the attempt it replaced, in: 0.261.304
+Updated for the current run card: 1.0.336 (Review saved attempt and the saving-final-response
+explanation sit inside collapsed disclosures; the card's status line reads "Saving final response").
 
 Real orchestration routes, executor, durable checkpoint codec, conditional attempts,
 and message persistence run in the shared backend fixture. Only Azure/model/service
@@ -131,9 +133,12 @@ def test_real_failed_agent_resume_reuses_checkpoints_and_survives_reload(integra
     assert record["outcome"] == "partial"
     expect(page.get_by_text(record["failure"]["message"], exact=True).first).to_be_visible()
     assert recovery_tests.main_state(page)["messages"][-1]["metadata"]["orchestration"]["outcome"] == "partial"
-    page.get_by_role("button", name="Review saved attempt").first.click()
+    # Review saved attempt sits inside the recovery notice's Run details disclosure.
+    recovery_tests.review_saved_attempt(page)
     drawer = page.get_by_role("complementary", name="Review drawer")
-    expect(drawer.get_by_text(record["failure"]["message"], exact=True).first).to_be_visible()
+    recovery_tests.open_recovery_details_until_visible(
+        drawer, drawer.get_by_text(record["failure"]["message"], exact=True).first,
+    )
     drawer.get_by_role("button", name="Retry from failed step").click()
     page.get_by_role("dialog").get_by_role("button", name="Cancel", exact=True).click()
     assert not any(request["path"].endswith("/retry") for request in requests)
@@ -249,7 +254,13 @@ def test_real_terminal_projection_keeps_browser_polling_until_message_saved(inte
     backend.messages.before_batch = capture_pending_publication
     page.clock.install()
     page.get_by_role("button", name="Approve and run the plan").click()
-    expect(page.get_by_text("The server is saving the final response.", exact=False).first).to_be_visible()
+    # The running card's status line names the wait; its explanation is in the card's details.
+    expect(page.get_by_test_id("quiet-activity").get_by_role("status").first).to_have_text("Saving final response")
+    # The explanation follows the browser's first status poll of the saved run.
+    recovery_tests.open_recovery_details(page)
+    expect(page.get_by_text("The server is saving the final response.", exact=False).first).to_be_visible(
+        timeout=15000,
+    )
     pending = options["pending_detail"]
     assert pending["status"] == ("failed" if agent_fails else "completed")
     assert pending["finalization_status"] == "pending"

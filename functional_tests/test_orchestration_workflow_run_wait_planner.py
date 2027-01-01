@@ -105,7 +105,8 @@ def _ready(wf, **options):
 def _reader_answer(step_id="answer", producer="run_digest", **extra):
     step = {
         "step_id": step_id, "capability_id": "compose",
-        "arguments": {"instruction": "Compare the digest's totals with last week.", "knowledge_basis": "general_knowledge"},
+        "arguments": {"instruction": "Compare the digest's totals with last week.",
+                      "knowledge_basis": "general_knowledge", "saved_run_result": "work_on"},
         "inputs": {"digest": {"binding": input_binding(producer, "run")}},
         "outputs": [{"name": "answer", "kind": "markdown-v1"}],
     }
@@ -150,8 +151,10 @@ def test_only_quick_catalog_workflows_are_marked_waitable(wf):
     _require(waitable == ["Weekly digest"], f"Only the quick workflow should be waitable, got {waitable!r}.")
     _require(all("waitable" not in entry for entry in entries if entry["name"] != "Weekly digest"),
              "A workflow that is not quick must carry no waitable flag at all.")
-    ids = sorted({context["handles"]["workflows"][entry["handle"]]["id"] for entry in entries})
-    _require(seen == [(OWNER, ids)], f"Expected one read of the catalog's workflows, got {seen!r}.")
+    # From 1.0.377 every described workflow is looked at, but one shown as not durable or one-time.
+    first = [entry for entry in entries if entry["durable"] and not entry.get("one_time")]
+    ids = sorted({context["handles"]["workflows"][entry["handle"]]["id"] for entry in first})
+    _require(seen == [(OWNER, ids)], f"Expected one read of the durable workflows, got {seen!r}.")
     _require(calls.count("wait_workflows") == 1, "The definitions should be read once.")
 
 

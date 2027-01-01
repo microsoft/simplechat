@@ -54,6 +54,7 @@ __all__ = [
     "WORKFLOW_ORIGIN_HANDOFF_FIELDS",
     "WORKFLOW_ORIGIN_ID_MAX_LENGTH",
     "WORKFLOW_ORIGIN_MATERIAL_FIELDS",
+    "WORKFLOW_ORIGIN_REVISION_FIELDS",
     "WORKFLOW_ORIGIN_SOURCES",
     "WORKFLOW_ORIGIN_TIMESTAMP_MAX_LENGTH",
     "WORKFLOW_OUTPUT_KINDS",
@@ -72,6 +73,7 @@ __all__ = [
     "_object",
     "_text",
     "apply_workflow_origin",
+    "apply_workflow_revision_origin",
     "existing_server_created_workflow",
     "normalize_publication_completion_policy",
     "normalize_publication_source_kind",
@@ -175,6 +177,9 @@ WORKFLOW_ORIGIN_FIELDS = ("source", "conversation_id", "orchestration_run_id", "
 # Written only by the hand-off create path, and only as ``True``: the workflow was created for a single
 # run. A client value is always dropped, and an editor save keeps the stored one.
 WORKFLOW_ORIGIN_HANDOFF_FIELDS = ("one_time",)
+# Written only by the chat revise path (from 1.0.326): the proposal whose blueprint the definition now is,
+# and when it was applied. An editor save keeps the stored values, like the rest of the origin.
+WORKFLOW_ORIGIN_REVISION_FIELDS = ("revision_proposal_id", "revised_at")
 WORKFLOW_ORIGIN_ID_MAX_LENGTH = 128
 WORKFLOW_ORIGIN_TIMESTAMP_MAX_LENGTH = 64
 # The authored fields whose change means the owner edited what orchestration created: the name and
@@ -286,6 +291,27 @@ def apply_workflow_origin(workflow, existing=None, origin=None, *, one_time=Fals
         and workflow_origin_material_change(existing, workflow)
     ):
         workflow["origin"] = {**stored, "edited": True}
+    return workflow
+
+
+def apply_workflow_revision_origin(workflow, existing, revision):
+    """Record that chat applied a revision proposal to a workflow it created (from 1.0.326).
+
+    ``revision`` is ``{'proposal_id', 'revised_at'}`` from the chat revise path. The stored origin
+    is kept, ``edited`` included: a change the user approved on a chat card is not an editor edit,
+    so the workflow stays one chat may change again. Only a workflow chat created can be revised.
+    """
+    stored = (existing or {}).get("origin")
+    if not isinstance(stored, Mapping) or stored.get("source") not in WORKFLOW_ORIGIN_SOURCES:
+        raise WorkflowDefinitionConflict("Only a workflow created from chat can be changed from chat.")
+    revision = revision if isinstance(revision, Mapping) else {}
+    workflow["origin"] = {
+        **stored,
+        "revision_proposal_id": _text(
+            revision.get("proposal_id"), "Workflow revision proposal id", WORKFLOW_ORIGIN_ID_MAX_LENGTH,
+        ),
+        "revised_at": _origin_timestamp(revision.get("revised_at")),
+    }
     return workflow
 
 
@@ -425,7 +451,7 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
             "model_binding_summary", "created_at", "created_by", "modified_at", "modified_by",
             "updated_at", "status", "last_run_started_at", "last_run_at", "last_run_status",
             "last_run_error", "last_run_response_preview", "last_run_trigger_source", "run_count",
-            "active_run_id", "active_runtime_version", "last_run_id", "next_run_at",
+            "active_run_id", "active_runtime_version", "runtime_not_before", "last_run_id", "next_run_at",
             "cancellation_requested_at", "cancellation_requested_by", "result_access", "origin",
             "one_time_status",
         }

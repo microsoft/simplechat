@@ -4,6 +4,7 @@
 import type { AgentCredentialRecovery, ChatMessage, Json } from './types';
 import { currentAttempt, messageThreadId } from './threads';
 import { CHAT_TURN_WAIT_KINDS, isPersonWait, type PersonWait, type PersonWaitKind } from './personWait';
+import { randomUuid } from './randomUuid';
 
 export interface RetryPresentation {
     id: string;
@@ -110,7 +111,7 @@ export function beginRetryPresentation(
         || (index > start && (next < 0 || index < next))
     ));
     return {
-        id: crypto.randomUUID(),
+        id: randomUuid(),
         conversationId: question.conversation_id, userMessageId: question.id,
         sourceUserMessageId: question.id, hiddenMessageIds: hidden.map((message) => message.id),
         threadId: thread, attempt: currentAttempt(question), admitted: false, kind,

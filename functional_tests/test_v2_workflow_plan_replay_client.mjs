@@ -284,6 +284,10 @@ test('client refusal text mirrors server constants and handles generic refusals'
     assert.equal(planReplayError(new ApiError('Minimum cadence is 15 minutes.', 422, {
         code: 'cadence_below_minimum', error: 'Minimum cadence is 15 minutes.',
     })).text, 'Minimum cadence is 15 minutes.');
+    // From 1.0.377 the limit is shown in the server's words, which give the count and the limit.
+    assert.equal(planReplayError(new ApiError('20 of 20 used.', 429, {
+        code: 'quota_exceeded', error: '20 of 20 used.',
+    })).text, '20 of 20 used.');
     assert.equal(planReplayError(new ApiError('changed', 409, { code: 'plan_hash_mismatch', error: 'ignored' })).text,
         ERROR_TEXT.plan_hash_mismatch);
 });

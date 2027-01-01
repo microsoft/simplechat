@@ -2,7 +2,7 @@
 # test_orchestration_validator_layering.py
 """
 Functional test for the plan validator's workflow step preparers and the workflow availability checks.
-Version: 1.0.295
+Version: 1.0.327
 Implemented in: 1.0.295
 
 This test ensures that the plan validator reaches the four workflow step preparers only through the
@@ -92,7 +92,8 @@ def _imports(name):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link in REMOVED_LINKS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 def test_the_schema_does_not_import_the_workflow_step_modules():

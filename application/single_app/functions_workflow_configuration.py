@@ -73,6 +73,34 @@ def resolve_workflow_chat_execution(workflow, task=None):
     return None
 
 
+def workflow_requires_capability(workflow, capability_id):
+    """Whether any task of a normalized definition requires a capability, itself or by the workflow default."""
+    return any(
+        capability_id in (resolve_workflow_chat_execution(workflow, task) or {}).get("required_capabilities", ())
+        for task in workflow.get("tasks") or ()
+    )
+
+
+def chat_execution_reading_spreadsheets(configuration):
+    """The chat execution a task needs to read its spreadsheet references in full (from 1.0.318).
+
+    ``configuration`` is the task's effective chat execution, or None when it has none. The result
+    requires ``tabular_analyze`` and keeps every other required capability and visual. Returns None
+    when the task has turned chat execution off: it can't read a spreadsheet, and the caller says so.
+    """
+    current = normalize_chat_execution(configuration) if configuration is not None else None
+    if current is not None and current["mode"] == "off":
+        return None
+    required = list(current["required_capabilities"]) if current else []
+    if "tabular_analyze" not in required:
+        required.append("tabular_analyze")
+    return {
+        "version": WORKFLOW_CONFIGURATION_VERSION, "mode": "selected",
+        "required_capabilities": required,
+        "visual_requirements": list(current["visual_requirements"]) if current else [],
+    }
+
+
 def normalize_results_delivery(value, *, workflow_scope="personal"):
     """Validate a destination within its workflow scope, never a caller routing id."""
     value = _object(

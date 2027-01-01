@@ -4,6 +4,9 @@ Browser coverage for the V2 Admin Settings Scale group.
 Version: 0.261.472
 Implemented in: 0.261.274
 Durable indexing failure diagnostics updated in: 0.261.396
+Updated for the current Cosmos autoscaling defaults: 1.0.336 (the global scale-up
+threshold defaults to 65% and the step to 3,000 RU/s; the manual-scale scenario
+pins a 1,000 RU/s step so its target stays below the maximum).
 
 Exercise the built application with the real field schema and in-memory admin
 APIs. Check that the Redis connection reads the way the server-rendered page does
@@ -433,6 +436,8 @@ def scale_ui(page):
         # The saved guardrails a manual scale is estimated from.
         "cosmos_throughput_min_ru": 2000,
         "cosmos_throughput_max_ru": 6000,
+        # Pinned below the 3,000 RU/s default so a step lands short of the maximum.
+        "cosmos_throughput_scale_up_step_ru": 1000,
         "cosmos_throughput_cached_status": copy.deepcopy(THROUGHPUT_STATUS),
         "cosmos_throughput_container_policies": {},
     })
@@ -928,9 +933,10 @@ def test_a_container_policy_is_edited_in_place_and_saved_with_the_page(scale_ui)
     documents.click()
     expect(metrics.get_by_role("heading", name="documents", level=3)).to_be_visible()
 
-    # With no policy of its own, the form starts from the global policy that governs it.
+    # With no policy of its own, the form starts from the global policy that governs it
+    # (the 65% default scale-up threshold).
     form = metrics.get_by_test_id("cosmos-container-policy-form")
-    expect(form.get_by_label("Scale up at", exact=True)).to_have_value("90")
+    expect(form.get_by_label("Scale up at", exact=True)).to_have_value("65")
     expect(form.get_by_label("Minimum", exact=True)).to_have_value("2000")
     expect(form.get_by_label("Maximum", exact=True)).to_have_value("6000")
 
@@ -954,7 +960,7 @@ def test_a_container_policy_is_edited_in_place_and_saved_with_the_page(scale_ui)
     expect(page.get_by_role("button", name="Save changes", exact=True)).to_have_count(0)
     saved = scale_ui.patches[-1]["cosmos_throughput_container_policies"]["documents"]
     # The whole policy is staged, as the classic page stages it, so nothing is left implicit.
-    assert (saved["min_ru"], saved["max_ru"], saved["scale_up_threshold_percent"]) == (3000, 6000, 90)
+    assert (saved["min_ru"], saved["max_ru"], saved["scale_up_threshold_percent"]) == (3000, 6000, 65)
     assert saved["scale_up_cooldown_minutes"] == 30
     assert saved["container_name"] == "documents"
     stored = scale_ui.settings["cosmos_throughput_container_policies"]["documents"]

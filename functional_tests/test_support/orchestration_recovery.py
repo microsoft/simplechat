@@ -24,6 +24,7 @@ from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
 from test_orchestration_harness_routes import login
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.offline_bootstrap import offline_app_imports
 from test_support.orchestration_harness_execution import HarnessEnvironment, input_binding
 from test_support.orchestration_results import complete
@@ -74,7 +75,7 @@ class RecoveryFixture(unittest.TestCase):
         self.monkeypatch = pytest.MonkeyPatch()
         self.harness = HarnessEnvironment(self.monkeypatch)
         self.modules = SimpleNamespace(
-            route=importlib.import_module('route_backend_orchestration'),
+            route=attempt_modules(),
             auth=importlib.import_module('functions_authentication'),
             executor=importlib.import_module('functions_orchestration_executor'),
             schema=importlib.import_module('functions_orchestration_schema'),

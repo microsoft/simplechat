@@ -8,7 +8,7 @@ generated_from_catalog: true
 
 Current release version for Tick Checklists, Read Equations and Play Media in Replies: **1.0.0**
 
-A checklist in a reply can be ticked and cleared, and each tick is saved, so it is still there after a reload and in Word, PowerPoint, PDF and email exports. Formulas are drawn as math instead of raw symbols. Audio links play in a compact player, videos play in place, two or more images or clips form a gallery with a viewer you can step through, and a reply that used the maps action shows an interactive map you can pan, zoom and list as text.
+A checklist in a reply can be ticked and cleared, and each tick is saved, so it is still there after a reload and in Word, PowerPoint, PDF and email exports. Formulas are drawn as math instead of raw symbols. Audio links play in a compact player, videos play in place, two or more images or clips form a gallery with a viewer you can step through, and a reply that used the maps action shows an interactive map you can pan, zoom and list as text. Where your admins have set up shared maps, an agent keeps one map for the conversation, and a map panel shows each change on a timeline.
 
 ## Why It Matters
 

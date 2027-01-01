@@ -2,7 +2,7 @@
 # test_platform_helper_layering.py
 """
 Functional test for the shared helpers that no longer import the modules built on them.
-Version: 1.0.236
+Version: 1.0.327
 Implemented in: 1.0.236
 
 This test ensures that the document access checks, the mixed-source reader, the endpoint routing
@@ -100,7 +100,8 @@ def test_the_old_module_hands_out_the_same_objects(new, old):
 def test_every_stage_module_is_banded_and_no_lower_module_has_an_allowed_link():
     layers = read_layers()
     assert set(MOVED) <= set(layers["modules"])
-    assert [link for link in layers["allowed_links"] if link[0] in LOWER_MODULES | set(MOVED)] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 def test_the_routing_error_is_the_validation_error():

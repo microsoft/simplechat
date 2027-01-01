@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.201
+Version: 1.0.414
 Implemented in: 0.261.555
 The planner decides about the gap while the answer step waits in: 1.0.145
 The answer checked claim by claim, its calls answered by the claim check stand-in: 1.0.201
@@ -29,6 +29,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -74,10 +75,9 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
     off = completeness.completeness_policy({}, "chat_orchestration")
     on = completeness.completeness_policy({"enable_chat_orchestration_gather_again": True}, "chat_orchestration")
     assert completeness.STATED_GAPS_POLICY_KEY not in off and on[completeness.STATED_GAPS_POLICY_KEY] is True
-    # A workflow's check is never asked: nothing follows a workflow step this way.
-    assert completeness.STATED_GAPS_POLICY_KEY not in completeness.completeness_policy(
-        {"enable_chat_orchestration_gather_again": True}, "workflow",
-    )
+    # A workflow's check always says it, whatever the chat setting (from 1.0.414).
+    for settings in ({}, {"enable_chat_orchestration_gather_again": False}):
+        assert completeness.completeness_policy(settings, "workflow")[completeness.STATED_GAPS_POLICY_KEY] is True
     for value in ("true", 1, None):
         assert completeness.STATED_GAPS_POLICY_KEY not in completeness.completeness_policy(
             {"enable_chat_orchestration_gather_again": value}, "chat_orchestration",
@@ -209,13 +209,15 @@ def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     saved = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
     assert "form_data.get('enable_chat_orchestration_gather_again') == 'on'" in saved
     assert progress.gather_again_enabled(ON) is True and progress.gather_again_enabled(None) is False
-    route = (APP_ROOT / "route_backend_orchestration.py").read_text(encoding="utf-8")
+    route = attempt_source()
     # The request's worker follows the attempt, and says so to the attempt before it runs, with
-    # the planner's decision in a copy of the request's context (from 1.0.145).
+    # the planner's decision in a copy of the request's context (from 1.0.145). The fourth call is
+    # for an attempt the server starts itself, which had passed the first one until 1.0.413.
     assert "followed=after is not None and reactive_loop_enabled(settings)," in route
-    assert route.count("_follow_attempt(\n") == 3
+    assert route.count("_follow_attempt(\n") == 4
     follow = route[route.index("def _follow_attempt("):route.index("def _decide_gap(")]
-    assert "copy_current_request_context(decide) if has_request_context() else decide" in follow
+    assert "driver.carry(decide)" in follow
+    assert "copy_current_request_context(function) if has_request_context() else function" in route
     # Delivering a held answer makes no model call, so a spent call budget does not stop it:
     # the same plan again delivers it, in place of the planner's plan that gathers again.
     budget = route[route.index("def _automatic_continuation("):route.index("def _turn_calls_used(")]

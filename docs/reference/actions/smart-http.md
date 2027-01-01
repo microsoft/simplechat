@@ -10,7 +10,7 @@ audience: user
 
 {% include media.html src="reference/actions-smart-http-configuration.png" alt="Smart HTTP action assignment or configuration UI." title="Smart HTTP configuration" capture="Capture the HTTP Action setting or Smart HTTP action assignment UI. Redact URLs if needed." %}
 
-## What this action does
+## What it does
 
 Smart HTTP fetches web content with size management and text extraction. It supports HTML, JSON, and PDF URLs. PDFs can be processed through Document Intelligence, and large documents can be summarized into model-sized content with transparency about original size, chunking, and reduction.
 
@@ -21,9 +21,25 @@ addresses are refused, including through DNS and redirects. A missing optional
 dependency no longer causes a fallback to an unguarded HTTP plugin.
 See [connection compatibility]({{ '/guides/workspace-agents-and-actions/' | relative_url }}#connection-destinations-and-compatibility).
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** a person gives a URL and the agent needs that page's or PDF's content.
+- **Choose something else when** an API has structured operations (use OpenAPI), or broad research across many sources is needed (use web search or deep research).
 
 Use Smart HTTP when the user gives a URL and the agent needs page or PDF content, especially when content may be large. Do not use it for APIs with structured operations; OpenAPI is safer. Do not use it for broad research over many sources; use Deep Research or web search controls when enabled. Be careful with private or sensitive URLs because the action fetches external content.
+
+## Example request
+
+> Read this PDF and list the deadlines it mentions: https://example.com/grant-guidelines.pdf
+
+## What an admin sets up
+
+- **Enable HTTP Action** under Built-in Actions, on by default. It's the only built-in action that reaches outside the deployment.
+- Outbound network access to the sites agents may read, and Document Intelligence for PDF extraction.
+
+## Where it's used
+
+- **Every local agent**, while its switch is on, in chat and in workflows that run an agent.
 
 ## Before you start
 

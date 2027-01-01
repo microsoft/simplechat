@@ -3,6 +3,7 @@
 UI regression for retaining V2 partial output after the reader stops a stream.
 Version: 0.261.430
 Implemented in: 0.261.429
+The retained reply is waited for on the page, not read once: 1.0.336
 
 Drives the real V2 store, SSE reader, and MessageList with a local stream that
 never emits its terminal event. Stopping must retain the accumulated text
@@ -137,8 +138,10 @@ def test_v2_stop_preserves_partial_output_without_terminal_event(stopped_stream_
     assert state["streamingContent"] == ""
     assert state["metadata"]["complete"] is False
     assert state["metadata"]["stop_reason"] == ("user_cancelled" if cancel_status == 200 else "cancellation_unconfirmed")
-    assert page.get_by_text("Partial answer", exact=True).count() == 1
-    assert page.get_by_text("Stopped by you. Response may be incomplete.", exact=True).count() == (1 if cancel_status == 200 else 0)
+    expect(page.get_by_text("Partial answer", exact=True)).to_have_count(1)
+    expect(page.get_by_text("Stopped by you. Response may be incomplete.", exact=True)).to_have_count(
+        1 if cancel_status == 200 else 0
+    )
     if cancel_status != 200:
         expect(page.get_by_role("status").filter(has_text="Stopping is not confirmed. Refresh to check saved work.")).to_be_visible()
 

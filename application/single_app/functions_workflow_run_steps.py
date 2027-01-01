@@ -20,6 +20,7 @@ changed is answered ``unchanged`` without the journal being read again.
 import hashlib
 import json
 
+from functions_workflow_answer_check import delivered_with_points_to_confirm
 from functions_workflow_definitions import workflow_definition_revision
 from functions_workflow_runtime_contract import GATE_KIND_BY_STATE, WorkflowRuntimeConflict
 
@@ -56,8 +57,7 @@ def step_state(raw):
 
 def points_to_confirm(result):
     """Whether a task's answer was delivered with points still to confirm (#2281)."""
-    report = (result or {}).get('task_completeness') if isinstance(result, dict) else None
-    return isinstance(report, dict) and report.get('status') == 'incomplete' and report.get('delivered_with_gaps') is True
+    return delivered_with_points_to_confirm(result)
 
 
 def _failure(entry, raw):

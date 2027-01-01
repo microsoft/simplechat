@@ -74,7 +74,8 @@ DECISIONS = "functions_orchestration_workflow_handoff_decisions"
 ERROR_MESSAGES = server_literal(DECISIONS, "ERROR_MESSAGES")
 ERROR_STATUS = server_literal(DECISIONS, "_ERROR_STATUS")
 URL_ACCESS_NOTE = server_literal("functions_orchestration_workflow_proposals", "URL_ACCESS_NOTE")
-LEGACY_PLAN_MESSAGE = server_literal("functions_orchestration_schema", "LEGACY_PLAN_MESSAGE")
+# The schema module re-exports this from the failure vocabulary module, where the literal lives.
+LEGACY_PLAN_MESSAGE = server_literal("functions_orchestration_failures", "LEGACY_PLAN_MESSAGE")
 HANDOFF_EDIT_LOOP_MESSAGE = server_literal("functions_workflow_drafts", "HANDOFF_EDIT_LOOP_MESSAGE")
 
 CONVERSATION = "handoff-chat"

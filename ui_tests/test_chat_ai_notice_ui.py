@@ -10,9 +10,13 @@ notices render accessibly below the chat composer at desktop and mobile sizes.
 """
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 
 BASE_URL = os.getenv("SIMPLECHAT_UI_BASE_URL", "").rstrip("/")
@@ -72,7 +76,7 @@ def _assert_notice_below_composer(page, expected_message):
 @pytest.mark.ui
 def test_ai_notice_ui_uses_safe_controls_and_below_composer_order():
     """Validate the templates and client module preserve safe UI boundaries."""
-    admin_source = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    admin_source = read_composed_template(ADMIN_TEMPLATE)
     chat_source = CHAT_TEMPLATE.read_text(encoding="utf-8")
     script_source = NOTICE_SCRIPT.read_text(encoding="utf-8")
 

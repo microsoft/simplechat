@@ -2,13 +2,33 @@
 """Resume submitted native outputs through the shared authoritative reader."""
 
 from copy import deepcopy
+from datetime import datetime, timezone
 
+from action_credential_deadline import execution_deadline
 from functions_analysis_access import authorize_analysis_sources
 from functions_native_analysis_results import adapt_native_analysis_result
+from functions_orchestration_failures import FAILURE_MESSAGES
+from functions_orchestration_field_requests import person_wait_open, run_needs
+from functions_orchestration_waits import HOLDS_WORKFLOW_PRINCIPAL, NOT_READY, child_run_verdict
+from functions_workflow_policy_errors import WorkflowStatedFailure
 
 
-class WorkflowOutputUnavailable(ValueError):
-    """A child cannot supply the required final representation without new work."""
+_ENDED_OUTPUT_STATES = frozenset({"completed", "failed", "cancelled", "canceled"})
+
+
+OUTPUT_UNREADABLE_CODE = "background_output_unreadable"
+OUTPUT_FAILED_CODE = "background_output_failed"
+
+
+class WorkflowOutputUnavailable(WorkflowStatedFailure):
+    """A child cannot supply the required final representation without new work.
+
+    It states the task's failure by a closed code (from 1.0.381). ``detail`` is for the log.
+    """
+
+    def __init__(self, detail, *, code=OUTPUT_UNREADABLE_CODE):
+        super().__init__(FAILURE_MESSAGES[code], code=code)
+        self.args = (detail,)
 
 
 def pending_workflow_output_references(result):
@@ -39,7 +59,42 @@ def _child_status(workflow, reference):
     return status
 
 
-def workflow_outputs_ready(workflow, references, *, get_status=None):
+def workflow_child_verdict(workflow, record, *, get_status=None, now=None):
+    """What to do now about the chat run a task started, from that run as saved (from 1.0.381).
+
+    Before, a chat run was taken as ready at every look, so a run waiting on a calculation
+    restarted its workflow every few seconds until its own time limit.
+    """
+    read = get_status or _child_status
+
+    def job_ended(job_id):
+        try:
+            status = read(workflow, {"kind": "tabular", "run_id": job_id})
+        except WorkflowOutputUnavailable:
+            # Gone: the step that waits on it says so with its own code.
+            return True
+        return status.get("status") in _ENDED_OUTPUT_STATES
+
+    record = record or None
+    return child_run_verdict(
+        record, holder=HOLDS_WORKFLOW_PRINCIPAL,
+        need=run_needs(record or {}), person_wait_open=person_wait_open(record or {}),
+        deadline_at=execution_deadline(record) if record and record.get("execution_deadline_at") else None,
+        job_ended=job_ended, now=now or datetime.now(timezone.utc),
+    )
+
+
+def _read_child_run(workflow, reference):
+    # The run store needs the application's containers; it is read only for this kind of wait.
+    from functions_orchestration_runs import get_orchestration_run
+
+    return get_orchestration_run(
+        reference["run_id"], workflow["user_id"], workflow["conversation_id"], strict=True,
+    )
+
+
+def workflow_outputs_ready(workflow, references, *, get_status=None, read_child=None, now=None):
+    """Whether continuing the workflow now can move it: its awaited work ended, or needs its worker."""
     if not references:
         return False
     read = get_status or _child_status
@@ -51,15 +106,18 @@ def workflow_outputs_ready(workflow, references, *, get_status=None):
                        for key in ("run_id", "workflow_run_id", "task_id"))
             ):
                 raise WorkflowOutputUnavailable("The saved chat continuation is unsupported.")
-            # The owning workflow lease drives the next bounded continuation tick.
-            # Requeueing is not evidence that the child has completed.
+            # Continuing is not evidence that the child has completed: the owning workflow
+            # lease drives its next step, or closes it when it can go no further.
+            child = (read_child or _read_child_run)(workflow, reference)
+            if workflow_child_verdict(workflow, child, get_status=get_status, now=now).state == NOT_READY:
+                return False
             continue
         if reference.get("kind") == "artifact_publication":
             validate_publication_reference(reference)
             # The existing worker polls under its lease and current initiating actor.
             # Requeueing an observer is not proof of publication completion.
             continue
-        if read(workflow, reference).get("status") not in {"completed", "failed", "cancelled", "canceled"}:
+        if read(workflow, reference).get("status") not in _ENDED_OUTPUT_STATES:
             return False
     return True
 
@@ -127,10 +185,12 @@ def reconcile_workflow_pending_output(workflow, result, *, conversation_id, acto
     if not references:
         raise WorkflowOutputUnavailable("The producer has not supplied a resumable background-result reference.")
     statuses = [(reference, (get_status or _child_status)(workflow, reference)) for reference in references]
-    if any(status.get("status") not in {"completed", "failed", "cancelled", "canceled"} for _, status in statuses):
+    if any(status.get("status") not in _ENDED_OUTPUT_STATES for _, status in statuses):
         return None
     if any(status.get("status") != "completed" for _, status in statuses):
-        raise WorkflowOutputUnavailable("A required background output failed or was cancelled.")
+        raise WorkflowOutputUnavailable(
+            "A required background output failed or was cancelled.", code=OUTPUT_FAILED_CODE,
+        )
     analysis = result.get("analysis_result") or {}
     deferred = result.get("deferred_composition") or analysis.get("deferred_composition") or {}
     sources = analysis.get("analysis_sources") or analysis.get("mixed_source_manifest") or []

@@ -27,7 +27,7 @@ from functions_control_center_dashboard import CONTROL_CENTER_ACTION_TYPE
 from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_schema import step_input_specs
 from functions_orchestration_registry import (
-    COMPOSE_WORKFLOWS_ARGUMENT, build_planner_capability_projection, get_capability,
+    COMPOSE_RUN_RESULT_ARGUMENT, COMPOSE_WORKFLOWS_ARGUMENT, build_planner_capability_projection, get_capability,
 )
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, ResultRef, TaskResult, canonical_bytes, digest as validate_result_digest,
@@ -59,6 +59,8 @@ INPUT_FIELDS = (
     'active_group_ids', 'active_group_id', 'active_public_workspace_ids',
     'gpt_model', 'public_workspace_selection',
 )
+# The one input that is not part of the request: the deployment the run's model was resolved to.
+RESOLVED_MODEL_FIELD = 'gpt_model'
 
 
 # Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS. It bounds what one
@@ -247,21 +249,163 @@ def bound_action_catalog(context):
     ]
 
 
-def _context_binding_payload(context, plan, settings):
+# What a saved run is bound to (from 1.0.423). Contract 1 bound it to everything around it when it
+# started: the text of the person's memories, every agent and action they could use. So a memory
+# saved in another conversation ended every waiting run. Contract 2 binds a run to what it is (its
+# plan and request) and to what it holds (``run_holdings``). Whatever else exists around it is read
+# when a step uses it. A run saved before 1.0.423 keeps contract 1: it recorded one hash, which
+# cannot say what changed.
+BINDING_CONTRACT = 2
+
+HOLDING_MODEL = 'model'
+HOLDING_AGENT = 'agent'
+HOLDING_ACTION = 'action'
+HOLDING_SETTINGS = 'settings'
+
+# The code a run ends with when something it holds was changed or taken away. Raised by
+# ``check_run_binding`` and nowhere else, so a run with one of them was ended by that comparison.
+HOLDING_FAILURE_CODES = {
+    HOLDING_MODEL: 'model_changed',
+    HOLDING_AGENT: 'agent_changed',
+    HOLDING_ACTION: 'action_changed',
+    HOLDING_SETTINGS: 'settings_changed',
+}
+HOLDING_REPLACED = 'replaced'
+HOLDING_WITHDRAWN = 'withdrawn'
+
+# Every capability whose step names an agent or an action, and the argument that names it.
+# ``test_orchestration_waiting_run_holdings.py`` compares this with the capability registry.
+HOLDING_ARGUMENTS = {
+    'agent_invoke': (HOLDING_AGENT, 'agent_name'),
+    'action_invoke': (HOLDING_ACTION, 'action_ref'),
+}
+# A catalog entry holds what an agent or action is and how lists show it. A run holds the first.
+# The same test compares both sets with the entries the catalogs build, so a new field is placed.
+AGENT_DEFINITION_FIELDS = frozenset({
+    'id', 'name', 'description', 'instructions', 'agent_type', 'is_global', 'is_group',
+    'scope_type', 'scope_id', 'group_id', 'model_id', 'model_endpoint_id', 'model_provider',
+    'model_deployment', 'actions_to_load', 'assigned_knowledge', 'catalog_key',
+})
+AGENT_LABEL_FIELDS = frozenset({
+    'display_name', 'scope_name', 'group_name', 'tags', 'icon', 'model_label', 'action_labels',
+})
+ACTION_DEFINITION_FIELDS = frozenset({
+    'action_ref', 'id', 'name', 'description', 'type', 'scope_type', 'scope_id', 'operations_digest',
+})
+ACTION_LABEL_FIELDS = frozenset({'display_name', 'scope_label'})
+# What the caller who reads the catalog may use. A request and the scheduler can read it
+# differently, and it is judged when the step runs, so it is no part of what a run holds.
+ACTION_CALLER_FIELDS = frozenset({'operation_capabilities'})
+# Fields the entries have only since contract 2. Contract 1 hashed whole entries as they were.
+ENTRY_FIELDS_SINCE_CONTRACT_2 = frozenset({'model_deployment', 'operations_digest'})
+
+
+def _step_holding(step, context):
+    """The agent or action one step names, as ``{kind, ref, digest}``, or None when it names none.
+
+    ``digest`` is None when the name is not offered to this person, or no longer means one entry:
+    the step refuses to choose between two agents of one name.
+    """
+    declared = HOLDING_ARGUMENTS.get(step.get('capability_id'))
+    if declared is None:
+        return None
+    kind, argument = declared
+    ref = (step.get('arguments') or {}).get(argument)
+    if kind == HOLDING_AGENT:
+        entries, key, fields = getattr(context, 'agent_catalog', None) or [], 'name', AGENT_DEFINITION_FIELDS
+    else:
+        entries, key, fields = bound_action_catalog(context), 'action_ref', ACTION_DEFINITION_FIELDS
+    named = [entry for entry in entries if entry.get(key) == ref]
+    digest = fingerprint({
+        name: value for name, value in named[0].items() if name in fields
+    }) if len(named) == 1 else None
+    return {'kind': kind, 'ref': ref, 'digest': digest}
+
+
+def run_holdings(context, plan, settings):
+    """What a run holds that somebody else can change: its model, the agents and actions its steps
+    name, and the settings it runs under. References and hashes only.
+    """
     model = getattr(context, 'model_context', None) or {}
+    named = {}
+    for step in plan.get('steps') or []:
+        holding = _step_holding(step, context) if step.get('enabled', True) else None
+        if holding is not None:
+            named[(holding['kind'], str(holding['ref']))] = holding
+    return [
+        {'kind': HOLDING_MODEL, 'ref': HOLDING_MODEL, 'digest': fingerprint({
+            **{key: model.get(key) for key in ('model_id', 'endpoint_id', 'provider', 'model_deployment')},
+            'answer_deployment': getattr(context, RESOLVED_MODEL_FIELD, None),
+        })},
+        *(named[key] for key in sorted(named)),
+        {'kind': HOLDING_SETTINGS, 'ref': HOLDING_SETTINGS, 'digest': _execution_settings_fingerprint(settings)},
+    ]
+
+
+def record_binding_contract(record):
+    """The contract a saved run is bound by. One that is not bound yet takes the current contract.
+
+    A version that adds a contract 3 has to keep reading the records saved under contract 2, as
+    this one keeps reading contract 1: a run can wait across the upgrade.
+    """
+    contract = record.get('binding_contract')
+    if contract is not None:
+        if type(contract) is not int or contract != BINDING_CONTRACT:
+            raise CheckpointError('checkpoint_invalid')
+        return contract
+    return 1 if record.get('execution_binding') or record.get('continuation_source_binding') else BINDING_CONTRACT
+
+
+def _bound_contract(context):
+    return getattr(context, 'binding_contract', None) or BINDING_CONTRACT
+
+
+def bound_to_everything_around(context):
+    """Whether this run was saved before 1.0.423, so a change to anything around it is a change to it."""
+    return _bound_contract(context) == 1
+
+
+def _entries_as_contract_1_saw_them(entries):
+    return [
+        {key: value for key, value in entry.items() if key not in ENTRY_FIELDS_SINCE_CONTRACT_2}
+        if isinstance(entry, dict) else entry for entry in entries or []
+    ]
+
+
+def _context_binding_payload(context, plan, settings):
+    if bound_to_everything_around(context):
+        return _everything_around_payload(context, plan, settings)
+    return {
+        'binding_contract': BINDING_CONTRACT,
+        'plan': effective_plan(plan),
+        # The resolved model is one of the holdings, so a changed model is named as that.
+        'inputs': {key: value for key, value in _bound_inputs(context).items() if key != RESOLVED_MODEL_FIELD},
+        'plan_contract_version': 2,
+        'final_response': plan.get('final_response'),
+        'holdings': run_holdings(context, plan, settings),
+    }
+
+
+def _bound_inputs(context):
     inputs = {key: getattr(context, key, None) for key in INPUT_FIELDS}
     if getattr(context, 'analysis_result_contexts', None):
         inputs['analysis_result_contexts'] = context.analysis_result_contexts
     # Only when a workflow set it, so every other run keeps its fingerprint (from 1.0.93).
     if getattr(context, 'web_search_request', None):
         inputs['web_search_request'] = context.web_search_request
+    return inputs
+
+
+def _everything_around_payload(context, plan, settings):
+    """Contract 1, for runs saved before 1.0.423. Its hash must never change."""
+    model = getattr(context, 'model_context', None) or {}
     return {
         'plan': effective_plan(plan),
-        'inputs': inputs,
+        'inputs': _bound_inputs(context),
         'model': {key: model.get(key) for key in ('model_id', 'endpoint_id', 'provider', 'model_deployment')},
         'memory_digest': _memory_fingerprint(getattr(context, 'memory_context', None)),
-        'agent_catalog_digest': fingerprint(getattr(context, 'agent_catalog', []) or []),
-        'action_catalog_digest': fingerprint(bound_action_catalog(context)),
+        'agent_catalog_digest': fingerprint(_entries_as_contract_1_saw_them(getattr(context, 'agent_catalog', None))),
+        'action_catalog_digest': fingerprint(_entries_as_contract_1_saw_them(bound_action_catalog(context))),
         'settings_digest': _execution_settings_fingerprint(settings),
         'plan_contract_version': 2,
         'final_response': plan.get('final_response'),
@@ -273,13 +417,56 @@ def context_binding(context, plan, settings):
     return fingerprint(_context_binding_payload(context, plan, settings))
 
 
+def holding_changes(saved, current):
+    """Each thing a run held that is no longer the same, as ``{kind, change}``, in the order held."""
+    now = {(holding['kind'], holding['ref']): holding['digest'] for holding in current}
+    changes = []
+    for holding in saved:
+        digest = now.get((holding['kind'], holding['ref']))
+        if digest != holding['digest']:
+            changes.append({
+                'kind': holding['kind'], 'change': HOLDING_WITHDRAWN if digest is None else HOLDING_REPLACED,
+            })
+    return changes
+
+
+def check_run_binding(record, context, plan, settings, *, stage):
+    """The one comparison of a saved run with the present, for every driver (from 1.0.423).
+
+    Returns the binding. Raises when the run is not the one that was saved (``recovery_changed``),
+    or when something it holds was changed or taken away (``HOLDING_FAILURE_CODES``). The error's
+    ``holding_changes`` lists what changed, by kind.
+    """
+    context.binding_contract = record_binding_contract(record)
+    payload = _context_binding_payload(context, plan, settings)
+    binding = fingerprint(payload)
+    saved = record.get('execution_binding')
+    if saved == binding:
+        return binding
+    held = record.get('execution_holdings')
+    # The saved holdings with the present plan and request give the saved hash only when the plan
+    # and request are the saved ones, and the holdings are those the hash was made from.
+    if context.binding_contract == BINDING_CONTRACT and isinstance(held, list) and saved == fingerprint(
+        {**payload, 'holdings': held}
+    ):
+        changes = holding_changes(held, payload['holdings'])
+        if changes:
+            error = CheckpointError(
+                HOLDING_FAILURE_CODES[changes[0]['kind']], rule='run_holding_changed', stage=stage,
+            )
+            error.holding_changes = changes
+            raise error
+    raise CheckpointError('recovery_changed', rule='execution_binding_changed', stage=stage)
+
+
 def context_binding_parts(context, plan, settings):
     """A short hash of each part of the binding, so a changed binding can name its part.
 
     The binding is one hash; when it differs nothing says what differed. These are hashes of
     the same values the binding covers, one per part and one per request input. No content.
     """
-    payload = _context_binding_payload(context, plan, settings)
+    # Reported for either contract, so that what changed around a run can be seen too.
+    payload = _everything_around_payload(context, plan, settings)
     parts = {
         f'binding_part_{name}': value for name, value in payload.items()
         if name not in ('inputs', 'plan_contract_version')
@@ -382,14 +569,14 @@ def _legacy_compose_capability_inputs(schema):
     return projected
 
 
-def _compose_inputs_without_workflows(schema):
-    """Compose's argument contract without "workflows", for a step that names no saved workflow.
+def _compose_inputs_without(schema, argument):
+    """Compose's argument contract without ``argument``, for a step that does not use it.
 
-    The argument is from 1.0.97. Leaving it out keeps the fingerprint of a compose step saved by
+    "workflows" is from 1.0.97 and "saved_run_result" from 1.0.331. Leaving one out keeps the fingerprint of a compose step saved by
     an earlier version, so a run that waits across the upgrade still resumes.
     """
     projected = deepcopy(schema)
-    (projected.get('properties') or {}).pop(COMPOSE_WORKFLOWS_ARGUMENT, None)
+    (projected.get('properties') or {}).pop(argument, None)
     return projected
 
 
@@ -461,15 +648,20 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
         capability_binding['inputs'] = _legacy_compose_capability_inputs(
             capability_binding.get('inputs'),
         )
-    if step['capability_id'] == 'compose' and COMPOSE_WORKFLOWS_ARGUMENT not in arguments:
-        capability_binding['inputs'] = _compose_inputs_without_workflows(capability_binding.get('inputs'))
+    for argument in (COMPOSE_WORKFLOWS_ARGUMENT, COMPOSE_RUN_RESULT_ARGUMENT):
+        if step['capability_id'] == 'compose' and argument not in arguments:
+            capability_binding['inputs'] = _compose_inputs_without(capability_binding.get('inputs'), argument)
+    around = bound_to_everything_around(context)
+    holding = None if around else _step_holding(step, context)
     return fingerprint({
         'plan_contract_version': 2,
         'step': effective_plan({'planner_contract_version': 2, 'steps': [step]})[0],
         'inputs': references,
-        'request': {key: getattr(context, key, None) for key in INPUT_FIELDS},
+        'request': {
+            key: getattr(context, key, None) for key in INPUT_FIELDS if around or key != RESOLVED_MODEL_FIELD
+        },
         'model': {key: model.get(key) for key in ('model_id', 'endpoint_id', 'provider', 'model_deployment')},
-        'memory_digest': _memory_fingerprint(getattr(context, 'memory_context', None)),
+        **({'memory_digest': _memory_fingerprint(getattr(context, 'memory_context', None))} if around else {}),
         'settings_digest': _execution_settings_fingerprint(settings or {}),
         'capability': {key: capability_binding.get(key) for key in (
             'id', 'plan_contract_version', 'result_contract_version', 'role', 'adapter', 'inputs',
@@ -481,13 +673,13 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
             output['profile']: context.composition_profiles.get(output['profile'])
             for output in step['outputs'] if 'profile' in output
         },
-        'capability_catalog': [
+        'capability_catalog': ([holding] if holding is not None else []) if not around else _entries_as_contract_1_saw_them([
             entry for entry in (getattr(context, 'agent_catalog', None) or [])
             if step['capability_id'] == 'agent_invoke' and entry.get('name') == arguments.get('agent_name')
         ] + [
             entry for entry in (getattr(context, 'action_catalog', None) or [])
             if step['capability_id'] == 'action_invoke' and entry.get('action_ref') == arguments.get('action_ref')
-        ],
+        ]),
         'sources': sorted(
             [
                 {key: source.get(key) for key in (

@@ -3,6 +3,7 @@
 Native Microsoft 365 settings controls using the production schema and validator.
 Version: 0.261.122
 Implemented in: 0.261.122
+Updated for the current Admin Settings: 1.0.336 (the retrieval section lives under Agents & Actions > Enterprise Connections)
 
 Uses the shared Azure Playwright/local browser fixture and local built assets.
 All API traffic is isolated; no account, settings store, or cloud is modified.
@@ -10,7 +11,6 @@ All API traffic is isolated; no account, settings store, or cloud is modified.
 
 import sys
 from pathlib import Path
-import re
 
 import pytest
 from playwright.sync_api import expect
@@ -26,14 +26,20 @@ pytestmark = pytest.mark.ui
 
 @pytest.fixture
 def transport_ui(page):
-    fixture = AdminSettingsFixture(page, validate_updates=True)
+    # The retrieval settings moved to the Enterprise Connections tab, outside the fixture's default Agents sections.
+    fixture = AdminSettingsFixture(
+        page, sections={"agents-actions": ("m365-retrieval-configuration",)}, validate_updates=True,
+    )
     yield fixture
     fixture.assert_clean()
 
 
 def open_transport_settings(fixture, width=1440):
-    fixture.open(width=width)
-    fixture.page.get_by_role("button", name=re.compile(r"^Microsoft 365 retrieval")).click()
+    fixture.open(width=width, ready_region="Microsoft 365 Retrieval")
+    # Sections render open as named regions now; there is no disclosure button to click.
+    expect(fixture.page.get_by_role("region", name="Microsoft 365 Retrieval", exact=True).get_by_label(
+        "Retrieval provider", exact=True,
+    )).to_be_visible()
 
 
 @pytest.mark.parametrize("width", [390, 1440])

@@ -253,6 +253,8 @@ export interface WorkflowEditorOptions {
     can_manage: boolean;
     max_tasks: number;
     agents: WorkflowAgentOption[];
+    /** Why `agents` is empty, as a code from the server; see `workflowUnavailable.ts`. */
+    agents_unavailable_reason?: string;
     models: WorkflowModelOption[];
     default_model?: {
         label?: string;
@@ -858,6 +860,8 @@ export interface WorkflowRunSummary {
     started_at?: string;
     completed_at?: string;
     workflow_validation?: WorkflowValidationResult;
+    /** How many of the run's answers were delivered with points to confirm; left out when none (from 1.0.320). */
+    points_to_confirm?: number;
     [key: string]: unknown;
 }
 

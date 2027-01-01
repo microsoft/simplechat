@@ -82,6 +82,23 @@ def workflow_result_availability(record, *, legacy=False):
     return {"available": False, "reason": "not_committed"}
 
 
+class WorkflowStatedFailure(ValueError):
+    """A task failure whose cause is known by a closed code and its application-owned sentence.
+
+    From 1.0.381. The code goes with the failure to the task, the run and the chat. It says
+    nothing of what the task did before it failed, and nothing against trying the task again,
+    unless ``retryable`` is False: another try cannot change the cause, or could repeat what this one
+    did outside the run (from 1.0.413). ``effect_certainty`` says the second, when it is known.
+    """
+
+    def __init__(self, public_message, *, code=None, retryable=True, effect_certainty=None):
+        self.code = code if isinstance(code, str) and _CLOSED_CODE_RE.fullmatch(code) else None
+        self.public_message = public_message
+        self.retryable = retryable is not False
+        self.effect_certainty = effect_certainty
+        super().__init__(public_message)
+
+
 class WorkflowPolicyError(ValueError):
     """An application refusal that must finish the attempt, not replay its operations."""
 
@@ -148,6 +165,15 @@ def _workflow_policy_failure(error):
         if isinstance(error, WorkflowTaskPolicyError):
             failure.update(safe_workflow_failure_summary(error.details))
         return failure
+    # A refusal of another try stands whether or not the failure has a code of its own.
+    if isinstance(error, WorkflowStatedFailure) and (error.code or not error.retryable):
+        return {
+            "error_code": error.code or WORKFLOW_TASK_EXCEPTION_CODE,
+            "error": error.public_message,
+            "failure_phase": "execution",
+            **({"effect_certainty": error.effect_certainty} if error.effect_certainty else {}),
+            "terminal_failure": not error.retryable,
+        }
     if isinstance(error, ModelTokenBudgetError):
         code = error.code if error.code in _MODEL_BUDGET_MESSAGES else "model_context_invalid"
         return {

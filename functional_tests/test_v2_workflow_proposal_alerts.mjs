@@ -38,6 +38,8 @@ test('legacy quiet summaries and explicit native rules retain all review fields'
         { mode: 'every_run', severity: 'info' },
         { mode: 'failures_only', severity: 'low' },
         { mode: 'rules', rules: [rule] },
+        // The server describes a record value rule in words, as it does every condition.
+        { mode: 'rules', rules: [{ ...rule, condition: 'Record value: occupancy_percentage is greater than 90' }] },
     ]) {
         const parsed = parseWorkflowProposalList(response(alerts), 'run-1');
         assert.deepEqual(parsed.proposals[0].summary.alerts, alerts);

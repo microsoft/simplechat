@@ -2,7 +2,7 @@
 # test_agent_plugin_layering.py
 """
 Functional test for the agent runtimes and plugins that no longer import the modules above them.
-Version: 1.0.267
+Version: 1.0.327
 Implemented in: 1.0.267
 
 This test ensures that the definitions moved below the kernel loader, the agent runtimes and the
@@ -82,7 +82,8 @@ def test_the_mcp_factory_only_adds_building_the_plugin():
 
 def test_these_modules_have_no_allowed_link():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link[0] in IMPORTERS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 if __name__ == "__main__":

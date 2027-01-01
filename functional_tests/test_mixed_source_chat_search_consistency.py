@@ -116,6 +116,23 @@ class FakePluginLogger:
         return list(self.invocations)
 
 
+def _lifted_bounded_earlier_turns():
+    """The table step's earlier-turn bound, read from its module without importing it."""
+    path = APP_ROOT / "functions_tabular_sk_analysis.py"
+    tree = ast.parse(_read(path), filename=str(path))
+    nodes = [
+        node for node in tree.body
+        if (isinstance(node, ast.FunctionDef) and node.name == "bounded_earlier_turns")
+        or (isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id.startswith("TABULAR_EARLIER_TURN_")
+            for target in node.targets
+        ))
+    ]
+    namespace = {}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), namespace)
+    return namespace["bounded_earlier_turns"]
+
+
 def _load_shared_tabular_executor(failing_file_name=None, emit_tool_invocation=True):
     plugin_logger = FakePluginLogger()
     runner_calls = []
@@ -127,6 +144,7 @@ def _load_shared_tabular_executor(failing_file_name=None, emit_tool_invocation=T
             "source_hint": kwargs.get("source_hint"),
             "group_id": kwargs.get("group_id"),
             "public_workspace_id": kwargs.get("public_workspace_id"),
+            "earlier_turns": kwargs.get("earlier_turns"),
         })
         if file_name == failing_file_name:
             raise RuntimeError("deterministic test failure")
@@ -140,6 +158,7 @@ def _load_shared_tabular_executor(failing_file_name=None, emit_tool_invocation=T
 
     namespace = {
         "asyncio": asyncio,
+        "bounded_earlier_turns": _lifted_bounded_earlier_turns(),
         "is_excel_native_inspection_question": is_excel_native_inspection_question,
         "has_excel_native_inspection_intent": has_excel_native_inspection_intent,
         "merge_excel_native_evidence": merge_excel_native_evidence,

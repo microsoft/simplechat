@@ -3,6 +3,7 @@
 Shared steps for driving the V2 workflow task builder in browser tests.
 Version: 1.0.284
 Implemented in: 1.0.284
+A drag aims at the drop place where it is once the drag has started, not where it was before: 1.0.336
 
 From 1.0.284 a workflow's steps are edited only in the task builder, one at a time, in the settings
 beside the canvas. `Step` lets a test keep hold of several steps: reading anything through one opens
@@ -190,11 +191,22 @@ def drag_to(page: Page, step_id_, region_id, before_id=""):
     handle = box(page, step_id_)
     frame = handle.locator(".wf-builder-frame-head")
     start = (frame if frame.count() else handle).bounding_box()
-    end = place(page, region_id, before_id).bounding_box()
+    target = place(page, region_id, before_id)
+    end = target.bounding_box()
     page.mouse.move(start["x"] + start["width"] / 2, start["y"] + start["height"] / 2)
     page.mouse.down()
     page.mouse.move(end["x"] + end["width"] / 2 + 6, end["y"] + end["height"] / 2, steps=8)
-    page.mouse.move(end["x"] + end["width"] / 2, end["y"] + end["height"] / 2, steps=2)
+    # The canvas lays itself out again once a drag starts, which can move the line: aim at where
+    # it is now, until it stays put, before dropping.
+    for _ in range(20):
+        page.mouse.move(end["x"] + end["width"] / 2, end["y"] + end["height"] / 2, steps=2)
+        page.wait_for_timeout(50)
+        now = target.bounding_box()
+        if now == end:
+            break
+        end = now
+    else:
+        raise AssertionError(f"The drop place for {step_id_} kept moving during the drag.")
     page.mouse.up()
     # The drop is applied, and the canvas drawn again, over the next frames.
     page.wait_for_timeout(300)

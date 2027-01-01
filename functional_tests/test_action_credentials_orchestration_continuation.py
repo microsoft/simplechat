@@ -1,9 +1,10 @@
 # test_action_credentials_orchestration_continuation.py
 """Real orchestration leases/checkpoints and independent credential waits.
 
-Version: 0.261.450
+Version: 1.0.413
 Implemented in: 0.261.333
 Worker authorization and durable outcome regressions added in: 0.261.343
+The answered attempt is followed by its request's driver: 1.0.413
 
 Only external action/model/storage I/O is doubled. Retained completed steps,
 conditional continuation admission and immutable execution guards remain real.
@@ -14,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import importlib
+import time
 from threading import Barrier, current_thread, main_thread
 from types import SimpleNamespace
 from flask import Blueprint, Flask, g, has_request_context, session
@@ -24,6 +26,40 @@ from test_orchestration_action_chart_delivery import ACTION, _enable_action, _no
 from test_action_personal_credentials import CredentialContainer, manifest
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.orchestration_revisions import AtomicMemoryContainer
+
+
+def record_followers(monkeypatch):
+    """Record who follows the attempt an answer continues, and with what driver. The real code runs.
+
+    Returns a check that a request reached the follower once before its attempt ran and once after
+    it ended, both times with the request's driver and in the request's context.
+    """
+    follow = importlib.import_module("functions_orchestration_attempt_follow")
+    routes = importlib.import_module("route_backend_orchestration")
+    prepared, ended = [], []
+    real_prepare, real_ended = follow._follow_attempt, routes.follow_ended_attempt
+
+    def prepare(execution, **facts):
+        prepared.append((facts["run_id"], facts["driver"].holder, facts["driver"].person))
+        return real_prepare(execution, **facts)
+
+    def follow_ended(run_id, conversation_id, user_id, driver):
+        ended.append((run_id, driver.holder, has_request_context()))
+        return real_ended(run_id, conversation_id, user_id, driver)
+
+    monkeypatch.setattr(follow, "_follow_attempt", prepare)
+    monkeypatch.setattr(routes, "follow_ended_attempt", follow_ended)
+
+    def followed_by_its_request():
+        # The attempt's worker follows it after its last frame was sent.
+        limit = time.monotonic() + 10
+        while not ended and time.monotonic() < limit:
+            time.sleep(0.01)
+        assert prepared == [("run-1", "session", True)] and ended == [("run-1", "session", True)]
+        prepared.clear()
+        ended.clear()
+
+    return followed_by_its_request
 
 
 def configure_real_credentials(harness, monkeypatch, raw):
@@ -163,6 +199,7 @@ def test_owned_continue_consumes_only_selected_wait_and_never_replays_completed_
     client = app.test_client()
     with client.session_transaction() as browser:
         browser["user"] = {"oid": "owner", "roles": ["User"]}
+    followed_by_its_request = record_followers(monkeypatch)
 
     def continue_wait(name, expected="completed"):
         item = state.read("owner", waits[name])
@@ -193,6 +230,7 @@ def test_owned_continue_consumes_only_selected_wait_and_never_replays_completed_
         assert response.mimetype == "text/event-stream"
         completed = state.read("owner", ready["id"])
         assert completed["status"] == expected
+        followed_by_its_request()
         repeated = client.post(
             path + "/continue", headers={"X-CSRFToken": info.json["csrf_token"]},
             json={"expected_etag": ready["etag"]},

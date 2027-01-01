@@ -6,6 +6,7 @@ Implemented in: 0.261.121
 Group saved Flow opens through the group route only: 0.261.178
 An unavailable authored source is marked on its own row: 0.261.231
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+Keyboard reveal waits for the initial fit, so the fit cannot undo it: 1.0.336
 
 Uses the real local SPA, compiler-derived projections and closed fictional APIs.
 Run with PLAYWRIGHT_SERVICE_URL='' in this same pytest process. No live app,
@@ -984,6 +985,12 @@ def test_malicious_labels_remain_text_and_keyboard_inspection_returns_focus(work
     definition = ui.personal_workflows[FLOW_WORKFLOW_ID]
     next(task for task in definition["tasks"] if task["id"] == "evaluate")["name"] = MALICIOUS_LABEL
     view = open_saved(ui)
+    viewport = view.locator(".react-flow__viewport").element_handle()
+    # The diagram fits below 100% here. React Flow's first fit lands a frame or more after the
+    # buttons render; a key pressed before it has its reveal undone by the fit.
+    page.wait_for_function(
+        "element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a < 1", arg=viewport,
+    )
     root = node_button(view, "root")
     root.focus()
     root.press("ArrowDown")
@@ -991,7 +998,7 @@ def test_malicious_labels_remain_text_and_keyboard_inspection_returns_focus(work
     expect(chosen).to_be_focused()
     page.wait_for_function(
         "element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a >= 1",
-        arg=view.locator(".react-flow__viewport").element_handle(), timeout=5000,
+        arg=viewport, timeout=5000,
     )
     expect(chosen).to_have_accessible_name(f"Select {MALICIOUS_LABEL} (Task)")
     chosen.press("Enter")

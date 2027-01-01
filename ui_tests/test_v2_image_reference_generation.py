@@ -3,6 +3,7 @@
 UI coverage for v2 direct Image mode reference-image generation.
 Version: 0.261.368
 Implemented in: 0.261.192
+Updated for the current composer (Documents gated on documents_available): 1.0.336
 
 This test ensures reference uploads, "Use as reference", sent thumbnails, and capability
 gating are wired through the real v2 composer and message list.
@@ -141,6 +142,8 @@ def mount_prompt_experience(page, capability=None, messages=None):
                 branding: { app_title: 'SimpleChat' },
                 features: {
                     enable_user_workspace: true,
+                    // Documents is offered only when the deployment reports it ready.
+                    documents_available: true,
                     enable_chat_file_uploads: true,
                     enable_image_generation: true,
                 },

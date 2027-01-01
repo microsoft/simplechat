@@ -70,8 +70,8 @@ def test_toggle_lives_in_the_chat_pane():
             'The fact memory field must live inside the fact-memory-section card'
         assert 'does not require agents or actions' in card_html, \
             'The Chat card must state that agents and actions are not required'
-        assert 'Profile' in card_html, \
-            'The Chat card should point users at Profile for managing their own memories'
+        assert 'in their own settings, under <strong>Fact Memory</strong>' in card_html, \
+            'The Chat card should point users at their own settings for managing their own memories'
 
         print("✅ Chat pane placement passed!")
         return True

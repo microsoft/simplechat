@@ -6,6 +6,8 @@ Implemented in: 0.261.195
 Notices about a chat-started run's results open the run in V2: 0.261.251
 Workflow-activity links open the V2 workflow-activity page, with the query they carry: 0.261.448
 Notices about a Microsoft 365 pending action open its card in V2 chat, not classic chat: 0.261.307
+The chat's background polls are answered from v2_pending_action_stubs: 1.0.336
+Updated for the current Preferences tab and phone header bell (fact memory and Microsoft 365 reads answered, the phone bell checked in the header): 1.0.336
 
 Exercises the real rail, bell, panel, chat page, preferences tab, stores and notification
 runtime, bundled by fixtures/notification_bell. Only HTTP answers and the browser APIs a
@@ -17,6 +19,7 @@ application data is read or modified.
 import copy
 import json
 import mimetypes
+import os
 import re
 import sys
 import time
@@ -35,6 +38,7 @@ if str(ROOT) not in sys.path:
 # fixture module of the same name when both suites run in one session.
 from ui_tests.fixtures.agent_delegation.harness_build import ensure_bundle  # noqa: E402
 from ui_tests.fixtures.playwright_connection import connect_options  # noqa: E402,F401
+from ui_tests.fixtures.v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from ui_tests.fixtures.v2_notification_stubs import (  # noqa: E402
     conversation_mark_read_payload,
     notification_count_payload,
@@ -44,7 +48,9 @@ from ui_tests.fixtures.v2_notification_stubs import (  # noqa: E402
 pytestmark = pytest.mark.ui
 
 FIXTURE = ROOT / "ui_tests" / "fixtures" / "notification_bell"
-BUNDLE = FIXTURE / "harness.bundle.js"
+# One bundle per test process: other files import this module, and a file that runs
+# alongside it must not delete the bundle this process is still serving.
+BUNDLE = FIXTURE / f"harness.bundle.{os.getpid()}.js"
 V2_SOURCE = ROOT / "application" / "v2_ui" / "src"
 STATIC = ROOT / "application" / "single_app" / "static"
 # A secure context, as every deployment is: browsers offer notifications to no other kind.
@@ -337,6 +343,23 @@ SIGN_IN_PAGE = (
 )
 
 
+# What the Preferences tab reads besides the user's settings: its fact memory and Microsoft 365
+# cards, answered as an account with neither set up would see them.
+PREFERENCES_TAB_READS = {
+    "/api/profile/fact-memory": {
+        "success": True, "enabled": False, "instruction_count": 0, "fact_count": 0, "facts": [],
+    },
+    "/api/m365/preferences": {
+        "success": True, "csrf_token": "fixture-csrf",
+        "preferences": {
+            "sources": {"calendar": "ask", "email": "ask", "onedrive": "ask", "spo": "ask"},
+            "extended_analysis": {"onedrive": "ask", "spo": "ask"},
+        },
+        "available_sources": [], "access_granted": True,
+    },
+}
+
+
 def stream_body(frames):
     return "".join(f"data: {json.dumps(frame)}\n\n" for frame in frames)
 
@@ -422,6 +445,8 @@ class NotificationApi:
         ):
             if answer(route, method, path, query):
                 return
+        if answer_background_poll(route):
+            return
         self.unexpected.append(f"{method} {path}")
         route.fulfill(status=404, json={"error": "Unexpected fixture request."})
 
@@ -532,6 +557,8 @@ class NotificationApi:
         elif method == "POST" and path == "/api/user/settings":
             self.settings_posts.append(route.request.post_data_json)
             route.fulfill(json={"message": "User settings updated successfully"})
+        elif method == "GET" and path in PREFERENCES_TAB_READS:
+            route.fulfill(json=copy.deepcopy(PREFERENCES_TAB_READS[path]))
         elif method == "PATCH" and path == "/api/groups/setActive":
             self.set_active_calls.append(route.request.post_data_json)
             if self.set_active_status == 200:
@@ -946,14 +973,17 @@ def harness_assets():
     ensure_bundle(entry=FIXTURE / "harness_entry.tsx", bundle=BUNDLE)
     yield stylesheets
     BUNDLE.unlink(missing_ok=True)
+    # esbuild writes the entry's imported CSS beside the bundle.
+    BUNDLE.with_suffix(".css").unlink(missing_ok=True)
 
 
 @pytest.fixture
 def harness(page, harness_assets):
     api = Harness(page, harness_assets)
     yield api
-    assert not api.errors, api.errors
+    # The unanswered requests first: their 404s are what the console errors would only echo.
     assert not api.unexpected, api.unexpected
+    assert not api.errors, api.errors
 
 
 def centre_y(box):
@@ -1122,17 +1152,25 @@ def test_collapsed_rail_shows_a_dot_and_the_panel_pages_through_the_list(harness
     expect(bell).not_to_be_focused()
 
 
-def test_mobile_bell_works_from_the_strip_and_from_the_open_navigation(harness):
+def test_mobile_bell_works_from_the_header_and_stays_out_of_the_open_navigation(harness):
+    # Phones keep the bell in the page header beside Open navigation (0.261.323), so an unread
+    # notice is a tap away without opening the drawer, and the drawer carries no second bell.
     harness.page.set_viewport_size({"width": 390, "height": 844})
     harness.add(chat_notice("n-chat", "conv-b", "Budget review", read=True), document_notice())
     harness.open("/elsewhere")
     page = harness.page
     bell = harness.bell
-    expand = page.get_by_role("button", name="Expand navigation")
-    collapse = page.get_by_role("button", name="Collapse navigation")
+    opener = page.get_by_role("button", name="Open navigation", exact=True)
+    close = page.get_by_role("navigation", name="Primary").get_by_role(
+        "button", name="Close navigation", exact=True,
+    )
 
     expect(bell).to_have_count(1)
-    expect(bell.locator("[data-notification-dot]")).to_have_count(1)
+    expect(bell).to_be_visible()
+    # The header has room for the number, so it shows the count rather than a dot.
+    expect(bell.locator("[data-notification-badge]")).to_have_text("1")
+    expect(bell.locator("[data-notification-dot]")).to_have_count(0)
+    expect(bell).to_have_attribute("aria-label", "Notifications, 1 unread")
     harness.open_panel()
     panel_box = harness.panel.bounding_box()
     assert panel_box["width"] == 374
@@ -1141,31 +1179,22 @@ def test_mobile_bell_works_from_the_strip_and_from_the_open_navigation(harness):
     expect(harness.panel).to_have_count(0)
     expect(bell).to_be_focused()
 
-    expand.click()
-    expect(collapse).to_be_focused()
-    expect(bell.locator("[data-notification-badge]")).to_have_text("1")
-    harness.open_panel()
-    panel_box = harness.panel.bounding_box()
-    assert harness.js(
-        "([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('[data-notification-panel]'))",
-        [panel_box["x"] + panel_box["width"] / 2, panel_box["y"] + 24],
-    ), "The panel should sit above the open navigation and its backdrop."
-    # Escape closes the panel first; the navigation stays open for a second Escape.
+    # The open navigation adds no bell of its own. (Where focus goes when the drawer closes is
+    # test_v2_mobile_navigation's to check, against the full app shell.)
+    opener.click()
+    expect(close).to_be_visible()
+    expect(page.locator("#primary-navigation [data-notification-bell]")).to_have_count(0)
+    expect(bell).to_have_count(1)
     page.keyboard.press("Escape")
-    expect(harness.panel).to_have_count(0)
-    expect(bell).to_be_focused()
-    expect(collapse).to_be_visible()
-    page.keyboard.press("Escape")
-    expect(expand).to_be_focused()
+    expect(close).to_have_count(0)
+    expect(opener).to_be_visible()
 
-    # A notice opened from the open navigation takes the reader there and closes it.
-    expand.click()
+    # A notice opened from the header bell takes the reader there.
     harness.open_panel()
     harness.action("n-doc", "open").click()
     expect(page.locator("[data-current-route]")).to_have_text("/workspace/documents")
     expect(harness.panel).to_have_count(0)
-    expect(collapse).to_have_count(0)
-    expect(expand).to_be_visible()
+    expect(opener).to_be_visible()
     harness.wait_for(lambda: harness.read_calls == ["n-doc"], "Opening an unread notice should mark it read.")
 
 
@@ -2124,6 +2153,8 @@ def test_a_reply_that_lands_while_the_reader_is_on_another_page_is_read_when_the
     harness.open("/chat")
     send_and_hold(harness)
     harness.navigate("/settings")
+    # The reply lands once the reader is on the other page, not while the route is changing.
+    expect(current_route(harness)).to_have_text("/settings")
     harness.release_stream()
     wait_for_count(harness, 1)
     # The tab is in front, so the bell is notice enough.
@@ -2150,6 +2181,7 @@ def test_a_reply_left_behind_for_another_conversation_stays_unread(harness):
     harness.open("/chat")
     send_and_hold(harness)
     harness.navigate("/settings")
+    expect(current_route(harness)).to_have_text("/settings")
     harness.release_stream()
     wait_for_count(harness, 2)
 

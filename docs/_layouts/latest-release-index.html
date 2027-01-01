@@ -1,120 +1,72 @@
 ---
-layout: default
+layout: page
 ---
+{%- comment -%}
+latest-release-index.html: every highlight of the current release, then the
+archived releases. Cards come from _data/latest_release_features.yml.
+{%- endcomment -%}
 
-{% assign feature_data = site.data.latest_release_features %}
+{%- assign feature_data = site.data.latest_release_features -%}
 
-<article class="page-content latest-release-page latest-release-index-page">
-  <section class="latest-release-hero latest-release-accent--blue latest-release-hero--index">
-    <div class="latest-release-hero-copy">
-      <span class="latest-release-pill">Docs + In-App Highlights</span>
-      <h1 class="latest-release-hero-title">{{ page.title }}</h1>
-      <p class="latest-release-hero-description">{{ page.description }}</p>
-      <div class="latest-release-hero-actions">
-        <a href="{{ '/features/' | relative_url }}" class="btn btn-primary btn-sm">Browse feature docs</a>
-        <a href="{{ '/explanation/release_notes/' | relative_url }}" class="btn btn-outline-secondary btn-sm">Release notes</a>
-      </div>
+{{ content }}
+
+<section class="docs-release-group" aria-labelledby="for-everyone">
+    <h2 id="for-everyone">For everyone</h2>
+    <p>{{ feature_data.current_release.description }}</p>
+    <div class="docs-tile-grid">
+        {%- for slug in feature_data.current_release.slugs -%}
+            {%- assign feature = feature_data.lookup[slug] -%}
+            {%- include latest_release_card.html feature=feature -%}
+        {%- endfor -%}
     </div>
-    <div class="latest-release-hero-art" aria-hidden="true">
-      <div class="latest-release-hero-stack">
-        <span><i class="bi bi-stars"></i></span>
-        <span><i class="bi bi-window-stack"></i></span>
-        <span><i class="bi bi-journal-richtext"></i></span>
-      </div>
+</section>
+
+{%- if feature_data.current_release_admin -%}
+<section class="docs-release-group" aria-labelledby="for-admins">
+    <h2 id="for-admins">For admins</h2>
+    <p>{{ feature_data.current_release_admin.description }}</p>
+    <div class="docs-tile-grid">
+        {%- for slug in feature_data.current_release_admin.slugs -%}
+            {%- assign feature = feature_data.lookup[slug] -%}
+            {%- include latest_release_card.html feature=feature -%}
+        {%- endfor -%}
     </div>
-  </section>
+</section>
+{%- endif -%}
 
-  <div class="latest-release-index-content">
-    {{ content }}
-
-    <section class="latest-release-section">
-      <div class="latest-release-section-header">
-        <div>
-          <div class="latest-release-section-kicker">Current release</div>
-          <h2>{{ feature_data.current_release.label }}</h2>
-          <p>{{ feature_data.current_release.description }}</p>
-        </div>
-        <span class="latest-release-section-badge">{{ feature_data.current_release.badge }}</span>
-      </div>
-
-      <div class="latest-release-card-grid">
-        {% for slug in feature_data.current_release.slugs %}
-          {% assign feature = feature_data.lookup[slug] %}
-          {% include latest_release_card.html feature=feature badge=feature_data.current_release.badge %}
-        {% endfor %}
-      </div>
-    </section>
-
-    {% if feature_data.current_release_admin %}
-    <section class="latest-release-section">
-      <div class="latest-release-section-header">
-        <div>
-          <div class="latest-release-section-kicker">Admin controls</div>
-          <h2>{{ feature_data.current_release_admin.label }}</h2>
-          <p>{{ feature_data.current_release_admin.description }}</p>
-        </div>
-        <span class="latest-release-section-badge">{{ feature_data.current_release_admin.badge }}</span>
-      </div>
-
-      <div class="latest-release-card-grid">
-        {% for slug in feature_data.current_release_admin.slugs %}
-          {% assign feature = feature_data.lookup[slug] %}
-          {% include latest_release_card.html feature=feature badge=feature_data.current_release_admin.badge %}
-        {% endfor %}
-      </div>
-    </section>
-    {% endif %}
-
-    {% for group in feature_data.previous_release_groups %}
-      <details class="latest-release-archive-panel">
+{%- if feature_data.previous_release_groups.size > 0 -%}
+<section class="docs-release-group" aria-labelledby="earlier-releases">
+    <h2 id="earlier-releases">Earlier releases</h2>
+    {%- for group in feature_data.previous_release_groups -%}
+    <details class="docs-disclosure">
         <summary>
-          <span class="latest-release-archive-summary-copy">
-            <span class="latest-release-section-kicker">Archive</span>
-            <strong>{{ group.label }}</strong>
-            <small>{{ group.description }}</small>
-          </span>
-
-          <span class="latest-release-archive-toggle">
-            <span class="latest-release-archive-version">v{{ group.release_version }}</span>
-            <span class="latest-release-archive-toggle-text">Show highlights</span>
-          </span>
+            <span class="docs-disclosure-title">{{ group.label }}</span>
+            <span class="docs-disclosure-meta">Version {{ group.release_version }}</span>
         </summary>
-
-        <div class="latest-release-archive-body">
-          <div class="latest-release-card-grid">
-            {% for slug in group.slugs %}
-              {% assign feature = feature_data.lookup[slug] %}
-              {% include latest_release_card.html feature=feature badge=group.badge %}
-            {% endfor %}
-          </div>
-
-          {% if group.highlights %}
-            <div class="latest-release-note-panel">
-              <h3>Additional highlights from v{{ group.release_version }}</h3>
-              <ul>
-                {% for item in group.highlights %}
-                  <li>{{ item }}</li>
-                {% endfor %}
-              </ul>
+        <div class="docs-disclosure-body">
+            {%- if group.description -%}<p>{{ group.description }}</p>{%- endif -%}
+            <div class="docs-tile-grid">
+                {%- for slug in group.slugs -%}
+                    {%- assign feature = feature_data.lookup[slug] -%}
+                    {%- include latest_release_card.html feature=feature -%}
+                {%- endfor -%}
             </div>
-          {% endif %}
-
-          {% if group.bug_fixes %}
-            <div class="latest-release-note-panel latest-release-note-panel--subtle">
-              <h3>Bug fixes kept for reference</h3>
-              <ul>
-                {% for item in group.bug_fixes %}
-                  <li>{{ item }}</li>
-                {% endfor %}
-              </ul>
-            </div>
-          {% endif %}
+            {%- if group.highlights -%}
+            <h3>More in version {{ group.release_version }}</h3>
+            <ul>
+                {%- for item in group.highlights -%}<li>{{ item }}</li>{%- endfor -%}
+            </ul>
+            {%- endif -%}
+            {%- if group.bug_fixes -%}
+            <h3>Fixes in version {{ group.release_version }}</h3>
+            <ul>
+                {%- for item in group.bug_fixes -%}<li>{{ item }}</li>{%- endfor -%}
+            </ul>
+            {%- endif -%}
         </div>
-      </details>
-    {% endfor %}
+    </details>
+    {%- endfor -%}
+</section>
+{%- endif -%}
 
-    <div class="latest-release-footer-note">
-      For deeper technical detail, use the <a href="{{ '/explanation/release_notes/' | relative_url }}">Release Notes</a> alongside the feature guides above.
-    </div>
-  </div>
-</article>
+<p>For every change in each version, read the <a href="{{ '/explanation/release_notes/' | relative_url }}">release notes</a>.</p>

@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_debug import debug_print
 from functions_outbound_destinations import normalize_outbound_url
 from functions_outbound_http import create_guarded_session
@@ -285,13 +286,13 @@ class TableauPlugin(BasePlugin):
         return self.max_results
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     def _list_content(self, collection_name: str, query: str = "", max_results: int = 0) -> Dict[str, Any]:
         if collection_name not in self._SUPPORTED_COLLECTIONS:

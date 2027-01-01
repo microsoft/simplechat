@@ -7,9 +7,13 @@
  * actually read rather than only page titles.
  *
  * Provides three surfaces backed by one index:
- *   - a typeahead dropdown in the desktop top bar
+ *   - a typeahead dropdown in the desktop top bar and the home page composer
  *   - a full-screen search sheet on small viewports
  *   - a full results page at /search/ with section filters
+ *
+ * The home page composer has chips that limit results to one section. A chip
+ * sets the input's data-docs-search-section and the form's hidden `section`
+ * field, so the dropdown, Enter, and the search page all use the same scope.
  *
  * Lunr is vendored locally at assets/js/vendor/lunr-2.3.9/ because the repo
  * forbids CDN-hosted browser runtime code.
@@ -272,12 +276,19 @@
             }
 
             resultsContainer.replaceChildren();
-            const entries = resolveEntries(runQuery(query)).slice(0, MAX_DROPDOWN_RESULTS);
+            const scope = getSearchScope(input);
+            let matches = resolveEntries(runQuery(query));
+            if (scope) {
+                matches = matches.filter(function(entry) {
+                    return (entry.section || "Docs") === scope;
+                });
+            }
+            const entries = matches.slice(0, MAX_DROPDOWN_RESULTS);
 
             if (entries.length === 0) {
                 const empty = document.createElement("div");
                 empty.className = "docs-search-empty";
-                empty.textContent = "No matching docs found.";
+                empty.textContent = scope ? `No matching docs found in ${scope}.` : "No matching docs found.";
                 resultsContainer.appendChild(empty);
             } else {
                 entries.forEach(function(entry) {
@@ -286,13 +297,26 @@
 
                 const viewAll = document.createElement("a");
                 viewAll.className = "docs-search-view-all";
-                viewAll.href = `${window.siteSettings && window.siteSettings.baseurl ? window.siteSettings.baseurl : ""}/search/?q=${encodeURIComponent(query)}`;
+                viewAll.href = searchPageUrl(query, scope);
                 viewAll.textContent = "See all results";
                 resultsContainer.appendChild(viewAll);
             }
 
             resultsContainer.classList.remove("d-none");
         });
+    }
+
+    function getSearchScope(input) {
+        return (input && input.dataset && input.dataset.docsSearchSection) || "";
+    }
+
+    function searchPageUrl(query, scope) {
+        const base = window.siteSettings && window.siteSettings.baseurl ? window.siteSettings.baseurl : "";
+        let url = `${base}/search/?q=${encodeURIComponent(query)}`;
+        if (scope) {
+            url += `&section=${encodeURIComponent(scope)}`;
+        }
+        return url;
     }
 
     function moveActiveResult(resultsContainer, direction) {
@@ -364,8 +388,7 @@
                 const query = input.value.trim();
                 if (query.length >= 2) {
                     event.preventDefault();
-                    const base = window.siteSettings && window.siteSettings.baseurl ? window.siteSettings.baseurl : "";
-                    window.location.href = `${base}/search/?q=${encodeURIComponent(query)}`;
+                    window.location.href = searchPageUrl(query, getSearchScope(input));
                 }
             }
         });
@@ -383,10 +406,49 @@
 
         document.addEventListener("click", function(event) {
             if (!event.target.closest(".docs-search") && !event.target.closest(".docs-search-sheet")) {
-                document.querySelectorAll(".docs-topbar-search [data-docs-search-results='true']").forEach(function(container) {
+                document.querySelectorAll(".docs-search [data-docs-search-results='true']").forEach(function(container) {
                     container.classList.add("d-none");
                 });
             }
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // Section chips (home page composer)
+    // -----------------------------------------------------------------------
+
+    function initScopeChips() {
+        document.querySelectorAll("[data-docs-search-scopes='true']").forEach(function(group) {
+            const form = group.closest("form");
+            const input = form ? form.querySelector("[data-docs-search='true']") : null;
+            const hiddenField = form ? form.querySelector("input[name='section']") : null;
+            const resultsContainer = form ? form.querySelector("[data-docs-search-results='true']") : null;
+            const chips = Array.from(group.querySelectorAll("[data-docs-search-scope]"));
+
+            chips.forEach(function(chip) {
+                chip.addEventListener("click", function() {
+                    const scope = chip.getAttribute("data-docs-search-scope") || "";
+
+                    chips.forEach(function(other) {
+                        const isOn = other === chip;
+                        other.classList.toggle("is-on", isOn);
+                        other.setAttribute("aria-pressed", isOn ? "true" : "false");
+                    });
+
+                    if (hiddenField) {
+                        hiddenField.value = scope;
+                        hiddenField.disabled = scope === "";
+                    }
+
+                    if (input) {
+                        input.dataset.docsSearchSection = scope;
+                        if (resultsContainer && input.value.trim().length >= 2) {
+                            renderDropdown(input, resultsContainer);
+                        }
+                        input.focus();
+                    }
+                });
+            });
         });
     }
 
@@ -584,6 +646,8 @@
             input.value = initialQuery;
         }
 
+        activeSectionFilter = getQueryParam("section");
+
         input.focus();
         render();
     }
@@ -631,6 +695,7 @@
 
     function init() {
         initTypeaheads();
+        initScopeChips();
         initMobileSheet();
         initSearchPage();
         initShortcuts();

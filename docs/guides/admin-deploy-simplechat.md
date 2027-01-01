@@ -10,11 +10,6 @@ audience: admin
 
 This guide helps administrators choose a deployment path, line up the required Azure and identity prerequisites, run the deployment through the correct reference guide, and prove the new SimpleChat site is ready for first configuration.
 
-{% include media.html type="video"
-                      title="Deploy SimpleChat as an administrator walkthrough"
-                      poster="video-posters/guide-admin-deploy-simplechat.png"
-                      capture="Recording planned. Walk the full journey end to end and explain the decisions an admin makes along the way." %}
-
 ## Why it matters
 
 Deployment choices decide the runtime model you will operate later. The repo-supported deployers run SimpleChat as a container-based App Service, while the manual notes are for intentional native Python App Service deployments. Picking the wrong path can lead to the wrong startup command, upgrade command, or rollback expectation.
@@ -60,7 +55,7 @@ Follow the selected reference guide from start to finish. For the current AZD pa
 
 ## Step 4: Keep startup behavior aligned with the runtime
 
-Container-based deployments through AZD, Azure CLI with PowerShell, Bicep, and Terraform use the container entrypoint to start Gunicorn. Do not add the native Python startup command to those App Services. Native Python deployments must deploy the `application/single_app` folder and use the startup command documented in [Manual deployment notes]({{ '/reference/deploy/manual_deploy/' | relative_url }}).
+Container-based deployments through AZD, Azure CLI with PowerShell, Bicep, and Terraform use the container entrypoint to start Gunicorn. Do not add the native Python startup command to those App Services. Native Python deployments must [build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}), deploy the `application/single_app` folder and use the startup command documented in [Manual deployment notes]({{ '/reference/deploy/manual_deploy/' | relative_url }}).
 
 ## Step 5: Complete first-boot checks
 

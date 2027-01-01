@@ -2,7 +2,7 @@
 # test_orchestration_collaboration_layering.py
 """
 Functional test for the orchestration collaboration import layering (part B, first group).
-Version: 1.0.303
+Version: 1.0.327
 Implemented in: 1.0.303
 
 This test ensures that collaboration storage, orchestrating in a shared conversation, plan revision
@@ -99,7 +99,8 @@ def _imports(name):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link in REMOVED_LINKS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 @pytest.mark.parametrize("module", sorted(NOT_IMPORTED))

@@ -15,7 +15,7 @@ import { publishCredentialRequest } from './actionCredentialEvents';
 import { publishUserInput } from './userInput';
 import { isPersonWait, WAITING_FRAME_TYPE, type PersonWait } from './personWait';
 import {
-    currentActionRecoveryHeaders, getActionRecoveryRevision, prepareActionRequest, publishActionRecoveryFailure,
+    actionSendHeaders, beginActionSend, holdActionRecovery, prepareActionRequest, publishActionRecoveryFailure, type ActionSend,
 } from './actionRecovery';
 import { startStreamTiming, STREAM_TIMING_REQUEST_HEADER, takeStreamTimingRequest } from './streamTiming';
 
@@ -540,6 +540,8 @@ export interface ChatStreamOptions {
     url?: string;
     /** Whether a dropped transport may be reattached to. Defaults to true. */
     allowRecovery?: boolean;
+    /** This request's own action check, when it may outlive the chat it was sent from. */
+    actionSend?: ActionSend;
 }
 
 /**
@@ -558,7 +560,8 @@ export async function streamChat(
     signal?: AbortSignal,
     options: ChatStreamOptions = {},
 ): Promise<ChatStreamResult> {
-    const recoveryRevision = getActionRecoveryRevision();
+    const send = options.actionSend ?? beginActionSend();
+    const recoveryRevision = send.revision;
     const result: ChatStreamResult = {
         accumulated: '',
         completed: false,
@@ -568,7 +571,7 @@ export async function streamChat(
     };
 
     try {
-        const prepared = await prepareActionRequest(body, signal);
+        const prepared = await prepareActionRequest(body, signal, send);
         if (!prepared || signal?.aborted) {
             result.cancelled = true;
             result.preflightRejected = true;
@@ -590,7 +593,8 @@ export async function streamChat(
     const trackingHandlers: ChatStreamHandlers = {
         ...handlers,
         onActionRecovery: (event) => {
-            publishActionRecoveryFailure(event, body, recoveryRevision);
+            if (send.left) holdActionRecovery(event, send);
+            else publishActionRecoveryFailure(event, body, recoveryRevision);
             handlers.onActionRecovery?.(event);
         },
         onConversationMetadata: (event) => {
@@ -617,7 +621,7 @@ export async function streamChat(
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'text/event-stream',
-                ...currentActionRecoveryHeaders(),
+                ...actionSendHeaders(send),
                 ...(timingRequested ? { [STREAM_TIMING_REQUEST_HEADER]: '1' } : {}),
             },
             body: JSON.stringify(body),

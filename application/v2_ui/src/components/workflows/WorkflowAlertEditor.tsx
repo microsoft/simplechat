@@ -27,6 +27,9 @@ import {
     WORKFLOW_ALERT_MAX_RULES,
     WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH,
     WORKFLOW_ALERT_AUDIENCES,
+    WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS,
+    WORKFLOW_ALERT_RECORD_OPERATOR_LABELS,
+    WORKFLOW_ALERT_RECORD_OPERATORS,
     WORKFLOW_ALERT_SCOPELESS_CONDITIONS,
     WORKFLOW_ALERT_SEVERITY_DELIVERY,
     WORKFLOW_ALERT_SIZES,
@@ -64,6 +67,7 @@ const CONDITION_OPTIONS: { value: WorkflowAlertConditionType; label: string }[] 
     { value: 'run_status', label: 'Run finished with a status' },
     { value: 'task_status', label: 'A task finished with a status' },
     { value: 'text_match', label: 'Output text matches' },
+    { value: 'record_value', label: 'A record value passes a threshold' },
     { value: 'file_sync', label: 'File Sync result' },
     { value: 'no_output', label: 'The run produced no output' },
     { value: 'model_evaluation', label: 'A model judges a condition' },
@@ -85,6 +89,15 @@ const MATCH_MODE_OPTIONS: Option[] = [
     { value: 'not_contains', label: 'Does not contain' },
     { value: 'regex', label: 'Matches regex' },
 ];
+const RECORD_OPERATOR_OPTIONS: Option[] = WORKFLOW_ALERT_RECORD_OPERATORS
+    .map((value) => ({ value, label: `Is ${WORKFLOW_ALERT_RECORD_OPERATOR_LABELS[value]}` }));
+const BOOLEAN_RECORD_OPERATOR_OPTIONS = RECORD_OPERATOR_OPTIONS
+    .filter((option) => (WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS as readonly string[]).includes(option.value));
+const RECORD_VALUE_OPTIONS: Option[] = [
+    { value: 'number', label: 'A number' },
+    { value: 'true', label: 'True' },
+    { value: 'false', label: 'False' },
+];
 const FILE_SYNC_OPTIONS: Option[] = [
     { value: 'changes_found', label: 'Changed documents were found' },
     { value: 'no_changes', label: 'No changed documents were found' },
@@ -95,6 +108,8 @@ const SCOPE_OPTIONS: Option[] = [
     { value: 'any_task', label: 'Any task output' },
     { value: 'task', label: 'A specific task' },
 ];
+// A record value rule reads the records one task calculated, so it always watches a task.
+const TASK_SCOPE_OPTIONS = SCOPE_OPTIONS.filter((option) => option.value === 'task');
 const SEVERITY_OPTIONS: { value: WorkflowAlertSeverity; label: string }[] = [
     { value: 'info', label: 'Info' },
     { value: 'low', label: 'Low' },
@@ -272,6 +287,47 @@ function ConditionFields({ position, condition, onChange }: {
             )}
         </>;
     }
+    if (type === 'record_value') {
+        const { value } = condition;
+        const valueKind = typeof value === 'boolean' ? String(value) : 'number';
+        const operator = stringValue(condition.operator, '');
+        return <>
+            <label className="min-w-0 text-sm text-text-2 sm:col-span-2">
+                Record field
+                <input className={fieldClass} aria-label={`Alert rule ${position} record field`} spellCheck={false}
+                    value={typeof condition.field === 'string' ? condition.field : ''} placeholder="occupancy_percentage"
+                    onChange={(event) => set({ field: event.target.value })} />
+                <span className="mt-1 block text-xs text-text-3">
+                    The task must calculate its records from spreadsheets, and is told to include this field.
+                    The rule matches when any record meets the comparison. No model is used.
+                </span>
+            </label>
+            <label className="min-w-0 text-sm text-text-2">
+                Comparison
+                <Select label={`Alert rule ${position} comparison`} value={operator}
+                    options={valueKind === 'number' ? RECORD_OPERATOR_OPTIONS : BOOLEAN_RECORD_OPERATOR_OPTIONS}
+                    onChange={(next) => set({ operator: next })} />
+            </label>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <label className="min-w-0 text-sm text-text-2">
+                    Compare with
+                    <Select label={`Alert rule ${position} compares with`} value={valueKind} options={RECORD_VALUE_OPTIONS}
+                        onChange={(next) => set(next === 'number' ? { value: null } : {
+                            value: next === 'true',
+                            ...(BOOLEAN_RECORD_OPERATOR_OPTIONS.some((option) => option.value === operator) ? {} : { operator: 'eq' }),
+                        })} />
+                </label>
+                {valueKind === 'number' ? (
+                    <label className="min-w-0 text-sm text-text-2">
+                        Number
+                        <input type="number" step="any" className={fieldClass} aria-label={`Alert rule ${position} number`}
+                            value={typeof value === 'number' ? value : ''} placeholder="90"
+                            onChange={(event) => set({ value: event.target.value === '' ? null : Number(event.target.value) })} />
+                    </label>
+                ) : null}
+            </div>
+        </>;
+    }
     if (type === 'file_sync') {
         return (
             <label className="min-w-0 text-sm text-text-2">
@@ -419,6 +475,8 @@ function AlertRuleRow({
                             set({
                                 condition: workflowAlertConditionForType(condition, nextType),
                                 ...(WORKFLOW_ALERT_SCOPELESS_CONDITIONS.has(nextType) ? { scope: { ...scope, type: 'final', task_id: '' } } : {}),
+                                ...(nextType === 'record_value'
+                                    ? { scope: { ...scope, type: 'task', task_id: taskId || tasks[0]?.id || '' } } : {}),
                             });
                         }} />
                 </label>
@@ -426,7 +484,8 @@ function AlertRuleRow({
                 {showScope ? (
                     <label className="min-w-0 text-sm text-text-2">
                         Look at
-                        <Select label={`Alert rule ${position} looks at`} value={scopeType} options={SCOPE_OPTIONS}
+                        <Select label={`Alert rule ${position} looks at`} value={scopeType}
+                            options={type === 'record_value' ? TASK_SCOPE_OPTIONS : SCOPE_OPTIONS}
                             onChange={(next) => set({ scope: {
                                 ...scope, type: next, task_id: next === 'task' ? taskId || tasks[0]?.id || '' : '',
                             } })} />
@@ -542,7 +601,9 @@ export function WorkflowAlertEditor({
     const priority = storedChoice(workflow.alert_priority, PRIORITY_OPTIONS, config.alert_priority);
     const onError = storedChoice(record(workflow.alert_evaluation).on_error, ON_ERROR_OPTIONS,
         stringValue(record(config.alert_evaluation).on_error, 'skip'));
-    const usesModel = rules.some((rule) => stringValue(record(rule.condition).type, '') === 'model_evaluation');
+    // The two conditions `on_error` decides for: a model may fail to judge, and records may not be readable.
+    const canFailToCheck = rules.some((rule) =>
+        ['model_evaluation', 'record_value'].includes(stringValue(record(rule.condition).type, '')));
     const edit = (update: (settings: WorkflowAlertSettings) => WorkflowAlertSettings) =>
         onChange((current) => workflowAlertsEdited(current, update));
     const editRules = (update: (rules: unknown[]) => unknown[]) =>
@@ -563,7 +624,7 @@ export function WorkflowAlertEditor({
         return key;
     });
     const atLimit = rules.length >= WORKFLOW_ALERT_MAX_RULES;
-    const leadsSettings = mode === 'every_run' || mode === 'rules' || rules.length > 0 || usesModel;
+    const leadsSettings = mode === 'every_run' || mode === 'rules' || rules.length > 0 || canFailToCheck;
 
     return (
         <SectionCard id={card.id} title="Alerts" icon={BellRing} status={card.status} meta={card.meta}
@@ -630,10 +691,10 @@ export function WorkflowAlertEditor({
                                 ) : null}
                             </div>
                         ) : null}
-                        {usesModel ? (
-                            <WorkflowField label="If a model evaluated condition cannot be judged" htmlFor={`${titleId}-on-error`}
+                        {canFailToCheck ? (
+                            <WorkflowField label="If a condition cannot be checked" htmlFor={`${titleId}-on-error`}
                                 width="standard">
-                                <Select id={`${titleId}-on-error`} label="If a model evaluated condition cannot be judged"
+                                <Select id={`${titleId}-on-error`} label="If a condition cannot be checked"
                                     value={onError} options={ON_ERROR_OPTIONS} className={workflowFieldInputClass}
                                     onChange={(next) => edit((settings) => ({
                                         ...settings, alert_evaluation: { ...record(settings.alert_evaluation), on_error: next },

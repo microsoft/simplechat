@@ -4,6 +4,7 @@ UI test for the V2 workflow run card, the app-shell run tracker and delivered-me
 Version: 1.0.194
 Implemented in: 0.261.251
 A failed task's recovery gate reads as needing the person's decision from: 1.0.194
+Updated for the current chat: Reconnect links to the V2 Settings Microsoft 365 card, an orchestration answer's Retry is labelled Retry, and a plain Retry of a delivery reaches the regenerate route and reports its refusal on the retry: 1.0.336
 
 This test ensures that a saved workflow run a chat-orchestration plan started is shown and settled
 correctly in V2. It mounts the real app shell, chat list and chat page with the real stores and the
@@ -31,6 +32,7 @@ Refs #1546 (Phase 6), #1543 (Chat Orchestration Workflows), #1610 (6b-1, the ser
 import copy
 import hashlib
 import json
+import os
 import re
 import sys
 from datetime import datetime, timedelta, timezone
@@ -56,7 +58,9 @@ pytestmark = pytest.mark.ui
 
 IMPLEMENTED_IN = "0.261.251"
 FIXTURE = ROOT / "ui_tests" / "fixtures" / "workflow_run_tracking"
-BUNDLE = FIXTURE / "harness.bundle.js"
+# One bundle per test process: other files import this module, and a file that runs
+# alongside it must not delete the bundle this process is still serving.
+BUNDLE = FIXTURE / f"harness.bundle.{os.getpid()}.js"
 
 CHAT = "chat-1"
 CHAT_TITLE = "Weekly planning"
@@ -75,7 +79,8 @@ LINKS = f"/api/v2/orchestration/runs/{ORUN}/workflow-runs"
 PROPOSALS = f"/api/v2/orchestration/runs/{ORUN}/workflow-proposals"
 RUN_BASE = f"/api/user/workflows/{WORKFLOW}/runs/{RUN}"
 RUN_HREF = f"/workspace/workflows?workflow_id={WORKFLOW}&run_id={RUN}"
-M365_HREF = "/profile?tab=settings#m365-connection-status"
+# The Microsoft 365 workflow connection card in V2 Settings (lib/m365Links.ts M365_CONNECT_HREF).
+M365_HREF = "/settings?tab=preferences&section=m365-workflow-connection"
 
 FEATURES = {
     "enable_desktop_notifications": True,
@@ -302,7 +307,10 @@ class RunHarness(Harness):
             if self.cancel_status == 200:
                 return self.answer(route, path, 200, {"success": True})
             return self.answer(route, path, self.cancel_status, {"error": "Raw server text that must not be shown."})
-        retry = re.fullmatch(r"/api/message/([^/]+)/retry", path)
+        # A plain Retry reaches the chat retry route, or, when the question was an orchestration
+        # turn, the orchestration regenerate route (0.261.317). Both refuse a delivered message.
+        retry = (re.fullmatch(r"/api/message/([^/]+)/retry", path)
+                 or re.fullmatch(r"/api/v2/orchestration/messages/([^/]+)/regenerate", path))
         if method == "POST" and retry:
             self.retry_calls.append(retry.group(1))
             return self.answer(route, path, 400, {"error": RETRY_REFUSAL, "code": "workflow_delivery_retry_unsupported"})
@@ -953,8 +961,8 @@ def test_a_delivery_in_the_open_chat_reloads_it_and_marks_it_read(ui, chose_sour
     ui.open()
     expect(ui.live_row.get_by_role("status").first).to_contain_text("Running")
     # The plan's answer and the question keep their plain controls; only the delivery loses them.
-    expect(ui.page.locator("#message-answer-1").get_by_role("button", name="Review orchestration recovery")) \
-        .to_have_count(1)
+    # An orchestration answer's Retry is labelled plainly, as any answer's is, from 0.261.317.
+    expect(ui.page.locator("#message-answer-1").get_by_role("button", name="Retry", exact=True)).to_have_count(1)
     expect(ui.page.locator("#message-user-1").get_by_role("button", name="Retry", exact=True)).to_have_count(1)
     if chose_source:
         ui.js(f"() => {H}.stores.chat.useChatStore.getState().clearWorkflowResultContext()")
@@ -1137,9 +1145,11 @@ def test_a_plain_retry_that_gets_through_shows_the_servers_refusal(ui):
     ui.open()
     expect(ui.footer(note["id"])).to_be_visible()
     ui.js(f"(id) => {{ void {H}.stores.chat.useChatStore.getState().retryMessage(id); }}", note["id"])
-    ui.wait_for(lambda: ui.chat_state("streamError") == RETRY_REFUSAL, "the server's refusal was shown")
+    ui.wait_for(lambda: ui.retry_calls, "the plain retry reached the server")
     assert ui.retry_calls == [note["id"]]
     expect(ui.page.get_by_text(RETRY_REFUSAL)).to_be_visible()
+    # A refused retry is reported on the retry it belongs to, not as a stream error.
+    assert ui.js(f"() => {H}.stores.chat.useChatStore.getState().retryPresentation?.error") == RETRY_REFUSAL
 
 
 def test_review_and_approve_waits_while_a_retry_is_under_way(ui):
