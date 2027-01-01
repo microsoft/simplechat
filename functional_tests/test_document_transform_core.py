@@ -8,6 +8,9 @@ In-memory OOXML fixtures and a test-only adapter verify best-effort reporting, e
 reference binding, lazy adapters, deterministic preservation/template normalization,
 safe XML/relationships, cancellation and resource ceilings. No Flask, Azure, actual
 Word/PowerPoint adapter, network, disk fixture or current-version equality is required.
+
+Since 1.0.428 the archives these tests build carry one fixed entry time, so two archives
+of the same files are byte-identical whenever they are built.
 """
 
 from copy import deepcopy
@@ -42,11 +45,21 @@ DRAWING_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 HANDLE = {"kind": "document", "document_id": "authorized-document"}
 
 
+# writestr(name, data) stamps an entry with the current time, which a zip keeps to two
+# seconds. Two archives of the same files then differed whenever a two-second boundary fell
+# between them. One fixed time keeps them identical; the other fields are the ones writestr
+# sets for a name.
+ARCHIVE_ENTRY_TIME = (1980, 1, 1, 0, 0, 0)
+
+
 def archive_bytes(files):
     result = io.BytesIO()
     with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, data in files.items():
-            archive.writestr(name, data)
+            entry = zipfile.ZipInfo(name, date_time=ARCHIVE_ENTRY_TIME)
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.external_attr = (0o40775 << 16) | 0x10 if entry.filename.endswith("/") else 0o600 << 16
+            archive.writestr(entry, data)
     return result.getvalue()
 
 
