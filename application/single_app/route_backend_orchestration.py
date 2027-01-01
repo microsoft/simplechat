@@ -72,7 +72,6 @@ from public_error_types import PublicError
 from public_source_policy import current_public_source_policy, public_source_policy_context
 from functions_public_workspaces import resolve_public_chat_workspace_ids
 from functions_case_answer_policy import case_search_use
-from functions_case_chat_search import assert_may_search, assert_plain_question
 from functions_chat_content_checks import (
     CHECK_METADATA, check_chat_content, check_display_text, orchestration_input_text,
     should_withhold_chat_event, strip_private_chat_checks,
@@ -1117,6 +1116,12 @@ def _regeneration_input_fingerprint(record):
     ).encode('utf-8')).hexdigest()
 
 
+def _case_chat_search():
+    """Loaded only for a request that searches case conversations: it brings in the group and case modules."""
+    import functions_case_chat_search
+    return functions_case_chat_search
+
+
 def _authorize_regeneration_request(source, body, user_id, settings, *, overrides=None):
     # Shared replay authorization loads after both route modules have registered.
     from route_backend_conversations import _build_authorized_message_replay_request
@@ -1185,7 +1190,7 @@ def _authorize_regeneration_request(source, body, user_id, settings, *, override
             user_id, seeds['conversation_references'], destination_id=source['conversation_id'],
         )
     if seeds.get('case_group_ids'):
-        assert_may_search(
+        _case_chat_search().assert_may_search(
             user_id, _authorize_context_conversation(source['conversation_id'], user_id), seeds['case_group_ids'],
         )
     return result
@@ -2773,9 +2778,10 @@ def register_route_backend_orchestration(bp):
 
                 seeds['active_group_ids'] = agreed_request_groups(data, seeds['active_group_ids'], user_id)
             if seeds.get('case_group_ids'):
-                assert_plain_question(data)
+                case_search = _case_chat_search()
+                case_search.assert_plain_question(data)
                 # A new chat is the person's own. It is read again before anything is searched.
-                assert_may_search(
+                case_search.assert_may_search(
                     user_id, _authorize_context_conversation(conversation_id, user_id) if conversation_id
                     else {'user_id': user_id}, seeds['case_group_ids'],
                 )
