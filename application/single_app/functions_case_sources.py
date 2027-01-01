@@ -16,10 +16,13 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from datetime import datetime, timezone
 
 from functions_appinsights import log_event
-from functions_case_reading_policy import EVERYTHING, case_team_may_read, covered_scopes, searched_everything
+from functions_case_reading_policy import (
+    EVERYTHING, OWN_CHATS, case_team_may_read, covered_scopes, searched_everything,
+)
 from functions_case_records import read_sources_answers, save_sources_answer
 from functions_document_source_discovery import source_catalog
 from functions_group import find_group_by_id, get_user_role_in_group
+from functions_own_chat_search_state import own_chat_search_enabled
 from functions_settings import get_settings
 from public_errors import PublicValueError
 
@@ -49,8 +52,8 @@ def _named_scopes(sources):
     for source in sources:
         kind = source.get("kind") if isinstance(source, dict) else None
         scope_id = source.get("id") if kind == "group" else None
-        if kind == "personal":
-            scopes.add(("personal", None))
+        if kind in ("personal", OWN_CHATS):
+            scopes.add((kind, None))
         elif kind == "group" and isinstance(scope_id, str) and scope_id.strip():
             scopes.add(("group", scope_id.strip()))
         else:
@@ -66,7 +69,7 @@ def _usable_scopes(conversation_id, user_id, settings):
 
 
 def _stored_scopes(scopes, user_id):
-    return {(kind, user_id if kind == "personal" else scope_id) for kind, scope_id in scopes}
+    return {(kind, scope_id if kind == "group" else user_id) for kind, scope_id in scopes}
 
 
 def _public_answer(answer, usable):
@@ -76,7 +79,7 @@ def _public_answer(answer, usable):
         # An answer about everything counts for as long as nothing was added to what the member can use.
         "search_all": EVERYTHING in answer.scopes and usable <= answer.scopes,
         "sources": [
-            {"kind": "personal"} if scope_type == "personal" else {"kind": "group", "id": scope_id}
+            {"kind": "group", "id": scope_id} if scope_type == "group" else {"kind": scope_type}
             for scope_type, scope_id in sorted(answer.scopes - {EVERYTHING})
         ],
     }
@@ -140,7 +143,9 @@ def record_answer(conversation_id, user_id, payload):
     settings = get_settings()
     usable = _usable_scopes(conversation_id, user_id, settings)
     cases = {case_id: find_group_by_id(case_id) for case_id in case_ids}
-    if named - usable or not all(
+    # Said by name or not at all: what other people wrote in shared chats isn't part of "everything" here.
+    chats = {(OWN_CHATS, None)} if own_chat_search_enabled(settings) else set()
+    if named - usable - chats or not all(
         ("group", case_id) in usable or (search_all and get_user_role_in_group(group, user_id))
         for case_id, group in cases.items()
     ):

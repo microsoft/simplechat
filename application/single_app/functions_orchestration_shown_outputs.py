@@ -103,6 +103,7 @@ CAPABILITY_SHOWN_OUTPUTS = {
     'workflow_results': None,
     'workflow_handoff': None,
     'case_conversation_search': None,
+    'own_conversation_search': None,
     'conversation_search': None,
     'conversation_read': None,
     'conversation_send': None,

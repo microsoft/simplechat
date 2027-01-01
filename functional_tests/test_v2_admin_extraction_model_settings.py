@@ -189,6 +189,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "case_reading_setting_errors": lambda *_args: {},
             "case_search_setting_errors": lambda *_args: {},
             "case_search_index_errors": lambda *_args: {},
+            "own_chat_index_errors": lambda *_args: {},
             "legal_workspace_setting_errors": lambda *_args: {},
             "normalize_admin_settings_updates": self.fields_module.normalize_admin_settings_updates,
             "get_admin_settings_fields": self.fields_module.get_admin_settings_fields,

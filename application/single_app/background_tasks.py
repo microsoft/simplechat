@@ -84,6 +84,7 @@ from functions_m365_runtime import (
 from functions_m365_workflow_access import load_current_workflow
 from functions_case_records import run_case_record_pass_once
 from functions_case_search_index import run_case_search_pass_once
+from functions_own_chat_index import run_own_chat_search_pass_once
 from functions_workspace_conversation_usage_backfill import run_usage_backfill_once
 from functions_workflow_runner import _get_workflow_runner_app, create_workflow_run_id, run_group_workflow, run_personal_workflow
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
@@ -1224,6 +1225,30 @@ def run_case_search_loop():
         time.sleep(sleep_seconds)
 
 
+def run_own_chat_search_loop():
+    """Bring the search index of people's own chats up to date."""
+    while True:
+        lock_document = None
+        sleep_seconds = 300
+        try:
+            lock_document = acquire_distributed_task_lock('own_chat_search_pass', lease_seconds=900)
+            if lock_document and run_own_chat_search_pass_once():
+                # Leaves room for other work between batches.
+                sleep_seconds = 15
+        except Exception as exc:
+            log_event(
+                '[OWN_CHAT_SEARCH] Error in the background pass.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+        finally:
+            if lock_document:
+                release_distributed_task_lock(lock_document)
+
+        time.sleep(sleep_seconds)
+
+
 def run_case_record_loop():
     """Copy to the case records of legal workspaces what the end of a turn missed."""
     while True:
@@ -1271,6 +1296,7 @@ def start_background_task_threads(app=None):
         ('Conversation usage backfill background task started.', run_conversation_usage_backfill_loop),
         ('Case record background task started.', run_case_record_loop),
         ('Case search background task started.', run_case_search_loop),
+        ('Own conversation search background task started.', run_own_chat_search_loop),
     ]
 
     started_threads = []

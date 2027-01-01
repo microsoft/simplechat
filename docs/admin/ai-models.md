@@ -486,8 +486,8 @@ An embedding is comparable only with vectors from the same vector space. A model
 change is blocked while document indexes or fact-memory vectors remain, including
 when the new model uses the same dimensions. Empty/recreate indexes with matching
 dimensions and explicitly clear incompatible fact vectors as part of a controlled
-external rebuild. The index of case conversations counts too: turn off searching case
-conversations and delete it first. SimpleChat does not perform that rebuild on save. Clearing a
+external rebuild. The indexes of case conversations and of people's own conversations
+count too: turn off both searches and delete those indexes first. SimpleChat does not perform that rebuild on save. Clearing a
 default or changing a connection's model metadata cannot bypass the restriction.
 The external procedure also resets the conservative write-intent ledger; an
 apparently empty, eventually consistent store read is not sufficient on its own.

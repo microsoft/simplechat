@@ -845,6 +845,7 @@ def test_retry_flag_marks_only_read_only_gather_capabilities(harness):
     flagged = {capability["id"] for capability in registry.CAPABILITY_REGISTRY if capability.get("retry_on_transient")}
     assert flagged == {
         "document_search", "web_search", "url_fetch", "deep_research", "workflow_results", "case_conversation_search",
+        "own_conversation_search",
     }
     dependency = {
         capability["id"]: capability for capability in registry.capabilities_for_contract(2)

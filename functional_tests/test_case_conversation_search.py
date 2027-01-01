@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "application" / "single_app"))
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
+import functions_conversation_search_text as texts  # noqa: E402
 from functions_case_record_policy import parse_time  # noqa: E402
 from test_case_reading import (  # noqa: E402,F401
     CASE_ONLY, CITED, GROUP, accept_current, case, read, shared, told, turn, world,
@@ -459,13 +460,13 @@ def test_an_attached_file_is_found_by_its_name_only(searching):
 
 def test_a_long_turn_is_split_without_losing_or_repeating_words(searching):
     words = " ".join(f"word{number}" for number in range(3000))
-    pieces = searching.entries._pieces(words)
+    pieces = texts._pieces(words)
     assert len(pieces) > 1 and "".join(pieces) == words
-    assert all(len(piece) <= searching.entries.ENTRY_LENGTH for piece in pieces)
+    assert all(len(piece) <= texts.ENTRY_LENGTH for piece in pieces)
     assert all(piece.endswith(" ") for piece in pieces[:-1])
     marker = "\u27e6masked\u27e7"
-    unbroken = "x" * (searching.entries.ENTRY_LENGTH - 3) + marker + "y" * 50
-    assert any(marker in piece for piece in searching.entries._pieces(unbroken))
+    unbroken = "x" * (texts.ENTRY_LENGTH - 3) + marker + "y" * 50
+    assert any(marker in piece for piece in texts._pieces(unbroken))
 
 
 if __name__ == "__main__":

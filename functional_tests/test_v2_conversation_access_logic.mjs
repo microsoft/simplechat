@@ -67,10 +67,11 @@ const summary = summarizeCitations([
     { type: 'document', in_workspace: false, title: 'A document from another workspace' },
     { type: 'document', in_workspace: false, title: 'A document from another workspace' },
     { type: 'm365', title: 'A Microsoft 365 item' },
-    { type: 'case_conversation', title: 'A conversation in this workspace' }, { type: 'web', title: 'News', url: 'https://example.test' },
+    { type: 'case_conversation', title: 'A conversation in this workspace' },
+    { type: 'own_conversation', title: 'Another conversation of this person' }, { type: 'web', title: 'News', url: 'https://example.test' },
 ]);
 assert.deepEqual(summary.citations.map((citation) => citation.title), ['Ledger', 'News']);
-assert.deepEqual([summary.otherWorkspaceDocuments, summary.m365Items, summary.caseConversations], [2, 1, 1]);
+assert.deepEqual([summary.otherWorkspaceDocuments, summary.m365Items, summary.otherConversations], [2, 1, 2]);
 assert.equal(summarizeCitations(undefined).citations.length, 0);
 
 // What a reader is told in place of content they don't get.

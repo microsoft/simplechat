@@ -93,6 +93,8 @@ class Container:
 
     def patch_item(self, item, partition_key, patch_operations):
         self._check()
+        if (partition_key, item) not in self.items:
+            raise CosmosResourceNotFoundError(status_code=404)
         return self._store(apply_patch_operations(self.items[(partition_key, item)], patch_operations))
 
     def delete(self, item, partition_key):
@@ -123,6 +125,10 @@ class Container:
             "@unfinished": lambda row, value: True,
             "@user_id": lambda row, value: value in (row.get("user_id"), row.get("grantee", {}).get("user_id")),
             "@status": lambda row, value: row.get("status") == value,
+            "@roles": lambda row, value: row.get("role") in value,
+            "@scope_type": lambda row, value: row.get("scope_type") == value,
+            "@changed_before": lambda row, value: row["_ts"] < value,
+            "@changed_at": lambda row, value: row["_ts"] == value,
         }
         rows = [
             row for (partition, _id), row in self.items.items()
@@ -137,6 +143,15 @@ class Container:
                 row for row in rows if row.get("lifecycle", {}).get("hold", {}).get("active") is True
                 or row.get("lifecycle", {}).get("archive", {}).get("state") in given.get("@unfinished", [])
             ]
+        if "ORDER BY c.timestamp ASC" in query:
+            rows.sort(key=lambda row: row.get("timestamp") or "")
+        if "ORDER BY c._ts DESC" in query:
+            rows.sort(key=lambda row: row["_ts"], reverse=True)
+            rows = rows[:int(query.split("TOP ")[1].split()[0])]
+        if "SELECT DISTINCT VALUE c.conversation_id" in query:
+            return iter(list(dict.fromkeys(row["conversation_id"] for row in rows)))
+        if "SELECT VALUE c.scope_id" in query:
+            return iter([row["scope_id"] for row in rows])
         if "SELECT VALUE c.id" in query or "TOP 1 VALUE c.id" in query:
             return iter([row["id"] for row in rows])
         return iter(copy.deepcopy(rows))

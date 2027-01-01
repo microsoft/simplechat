@@ -4927,6 +4927,7 @@ ADMIN_SETTINGS_FIELDS = {
                 {"value": "workflow_results", "label": "Read workflow results"},
                 {"value": "workflow_handoff", "label": "Hand off large work"},
                 {"value": "case_conversation_search", "label": "Search case conversations"},
+                {"value": "own_conversation_search", "label": "Search your own conversations"},
             ],
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },
@@ -7753,6 +7754,19 @@ ADMIN_SETTINGS_FIELDS = {
     ],
     "conversation-archiving-section": [
         {
+            "key": "enable_own_conversation_search",
+            "type": "switch",
+            "role": "capability",
+            "label": "People can search their own conversations",
+            "help": (
+                "A question in chat can be answered from the other conversations the person is in, including "
+                "the ones shared with them. They only find what they can open at that moment. Turning this on "
+                "creates a search index in Azure AI Search and adds everyone's conversations to it in the "
+                "background, newest first. Turning it off stops both, and the index keeps what it has."
+            ),
+            "default": False,
+        },
+        {
             "key": "enable_conversation_archiving",
             "type": "switch",
             "role": "capability",
@@ -10138,6 +10152,7 @@ V2_ONLY_FIELDS = {
         "Added with legal workspaces, which the server-rendered pages do not have."
     ),
     "enable_case_conversation_search": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "enable_own_conversation_search": "Added with searching your own conversations, which the server-rendered pages do not have.",
     "require_member_of_create_legal_workspace": (
         "Added with legal workspaces, which the server-rendered pages do not have."
     ),

@@ -77,6 +77,7 @@ Grants are kept in the `conversation_access_grants` container, partitioned by wo
 | Web citations | Title and link |
 | Tool calls | The tool's name and whether it worked. Not what was sent or returned |
 | Microsoft 365 citations | "A Microsoft 365 item" |
+| Answers made from the person's other conversations, and later answers there | "This message is not available." Those conversations weren't part of the approval |
 | Deleted messages, replaced attempts, reasoning steps | Not shown |
 
 An answer's own words are shown as they are, so they can describe a document from another workspace. Set **What approved readers see** to *Only turns that used this group's documents* to leave out turns with no citation to the group's documents. The number left out is shown.

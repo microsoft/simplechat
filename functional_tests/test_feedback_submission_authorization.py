@@ -267,6 +267,32 @@ def test_feedback_keeps_no_text_from_a_chat_that_searched_case_conversations():
     assert saved['a2'] == saved['a3'] == (kept_out, kept_out)
 
 
+def test_feedback_keeps_no_text_from_a_chat_that_used_chats_shared_with_others():
+    """What other people wrote in a shared chat isn't for the people who read feedback."""
+    def message(message_id, role, content, second, **metadata):
+        return {
+            'id': message_id, 'conversation_id': 'mine', 'role': role, 'content': content, 'metadata': metadata,
+            'timestamp': f'2026-05-05T12:00:0{second}Z',
+        }
+
+    create_client, _messages, feedback = build_test_app('user-owner', [{'id': 'mine', 'user_id': 'user-owner'}], [
+        message('q1', 'user', 'What did I plan?', 0, own_conversation_search={'all': True}),
+        message('a1', 'assistant', 'A trip', 1, own_conversation_search={'all': True, 'from_shared_chats': False}),
+        message('q2', 'user', 'What did Ben say?', 2, own_conversation_search={'all': True}),
+        message('a2', 'assistant', 'Ben said no', 3, own_conversation_search={'all': True, 'from_shared_chats': True}),
+        message('a3', 'assistant', 'As I said', 4),
+    ])
+    client = create_client()
+    for message_id in ('a1', 'a2', 'a3'):
+        assert client.post('/feedback/submit', json={
+            'messageId': message_id, 'conversationId': 'mine', 'feedbackType': 'negative',
+        }).status_code == 200
+    saved = {row['messageId']: (row['prompt'], row['aiResponse']) for row in feedback.items.values()}
+    assert saved['a1'] == ('What did I plan?', 'A trip')
+    kept_out = 'Not kept, because answers in this chat used chats that are shared with other people.'
+    assert saved['a2'] == saved['a3'] == (kept_out, kept_out)
+
+
 def test_foreign_feedback_submission_returns_forbidden_before_query():
     """Verify foreign conversation ids fail closed before any message query executes."""
     print('🔍 Testing foreign feedback submission rejection...')

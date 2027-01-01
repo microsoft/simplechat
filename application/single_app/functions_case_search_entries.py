@@ -15,9 +15,6 @@ The index itself is reached through ``CaseSearchIndex``. ``index_case_conversati
 it was given beside the case's record, so what is no longer open can be taken out again.
 """
 
-import hashlib
-import json
-import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
@@ -26,13 +23,8 @@ from functions_case_reading import open_case_conversation
 from functions_case_reading_policy import case_team_may_search
 from functions_case_record_policy import parse_time
 from functions_case_records import list_index_progress, read_index_state, save_index_state
-from functions_conversation_access_view import MASKED_MARKER
+from functions_conversation_search_text import asked_by, digest, pieces_to_change, turn_pieces
 
-SEARCHED_ROLES = ("user", "assistant")
-# UTF-8 bytes, which is how the embedding code bounds tokens. Fixed, because a search has to split a turn as
-# the index did.
-ENTRY_LENGTH = 4000
-_BREAKS = ("\n\n", "\n", ". ", " ")
 # Masking a message or withdrawing an answer doesn't count as using the conversation. A search already leaves
 # such text out. This is how long it can stay in the index.
 RECHECK_AFTER = timedelta(hours=24)
@@ -73,50 +65,6 @@ class CaseSearchIndex(Protocol):
         """Take these entries out. One that isn't there is no error."""
 
 
-def shorten_text(text, length):
-    """The start of a text, in at most ``length`` UTF-8 bytes."""
-    return text[:length].encode("utf-8", "ignore")[:length].decode("utf-8", "ignore")
-
-
-def _pieces(text):
-    """Split a long text where a paragraph, line, sentence or word ends."""
-    # A lone half of a surrogate pair can't be saved, and would never let the text end.
-    text = text.encode("utf-8", "ignore").decode("utf-8")
-    pieces = []
-    while len(window := shorten_text(text, ENTRY_LENGTH)) < len(text):
-        cut = next((
-            place + len(mark) for mark in _BREAKS if (place := window.rfind(mark)) >= len(window) // 2
-        ), len(window))
-        # Never inside the marker that stands for masked text.
-        marker = window.rfind(MASKED_MARKER[0])
-        if cut == len(window) and marker > 0 and MASKED_MARKER[-1] not in window[marker:]:
-            cut = marker
-        pieces.append(text[:cut])
-        text = text[cut:]
-    return [piece for piece in (*pieces, text) if piece.strip()]
-
-
-def _message_text(message):
-    """What a reader sees of a message in words. An attached file is only its name, as in the viewer."""
-    if message.get("role") in ("file", "image"):
-        return message.get("file_name") or ""
-    if message.get("role") not in SEARCHED_ROLES or message.get("unavailable") or message.get("masked") == "all":
-        return ""
-    return (message.get("content") or "").strip()
-
-
-def _turn_text(turn):
-    return "\n\n".join(text for text in map(_message_text, turn.messages) if _without_masks(text))
-
-
-def _without_masks(text):
-    return re.sub(r"[ \t]{2,}", " ", text.replace(MASKED_MARKER, " ")).strip()
-
-
-def _digest(*values):
-    return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode("utf-8")).hexdigest()
-
-
 def case_search_entries(group_id, conversation_id, view):
     """Every entry of a conversation as it is open now. ``view`` is what the reader's function returned."""
     entries = []
@@ -124,16 +72,13 @@ def case_search_entries(group_id, conversation_id, view):
         if not turn.messages or turn.repeats_cases:
             continue
         turn_id = str(turn.messages[0].get("id") or "")
-        author_name = next((message["author"] for message in turn.messages if message.get("role") == "user"), "")
-        for sequence, text in enumerate(_pieces(_turn_text(turn))):
-            content = _without_masks(text)
-            if not content:
-                continue
+        for sequence, text, content in turn_pieces(turn.messages):
             entries.append(CaseSearchEntry(
-                id=_digest(group_id, conversation_id, turn_id, sequence), group_id=group_id,
+                id=digest(group_id, conversation_id, turn_id, sequence), group_id=group_id,
                 conversation_id=conversation_id, turn_message_id=turn_id, sequence=sequence, turn_at=turn.started_at,
                 author_id=turn.author_id, text=text, content=content,
-                content_version=_digest(text, turn.author_id, turn.started_at.isoformat()), author_name=author_name,
+                content_version=digest(text, turn.author_id, turn.started_at.isoformat()),
+                author_name=asked_by(turn.messages),
             ))
     return entries
 
@@ -157,9 +102,7 @@ def index_case_conversation(group, usage, header, index, generation):
     state = read_index_state(group_id, conversation_id)
     held, finished = state["entries"], _is_finished(state, generation)
     versions = {entry_id: entry.content_version for entry_id, entry in entries.items()}
-    gone = sorted(set(held) - set(versions))
-    # After a run that stopped, or for another index, the note can name a version that isn't there.
-    changed = [entry for entry_id, entry in entries.items() if not finished or held.get(entry_id) != versions[entry_id]]
+    gone, changed = pieces_to_change(held, entries, finished=finished)
     if gone or changed:
         state = save_index_state({**state, "entries": {**held, **versions}, "finished": False})
         if gone:

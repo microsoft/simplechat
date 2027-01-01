@@ -82,6 +82,7 @@ def patch_handler(settings, *, write_succeeds=True, validation_error=None):
         "case_reading_setting_errors": lambda *_args: {},
         "case_search_setting_errors": lambda *_args: {},
         "case_search_index_errors": lambda *_args: {},
+        "own_chat_index_errors": lambda *_args: {},
         "legal_workspace_setting_errors": lambda *_args: {},
         "normalize_admin_settings_updates": fields.normalize_admin_settings_updates,
         "get_admin_settings_api_secret_fields": set,

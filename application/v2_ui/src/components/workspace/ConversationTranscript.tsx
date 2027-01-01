@@ -40,12 +40,12 @@ function Citation({ groupId, citation }: { groupId: string; citation: CitationSu
 
 function Sources({ groupId, message }: { groupId: string; message: GrantedMessage }) {
     const [all, setAll] = useState(false);
-    const { citations, otherWorkspaceDocuments, m365Items, caseConversations } = summarizeCitations(message.citations);
+    const { citations, otherWorkspaceDocuments, m365Items, otherConversations } = summarizeCitations(message.citations);
     const unnamed = [
         otherWorkspaceDocuments ? `${count(otherWorkspaceDocuments, 'document', 'documents')} from another workspace` : '',
         m365Items ? count(m365Items, 'Microsoft 365 item', 'Microsoft 365 items') : '',
-        caseConversations
-            ? count(caseConversations, 'message from another conversation', 'messages from other conversations') : '',
+        otherConversations
+            ? count(otherConversations, 'message from another conversation', 'messages from other conversations') : '',
     ].filter(Boolean).join(' and ');
     if (!citations.length && !unnamed) return null;
     return (

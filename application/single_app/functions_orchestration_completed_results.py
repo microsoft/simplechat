@@ -59,6 +59,7 @@ NOT_SHOWN_RESULTS = {
     "workflow_results": "The reply has its own note, and the result is read from the workflow.",
     "workflow_handoff": "The hand-off has its own card under the reply.",
     "case_conversation_search": "What others said in a case; the reply lists its own sources.",
+    "own_conversation_search": "Passages of the person's other chats; the reply lists its own sources.",
     "conversation_search": "Passages of other conversations, not a result written from them.",
     "conversation_read": "Messages of another conversation, not a result written from them.",
     "conversation_send": "A receipt; the message is in the conversation it was sent to.",

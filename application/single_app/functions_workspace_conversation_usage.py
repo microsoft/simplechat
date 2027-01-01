@@ -25,6 +25,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
 
+from functions_own_chat_search_state import note_chat_deleted, note_used_groups, own_chat_search_enabled
+
 
 USAGE_ITEM_TYPE = 'workspace_conversation_usage'
 USAGE_SCHEMA_VERSION = 1
@@ -284,9 +286,21 @@ def flush_workspace_usage(collector):
         if not (documents or collector.searched_cases()) or not (collector.conversation_id or collector.run_id):
             return 0
         from functions_settings import get_settings
-        if get_settings().get(USAGE_INDEX_ENABLED_SETTING) is not True:
+        settings = get_settings()
+        finds_own_chats = own_chat_search_enabled(settings) and bool(collector.conversation_id)
+        if settings.get(USAGE_INDEX_ENABLED_SETTING) is not True and not finds_own_chats:
             return 0
-        return _write_collected_usage(collector, documents)
+        workspaces = _group_use_by_workspace(documents)
+        identity = _read_conversation_identity(collector)
+        if finds_own_chats:
+            # Separate from the usage index, which an admin can leave off. This only helps a person find
+            # the chats they are in that used a group.
+            note_used_groups(identity['conversation_id'], [
+                *(scope_id for scope_type, scope_id in workspaces if scope_type == 'group'), *collector.searched_cases(),
+            ])
+        if settings.get(USAGE_INDEX_ENABLED_SETTING) is not True:
+            return 0
+        return _write_collected_usage(collector, workspaces, identity)
     except Exception as error:
         _log_usage_failure('flush', error, conversation_id=collector.conversation_id)
         return 0
@@ -404,12 +418,10 @@ def _group_use_by_workspace(documents):
     return workspaces
 
 
-def _write_collected_usage(collector, documents):
-    workspaces = _group_use_by_workspace(documents)
+def _write_collected_usage(collector, workspaces, identity):
     searched_cases = {('group', group_id) for group_id in collector.searched_cases()}
     for scope in searched_cases:
         workspaces.setdefault(scope, [])
-    identity = _read_conversation_identity(collector)
     written = 0
     for scope, rows in workspaces.items():
         others = [
@@ -537,6 +549,8 @@ def mark_conversation_usage_state(conversation_id, state):
     conversation_id = _text(conversation_id)
     if not conversation_id or state not in USAGE_STATES:
         return 0
+    if state != USAGE_STATE_ACTIVE:
+        note_chat_deleted(conversation_id)
     try:
         from functions_settings import get_settings
         if get_settings().get(USAGE_INDEX_ENABLED_SETTING) is not True:

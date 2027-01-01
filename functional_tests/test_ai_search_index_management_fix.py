@@ -72,8 +72,9 @@ def test_ai_search_index_error_handling():
         
         # Check for improved error handling patterns
         required_patterns = [
-            # Public workspaces joined user/group; errors are logged with log_event.
-            "if not idx_type or idx_type not in ['user', 'group', 'public']:",
+            # Only an index on the managed list (functions_search_indexes) is accepted.
+            "managed = managed_search_index(data.get('indexType'))",
+            "return _unknown_index_type_response()",
             "\"azure_apim_ai_search_endpoint\" if settings.get(\"enable_ai_search_apim\")",
             "needsConfiguration': True",
             "needsCreation': True",

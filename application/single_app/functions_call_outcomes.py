@@ -353,7 +353,7 @@ _CLOSED_CODE = re.compile(r'[a-z][a-z0-9_]{0,79}')
 REQUEST_LABELS = {
     'web_search': 'Web search', 'url_fetch': 'Linked page', 'deep_research': 'Research',
     'document_search': 'Document search', 'conversation_search': 'Conversation search',
-    'case_conversation_search': 'Case conversation search',
+    'case_conversation_search': 'Case conversation search', 'own_conversation_search': 'Search of your conversations',
 }
 
 COVERAGE_NOTE_HEADING = 'What was checked for this answer:'

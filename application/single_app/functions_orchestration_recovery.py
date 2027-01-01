@@ -222,7 +222,7 @@ def _reuse_invalidated_by_rerun(record, retained, *, new_attempt=True, partial_p
     In a new attempt a ``workflow_results`` step also always runs again, and so does every
     step computed from it. The attempt reads the stored result as it is now, under the
     access checks of now, instead of reusing text an earlier attempt read. The same goes for a
-    ``case_conversation_search`` step: what may be read in a case can have changed.
+    ``case_conversation_search`` or ``own_conversation_search`` step: what may be read can have changed.
 
     In a new attempt a step that finished without the chart or diagram the plan asked of it
     runs again too, with every step computed from it, so the attempt can make what the earlier

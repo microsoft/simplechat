@@ -30,6 +30,7 @@ from functions_conversation_access import ConversationAccessDeletedError, Conver
 from functions_message_block_revisions import resolve_block_sources_in_content
 from functions_message_deletion import exclude_soft_deleted_messages
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
+from functions_own_chat_answer_policy import OWN_CHAT_CITATIONS, used_own_chats, used_shared_chats
 from functions_workspace_conversation_usage import USAGE_KIND_COLLABORATION
 
 
@@ -40,6 +41,7 @@ MAX_MESSAGES_PER_VIEW = 5000
 OTHER_WORKSPACE_LABEL = 'A document from another workspace'
 M365_LABEL = 'A Microsoft 365 item'
 CASE_CONVERSATION_LABEL = 'A conversation in this workspace'
+OWN_CONVERSATION_LABEL = 'Another conversation of this person'
 BLOCKED_MESSAGE = 'This message was blocked by content safety.'
 UNAVAILABLE_MESSAGE = 'This message is not available.'
 # Stands where masked text was. v2_ui/src/lib/conversationAccess.ts draws it.
@@ -142,8 +144,11 @@ def display_role(message):
     return source_role if source_role in ('file', 'image', 'safety') else message.get('role')
 
 
-def _checked_messages(messages, owner_user_id):
-    """Apply the withholding the owner's own view applies: removed replies and lost results."""
+def checked_messages(messages, owner_user_id):
+    """Apply the withholding the owner's own view applies: removed replies and lost results.
+
+    With ``None`` for the reader, a result is left as it is stored, because who may see it depends on who reads.
+    """
     from azure.core.exceptions import AzureError
     from content_screening.contracts import ScreeningError
     from functions_chat_checked_history import refresh_checked_message
@@ -157,7 +162,7 @@ def _checked_messages(messages, owner_user_id):
             except (ScreeningError, AzureError):
                 message = {**message, 'access_unavailable': True}
         checked.append(message)
-    return sanitize_saved_analysis_messages(checked, owner_user_id)
+    return checked if owner_user_id is None else sanitize_saved_analysis_messages(checked, owner_user_id)
 
 
 def _mask(content, ranges):
@@ -271,10 +276,15 @@ def _public_citations(message, documents):
         {'type': 'case_conversation', 'title': CASE_CONVERSATION_LABEL}
         for entry in message.get(CASE_CITATIONS) or [] if _mapping(entry).get('cited') is True
     )
+    citations.extend(
+        {'type': 'own_conversation', 'title': OWN_CONVERSATION_LABEL}
+        for entry in message.get(OWN_CHAT_CITATIONS) or [] if _mapping(entry).get('cited') is True
+    )
     return citations
 
 
 def public_message(message, owner_name, documents):
+    """One message as a reader sees it. Without ``documents`` the reader may know every document it names."""
     metadata = _mapping(message.get('metadata'))
     role = display_role(message)
     shown = {'id': message.get('id'), 'role': role, 'timestamp': message.get('timestamp')}
@@ -307,14 +317,14 @@ def public_message(message, owner_name, documents):
             return {**shown, 'content': '', 'masked': 'all'}
         shown['masked'] = 'part'
     content = resolve_block_sources_in_content(message, content)
-    if role == 'assistant':
+    if role == 'assistant' and documents is not None:
         cited = get_message_source_citation_buckets(message)['hybrid']
         content = _hide_other_workspaces(content, cited, documents)
         shown['citations'] = _public_citations(message, documents)
     return {**shown, 'content': content}
 
 
-def _turns(messages):
+def split_into_turns(messages):
     """Split into turns: a question and everything up to the next one."""
     turns = []
     for message in messages:
@@ -337,16 +347,18 @@ def content_scope(settings):
     return CONTENT_SCOPE_WHOLE if value == CONTENT_SCOPE_WHOLE else CONTENT_SCOPE_WORKSPACE_TURNS
 
 
-def _without_other_cases(messages, usage):
-    """Withhold what repeats the conversations of another workspace: only its own team may read those.
+def _without_other_conversations(messages, usage):
+    """Withhold what repeats other conversations: those of another workspace, or the person's other chats.
 
-    That is every answer from the first search of one on, because a later answer can repeat an earlier one.
+    Only a case's own team may read the first. The second were approved by nobody, and other people wrote in
+    some of them. It is every answer from the first search on, because a later one can repeat an earlier one.
     """
     own = frozenset((_text(usage.get('scope_id')),)) if usage.get('scope_type') == 'group' else frozenset()
     shown, repeats_others = [], False
     for message in messages:
         cases = searched_cases(message)
-        repeats_others = repeats_others or cases is None or not cases <= own
+        repeats_others = repeats_others or cases is None or not cases <= own \
+            or used_own_chats(message) or used_shared_chats(message)
         withheld = repeats_others and message.get('role') != 'user'
         shown.append({**message, 'access_unavailable': True} if withheld else message)
     return shown
@@ -366,11 +378,11 @@ def read_granted_conversation(access):
     scope = content_scope(access['settings'])
     hidden_turns = 0
     if scope == CONTENT_SCOPE_WORKSPACE_TURNS:
-        turns = _turns(messages)
+        turns = split_into_turns(messages)
         kept = [turn for turn in turns if _used_workspace(turn, documents)]
         hidden_turns = len(turns) - len(kept)
         messages = [message for turn in kept for message in turn]
-    messages = _without_other_cases(messages, usage)
+    messages = _without_other_conversations(messages, usage)
     owner_name = _text(usage.get('user_display_name'))
     grant = access['grant']
     return {
@@ -387,7 +399,7 @@ def read_granted_conversation(access):
         'other_workspace_count': len(usage.get('other_workspaces') or []),
         'messages': [
             public_message(message, owner_name, documents)
-            for message in _checked_messages(messages, owner_user_id)
+            for message in checked_messages(messages, owner_user_id)
         ],
         'hidden_turn_count': hidden_turns,
         'truncated': truncated,

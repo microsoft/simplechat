@@ -101,6 +101,7 @@ from functions_orchestration_capability_allowlist import (
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
     CAPABILITY_CASE_CONVERSATION_SEARCH,
+    CAPABILITY_OWN_CONVERSATION_SEARCH,
     CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
 )
@@ -1809,7 +1810,7 @@ def _reject_workflow_run_consumers(steps, final_response, waits=None):
 def _reject_answer_only_consumers(steps, final_response, capability_id, code):
     """What this capability reads reaches the answer only, so only answer steps may read it.
 
-    A stored workflow result is masked wherever the answer is read, and what was said in a case
+    A stored workflow result is masked wherever the answer is read, and what was said in a conversation
     stays with the person who asked. Any step that names such a step, or names a step that does,
     is tainted; only ``compose`` may name a tainted step, so no file export, analysis, agent or
     action can copy the text out.
@@ -2475,6 +2476,7 @@ def validate_dependency_plan(
         for capability_id, code in (
             (CAPABILITY_WORKFLOW_RESULTS, WORKFLOW_RESULTS_INVALID_CODE),
             (CAPABILITY_CASE_CONVERSATION_SEARCH, 'plan_invalid'),
+            (CAPABILITY_OWN_CONVERSATION_SEARCH, 'plan_invalid'),
         ):
             _reject_answer_only_consumers(accepted, plan.get('final_response'), capability_id, code)
         _reject_workflow_handoff_consumers(accepted, plan.get('final_response'))

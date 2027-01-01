@@ -194,6 +194,7 @@ from functions_case_reading_policy import (
     case_reading_setting_errors, case_search_setting_errors, case_team_may_read,
 )
 from functions_case_search_index import case_search_index_errors
+from functions_own_chat_index import own_chat_index_errors
 from functions_case_record_policy import case_record_setting_errors, keeps_case_record
 from functions_legal_hold import legal_hold_setting_errors
 from functions_legal_workspace_policy import legal_workspace_setting_errors
@@ -2783,7 +2784,10 @@ def register_route_backend_v2_admin(bp):
 
             validate_content_screening_settings(normalized, current_settings)
             # Last, so a save that is refused for another reason doesn't leave an index behind.
-            index_errors = case_search_index_errors(normalized, current_settings)
+            index_errors = (
+                case_search_index_errors(normalized, current_settings)
+                or own_chat_index_errors(normalized, current_settings)
+            )
             if index_errors:
                 return jsonify({"error": "Some settings could not be saved.", "field_errors": index_errors}), 400
             if not _persist_v2_admin_settings(

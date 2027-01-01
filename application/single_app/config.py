@@ -33,6 +33,7 @@ from functions_azure_endpoint_validation import validate_configured_chat_blob_en
 from csp_media_sources import build_media_src_directive, parse_csp_media_origins
 
 from functions_environment import load_simplechat_dotenv
+from functions_search_indexes import MANAGED_SEARCH_INDEXES
 from PIL import Image
 from io import BytesIO
 
@@ -1020,6 +1021,20 @@ cosmos_case_conversation_records_container = cosmos_database.create_container_if
     indexing_policy=CASE_CONVERSATION_RECORDS_INDEXING_POLICY,
 )
 
+# The list of a chat's entries in the search index is only ever read with its item.
+OWN_CONVERSATION_SEARCH_INDEXING_POLICY = {
+    "indexingMode": "consistent",
+    "automatic": True,
+    "includedPaths": [{"path": "/*"}],
+    "excludedPaths": [{"path": "/entries/*"}, {"path": "/\"_etag\"/?"}],
+}
+cosmos_own_conversation_search_container_name = "own_conversation_search"
+cosmos_own_conversation_search_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_own_conversation_search_container_name,
+    partition_key=PartitionKey(path="/id"),
+    indexing_policy=OWN_CONVERSATION_SEARCH_INDEXING_POLICY,
+)
+
 cosmos_content_screening_container_name = "content_screening"
 # Content Screening is withheld from 1.0: its container is neither created nor
 # opened. The one-time release cleanup reaches an existing one by name.
@@ -1469,100 +1484,23 @@ def initialize_clients(settings):
             print(f"Failed to initialize Document Intelligence client: {e}")
 
         try:
+            search_options = {}
             if enable_ai_search_apim:
-                search_client_user = SearchClient(
-                    endpoint=azure_apim_ai_search_endpoint,
-                    index_name="simplechat-user-index",
-                    credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
-                )
-                search_client_group = SearchClient(
-                    endpoint=azure_apim_ai_search_endpoint,
-                    index_name="simplechat-group-index",
-                    credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
-                )
-                search_client_public = SearchClient(
-                    endpoint=azure_apim_ai_search_endpoint,
-                    index_name="simplechat-public-index",
-                    credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
-                )
-                search_client_case_conversations = SearchClient(
-                    endpoint=azure_apim_ai_search_endpoint,
-                    index_name="simplechat-case-conversations-index",
-                    credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
-                )
+                search_endpoint = azure_apim_ai_search_endpoint
+                search_credential = AzureKeyCredential(azure_apim_ai_search_subscription_key)
             else:
+                search_endpoint = azure_ai_search_endpoint
                 if settings.get("azure_ai_search_authentication_type") == "managed_identity":
+                    search_credential = DefaultAzureCredential()
                     if AZURE_ENVIRONMENT in ("usgovernment", "custom"):
-                        search_client_user = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-user-index",
-                            credential=DefaultAzureCredential(),
-                            audience=search_resource_manager
-                        )
-                        search_client_group = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-group-index",
-                            credential=DefaultAzureCredential(),
-                            audience=search_resource_manager
-                        )
-                        search_client_public = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-public-index",
-                            credential=DefaultAzureCredential(),
-                            audience=search_resource_manager
-                        )
-                        search_client_case_conversations = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-case-conversations-index",
-                            credential=DefaultAzureCredential(),
-                            audience=search_resource_manager
-                        )
-                    else:
-                        search_client_user = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-user-index",
-                            credential=DefaultAzureCredential()
-                        )
-                        search_client_group = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-group-index",
-                            credential=DefaultAzureCredential()
-                        )
-                        search_client_public = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-public-index",
-                            credential=DefaultAzureCredential()
-                        )
-                        search_client_case_conversations = SearchClient(
-                            endpoint=azure_ai_search_endpoint,
-                            index_name="simplechat-case-conversations-index",
-                            credential=DefaultAzureCredential()
-                        )
+                        search_options["audience"] = search_resource_manager
                 else:
-                    search_client_user = SearchClient(
-                        endpoint=azure_ai_search_endpoint,
-                        index_name="simplechat-user-index",
-                        credential=AzureKeyCredential(azure_ai_search_key)
-                    )
-                    search_client_group = SearchClient(
-                        endpoint=azure_ai_search_endpoint,
-                        index_name="simplechat-group-index",
-                        credential=AzureKeyCredential(azure_ai_search_key)
-                    )
-                    search_client_public = SearchClient(
-                        endpoint=azure_ai_search_endpoint,
-                        index_name="simplechat-public-index",
-                        credential=AzureKeyCredential(azure_ai_search_key)
-                    )
-                    search_client_case_conversations = SearchClient(
-                        endpoint=azure_ai_search_endpoint,
-                        index_name="simplechat-case-conversations-index",
-                        credential=AzureKeyCredential(azure_ai_search_key)
-                    )
-            CLIENTS["search_client_user"] = search_client_user
-            CLIENTS["search_client_group"] = search_client_group
-            CLIENTS["search_client_public"] = search_client_public
-            CLIENTS["search_client_case_conversations"] = search_client_case_conversations
+                    search_credential = AzureKeyCredential(azure_ai_search_key)
+            CLIENTS.update({
+                index.client_key: SearchClient(
+                    endpoint=search_endpoint, index_name=index.name, credential=search_credential, **search_options,
+                ) for index in MANAGED_SEARCH_INDEXES
+            })
         except Exception as e:
             print(f"Failed to initialize Search clients: {e}")
 

@@ -969,12 +969,19 @@ class GroupCollaborationSourceStorageTests(unittest.TestCase):
         self.assertFalse(harness.other_source.calls)
         self.assertFalse(harness.other_messages.calls)
 
-    def test_a_chat_that_searched_case_conversations_is_not_shared(self):
-        for name, personal in (
-            ('ensure_personal_collaboration_for_legacy_conversation', True),
-            ('ensure_group_collaboration_for_legacy_conversation', False),
+    def test_a_chat_that_used_shared_chats_is_shared_and_one_that_used_a_case_is_not(self):
+        for name, personal, noted, is_shared in (
+            (name, personal, noted, is_shared)
+            for name, personal in (
+                ('ensure_personal_collaboration_for_legacy_conversation', True),
+                ('ensure_group_collaboration_for_legacy_conversation', False),
+            )
+            for noted, is_shared in (
+                ({'case_conversation_search': {'group_ids': ['case']}}, False),
+                ({'own_conversation_search': {'all': True, 'from_shared_chats': True}}, True),
+            )
         ):
-            with self.subTest(name=name):
+            with self.subTest(name=name, noted=noted):
                 harness = ConversionHarness()
                 if personal:
                     source = harness.source.items[SOURCE_ID]
@@ -983,7 +990,10 @@ class GroupCollaborationSourceStorageTests(unittest.TestCase):
                 message = next(
                     item for item in harness.messages.items.values() if item.get('conversation_id') == SOURCE_ID
                 )
-                message.setdefault('metadata', {})['case_conversation_search'] = {'group_ids': ['case']}
+                message.setdefault('metadata', {}).update(noted)
+                if is_shared:
+                    harness.namespace[name](SOURCE_ID, OWNER, invited_participants=[INVITEE])
+                    continue
                 before = harness.snapshot()
                 with self.assertRaisesRegex(PermissionError, "it can't be shared"):
                     harness.namespace[name](SOURCE_ID, OWNER, invited_participants=[INVITEE])
