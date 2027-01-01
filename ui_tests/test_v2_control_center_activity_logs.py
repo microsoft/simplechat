@@ -7,6 +7,8 @@ Redesigned in: 0.261.296
 Updated for the current router: 1.0.336 (URL filter updates run in a router transition,
 so the pill test waits for the reload request and the checked state).
 Request checks after a filter change wait for the request that change sends: 1.0.336
+Time cells are read on a fixed clock: 1.0.428 (the page leaves the year off a time in the
+current year, so a test on the real clock passed only while that year was 2026).
 
 Uses local built assets and intercepted APIs, with the shared Azure Playwright
 connection helper when a workspace is configured. Covers desktop and mobile.
@@ -39,6 +41,8 @@ BO = {"id": "user-3", "name": "Bo Builder", "email": "bo@example.test", "kind": 
 RESEARCH = {"type": "group", "id": "group-1", "name": "Research", "resolved": True}
 LIBRARY = {"type": "public", "id": "pub-1", "name": "Library", "resolved": True}
 NO_WORKSPACE = {"type": "", "id": "", "name": "", "resolved": False}
+# A moment in the year of the records below, for tests that read a time cell.
+RECORDS_NOW = datetime(2026, 10, 7, 12, 0, 0, tzinfo=timezone.utc)
 
 
 def _row(record, label, category, summary, actor, workspace, detail="", facts=(), status=None):
@@ -412,8 +416,11 @@ def test_detail_drawer_reads_as_who_where_what(activity_ui):
 
 
 def test_times_default_to_local_and_the_utc_choice_is_remembered(activity_ui):
-    activity_ui.open()
     page = activity_ui.page
+    # The page leaves the year off a time in the current year, so the clock is set to the
+    # year of the records. On the real clock this passed only while that year was 2026.
+    page.clock.set_fixed_time(RECORDS_NOW)
+    activity_ui.open()
     expect(page.get_by_role("table").get_by_text(re.compile(r"^Oct 1, 8:00:00\sAM$"))).to_be_visible()
     page.get_by_role("group", name="Show times in").get_by_role("button", name="UTC").click()
     expect(page.get_by_role("table").get_by_text("2026-10-01 12:00:00 UTC", exact=True)).to_be_visible()
@@ -423,6 +430,15 @@ def test_times_default_to_local_and_the_utc_choice_is_remembered(activity_ui):
     page.reload(wait_until="networkidle")
     expect(page.get_by_role("table").get_by_text("2026-10-01 12:00:00 UTC", exact=True)).to_be_visible()
     expect(page.get_by_role("group", name="Row density").get_by_role("button", name="Compact")).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_time_from_another_year_shows_its_year(activity_ui):
+    page = activity_ui.page
+    page.clock.set_fixed_time(datetime(2027, 1, 1, 12, 0, 0, tzinfo=timezone.utc))
+    activity_ui.open()
+    table = page.get_by_role("table")
+    expect(table.get_by_text(re.compile(r"^Oct 1, 2026, 8:00:00\sAM$"))).to_be_visible()
+    expect(table.get_by_text(re.compile(r"^Oct 1, 8:00:00\sAM$"))).to_have_count(0)
 
 
 def test_saved_views_move_to_the_account_and_quick_views_apply(activity_ui):
