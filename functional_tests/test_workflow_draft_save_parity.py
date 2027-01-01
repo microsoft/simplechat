@@ -7,6 +7,7 @@ Implemented in: 0.261.202
 Chat delivery contract loaded by the harness in: 0.261.234
 New workflow configuration defaults baseline updated in: 0.261.343
 Model scope baseline updated in: 0.261.515
+Agent list rule baseline updated in: 1.0.426
 
 This test pins ``save_personal_workflow`` and ``save_group_workflow`` results and
 their dependency calls across the write-free build and persist boundaries.
@@ -17,6 +18,9 @@ results defaults, their authored fingerprints and the classic unsupported-defini
 Version 0.261.515 recaptures it for e7c179a0f, which records each saved workflow's and model
 runner's ``model_scope_type`` and ``model_scope_id``; the definition and Microsoft 365 revision
 digests cover those fields, so they changed with them. Nothing else in any step changed.
+Version 1.0.426 recaptures it for issue 2465: a save reads the global agents while Workspace Mode is
+off, checks the agents against the governance policies, and refuses an agent it does not offer with
+one message in place of the separate "agents must be enabled" one. No stored document changed.
 Existing legacy records are separately covered by ``test_workflow_configuration.py``.
 Each scenario replays real personal and group modules over doubled I/O and records:
 
@@ -257,6 +261,10 @@ class SaveParityHarness:
             self._record("get_global_agents")
             return copy.deepcopy(GLOBAL_AGENTS)
 
+        def is_governance_access_allowed(feature_key, user_id, item_entity_type=None, item_id=None):
+            self._record("is_governance_access_allowed", feature_key, user_id, item_id)
+            return True
+
         def require_model_capability(model_cfg, provider=None, **kwargs):
             self._record("require_model_capability", model_cfg.get("id"), provider, sorted(kwargs))
 
@@ -305,6 +313,9 @@ class SaveParityHarness:
             ),
             "functions_ai_connections": _module(
                 "functions_ai_connections", require_model_capability=require_model_capability,
+            ),
+            "functions_governance": _module(
+                "functions_governance", is_governance_access_allowed=is_governance_access_allowed,
             ),
             "functions_global_agents": _module("functions_global_agents", get_global_agents=get_global_agents),
             "functions_personal_agents": _module("functions_personal_agents", get_personal_agents=get_personal_agents),

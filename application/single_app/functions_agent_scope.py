@@ -45,3 +45,42 @@ def is_selected_agent_scope_enabled(settings, selected_agent_data):
         return True
 
     return bool((settings or {}).get("allow_user_agents", False))
+
+
+def are_global_agents_available(settings):
+    """Return whether global agents are offered alongside a person's or group's own agents.
+
+    They are while Workspace Mode is off. With Workspace Mode on, an administrator also has to
+    turn on "Add Global Agents and Actions to Workspaces". Chat and workflows share this rule.
+    """
+    settings = settings or {}
+    return bool(
+        not settings.get("per_user_semantic_kernel", False)
+        or settings.get("merge_global_semantic_kernel_with_workspace", False)
+    )
+
+
+def get_agent_governance_check(agent, scope_type=None):
+    """Return the governance feature, item type and item id that decide who may use an agent."""
+    scope = str(scope_type or "").strip().lower()
+    if not scope:
+        scope = "group" if agent.get("is_group") else "global" if agent.get("is_global") else "personal"
+    if scope == "global":
+        return "governance_global_agents_usage", "global_agent", str(agent.get("id") or agent.get("name") or "")
+    if scope == "group":
+        return "governance_group_agents", None, None
+    return "governance_user_agents", None, None
+
+
+def filter_agents_by_governance(user_id, agents, is_access_allowed):
+    """Keep the agents whose governance policies let ``user_id`` use them, as chat's list does.
+
+    ``is_access_allowed`` is ``functions_governance.is_governance_access_allowed``, passed in
+    because this module sits below it.
+    """
+    allowed = []
+    for agent in agents:
+        feature_key, item_type, item_id = get_agent_governance_check(agent)
+        if is_access_allowed(feature_key, user_id, item_entity_type=item_type, item_id=item_id):
+            allowed.append(agent)
+    return allowed

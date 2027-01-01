@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.426)**
+
+#### Bug Fixes
+
+*   **Workflows Offer The Agents Your Administrator Published**
+    *   Personal and group workflows now list global agents while Workspace Mode is off, as chat does. With Workspace Mode on, they list them when **Add Global Agents and Actions to Workspaces** is on.
+    *   Turning off **Allow Personal Agents** or **Allow Group Agents** hides only a person's or a group's own agents. Global agents stay in the list.
+    *   A global agent chosen this way also runs, by hand and on a schedule, and workflows drafted in chat can use it.
+    *   Workflows now follow the same governance policies on agents as chat. A person who may not use an agent can't choose it, and a run stops if its agent is no longer allowed for the person it runs for.
+    *   When there are no agents to choose, the list is greyed out and a line under it says why and what to do next. Unavailable capabilities are explained in a sentence too.
+    *   (Ref: `functions_agent_scope.py`, `functions_personal_workflows.py`, `functions_group_workflows.py`, `functions_workflow_editor.py`, `functions_orchestration_workflow_context.py`, `functions_workflow_runner.py`, `semantic_kernel_loader.py`, `workflowUnavailable.ts`, `WorkflowTaskFields.tsx`, `test_workflow_agent_list_rule.py`, `WORKFLOW_AGENT_LIST_FIX.md`)
+
 ### **(v1.0.425)**
 
 #### Bug Fixes
