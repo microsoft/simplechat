@@ -15,8 +15,10 @@ import { ConfirmAction, Pill } from '../workspace/primitives';
 import { WorkflowFlowView } from './WorkflowFlowView';
 import { WorkflowRunHistory } from './WorkflowRunHistory';
 import { WorkflowStatusChip } from './WorkflowStatusChip';
+import { WorkflowTaggingRunAs } from './WorkflowTaggingRunAs';
 import { WorkflowActivityLink } from '../workflowActivity/WorkflowActivityLinks';
 import { workflowScopeKey, type WorkflowDefinition, type WorkflowScope } from '../../lib/workflowEditor';
+import { readTaggingRunAs } from '../../lib/workflowTagging';
 import { workflowTriggerSummary } from '../../lib/workflowEditorSections';
 import { workflowDetailMeta, workflowIsRunning, workflowOverviewFacts } from '../../lib/workflowWorkbench';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
@@ -91,6 +93,7 @@ export function WorkflowWorkbenchDetail({
     const name = String(workflow.name ?? '');
     const description = String(workflow.description ?? '');
     const scopeKey = workflowScopeKey(scope);
+    const taggingRunAs = scope.type === 'group' && workflowId ? readTaggingRunAs(workflow) : null;
 
     const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -166,6 +169,8 @@ export function WorkflowWorkbenchDetail({
                             className="text-accent underline underline-offset-2">Open Monitoring</Link></> : null}
                     </p>
                 ) : null}
+                {taggingRunAs ? <WorkflowTaggingRunAs scope={scope} workflowId={workflowId} person={taggingRunAs} canEdit={permissions.canEdit}
+                    disabled={activeRun || busy || statusUnavailable} onChanged={onWorkflowRefresh} /> : null}
                 {actionError ? (
                     <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
                         {actionError}
@@ -237,6 +242,7 @@ export function WorkflowWorkbenchDetail({
                             initialRunId={linkedRun?.runId ?? null}
                             onWorkflowRefresh={onWorkflowRefresh}
                             statusUnavailable={statusUnavailable}
+                            canEdit={permissions.canEdit}
                         />
                     </div>
                 ) : null}

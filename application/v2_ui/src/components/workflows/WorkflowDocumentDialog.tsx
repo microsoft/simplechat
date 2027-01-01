@@ -9,6 +9,7 @@ import { clsx } from 'clsx';
 import {
     WINDOW_UNITS, buildDocumentFilters, documentDurationLabel, documentFilterCount, documentScopeKey, documentSelectionErrors,
     documentSelectionSentence, documentWindowKind, documentWindowUnit, readDocumentFilters,
+    windowFirstRunMinutes,
     type DocumentOnEmpty, type DocumentScope, type DocumentWindow, type DocumentWindowKind, type TaskDocumentSelection,
     type WindowUnit,
 } from '../../lib/workflowDocumentSelection';
@@ -26,8 +27,8 @@ const smallInput = clsx(inputClass, '!w-auto');
 const FIRST_RUN_CHOICES = [1440, 10080, 43200, 525600];
 const DEFAULT_MINUTES = 60;
 
-export function DocumentSentence({ children }: { children: ReactNode }) {
-    return <p aria-label="Document selection summary" className="rounded-xl border border-accent/40 bg-accent-soft px-4 py-3 text-sm leading-relaxed text-text-1 [overflow-wrap:anywhere]">{children}</p>;
+export function DocumentSentence({ children, label = 'Document selection summary' }: { children: ReactNode; label?: string }) {
+    return <p aria-label={label} className="rounded-xl border border-accent/40 bg-accent-soft px-4 py-3 text-sm leading-relaxed text-text-1 [overflow-wrap:anywhere]">{children}</p>;
 }
 
 /** A calendar date in this browser's time zone, as a date field writes it. */
@@ -48,17 +49,32 @@ function Heading({ children }: { children: ReactNode }) {
     return <h3 className="text-sm font-semibold text-text-1">{children}</h3>;
 }
 
-function WindowDetails({ window, minutes, onWindow, onMinutes }: {
+function WindowDetails({ window, minutes, allowAll, onWindow, onMinutes }: {
     window: DocumentWindow | undefined; minutes: number;
+    /** A task that tags documents can start with every document in the workspace. */
+    allowAll: boolean;
     onWindow: (window: DocumentWindow) => void; onMinutes: (minutes: number) => void;
 }) {
     const [unit, setUnit] = useState<WindowUnit>(() => documentWindowUnit(minutes));
     if (window?.kind === 'none') return null;
     if (window?.kind === 'since_last_run') {
-        const choices = [...new Set([...FIRST_RUN_CHOICES, window.first_run_minutes])].sort((left, right) => left - right);
+        const all = window.first_run === 'all';
+        const choices = [...new Set([...FIRST_RUN_CHOICES, windowFirstRunMinutes(window)])].sort((left, right) => left - right);
+        if (allowAll || all) {
+            return <label className="flex flex-wrap items-center gap-2 text-sm text-text-2">On the first run, start with
+                <select aria-label="On the first run, start with" className={smallInput} value={all ? 'all' : window.first_run_minutes}
+                    onChange={(event) => onWindow(event.target.value === 'all' ? { kind: 'since_last_run', first_run: 'all' }
+                        : { kind: 'since_last_run', first_run_minutes: Number(event.target.value) })}>
+                    {choices.map((choice) => <option key={choice} value={choice}>
+                        documents from the last {choice === 525600 ? 'year' : choice === 10080 ? '7 days' : documentDurationLabel(choice).replace(/^1 /, '')}
+                    </option>)}
+                    <option value="all">all documents in the workspace</option>
+                </select>
+            </label>;
+        }
         return <label className="flex flex-wrap items-center gap-2 text-sm text-text-2">On the first run, include documents from the last
             <select aria-label="First run includes documents from the last" className={smallInput} value={window.first_run_minutes}
-                onChange={(event) => onWindow({ ...window, first_run_minutes: Number(event.target.value) })}>
+                onChange={(event) => onWindow({ kind: 'since_last_run', first_run_minutes: Number(event.target.value) })}>
                 {choices.map((choice) => <option key={choice} value={choice}>{choice === 525600 ? '1 year' : choice === 10080 ? '7 days' : documentDurationLabel(choice)}</option>)}
             </select>
         </label>;
@@ -105,6 +121,7 @@ export function WorkflowDocumentDialog({
     const [picking, setPicking] = useState(() => !saved.scopes.length || !saved.scopes.every(known));
     const radioName = useId();
     const kind = documentWindowKind(draft);
+    const tagging = action.type === 'tag';
     const errors = documentSelectionErrors(draft, minutes);
     const changed = JSON.stringify([draft, minutes]) !== JSON.stringify([saved, savedMinutes]);
     const matches = useDocumentMatches({ scope, action, selection: draft, minutes, workflowId, taskId, enabled: !errors.length });
@@ -166,16 +183,17 @@ export function WorkflowDocumentDialog({
                             </label>
                             {unavailable ? <p className="pl-6 text-xs text-text-3">A task inside a loop can’t use this option.</p> : null}
                             {kind === value && value !== 'none' ? <div className="mt-2 pl-6">
-                                <WindowDetails window={draft.window} minutes={minutes} onMinutes={setMinutes} onWindow={(window) => {
+                                <WindowDetails window={draft.window} minutes={minutes} allowAll={tagging} onMinutes={setMinutes} onWindow={(window) => {
                                     setDraft({ ...draft, window });
-                                    if (window.kind === 'since_last_run') setMinutes(window.first_run_minutes);
+                                    if (window.kind === 'since_last_run') setMinutes(windowFirstRunMinutes(window));
                                 }} />
                             </div> : null}
                         </div>;
                     })}
                 </div>
                 {matches.preview && !errors.length ? <DocumentTimeline preview={matches.preview} kind={kind} /> : null}
-                {kind !== 'none' ? <label className="flex flex-wrap items-center gap-2 text-sm text-text-2">Use the date each document was
+                {tagging ? <p className="text-xs text-text-3">A task that tags documents goes by the date each document was added.</p>
+                    : kind !== 'none' ? <label className="flex flex-wrap items-center gap-2 text-sm text-text-2">Use the date each document was
                     <select aria-label="Use the date each document was" className={smallInput} value={draft.time_basis ?? 'added_or_updated'}
                         onChange={(event) => setDraft({ ...draft, time_basis: event.target.value as TaskDocumentSelection['time_basis'] })}>
                         <option value="added">added</option><option value="added_or_updated">added or updated</option>
@@ -183,7 +201,7 @@ export function WorkflowDocumentDialog({
                 </label> : null}
             </section>
             <section className="min-w-0 space-y-4 rounded-xl bg-surface-sunken p-4" aria-label="Matching now">
-                <DocumentMatchesList matches={matches} tags={tags} />
+                <DocumentMatchesList matches={matches} tags={tags} oldestFirst={tagging} />
                 <label className="block text-sm text-text-2">If no documents match
                     <select aria-label="If no documents match" className={clsx(inputClass, 'mt-1')} value={draft.on_empty}
                         onChange={(event) => setDraft({ ...draft, on_empty: event.target.value as DocumentOnEmpty })}>

@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.498)**
+
+#### New Features
+
+*   **Set Up A Workflow That Tags Documents**
+    *   In the workflow editor, a task's **Document action** can now be **Tag documents**. You write rules that say when each tag applies, pick tags the workspace already has, and choose how many each document can get.
+    *   **Try it** shows the tags the task would add to up to five documents, and why. It doesn't change them.
+    *   A run shows how many documents were tagged, got no tags, were skipped or failed, with the documents behind each number. After three failed runs a document is left out until you choose **Try it again**.
+    *   If you change the rules or tags later, the editor asks whether to read the earlier documents again.
+    *   A group's workflow shows who it tags as, and why it can't run if that person can no longer tag. An Owner or Admin can choose **Run as me** to carry on.
+    *   An administrator has to turn on **Workflows May Tag Documents** first. It is off by default.
+    *   (Ref: `WorkflowTaggingDialog.tsx`, `WorkflowTaggingFields.tsx`, `WorkflowTaggingResult.tsx`, `WorkflowTaggingRunAs.tsx`, `workflowTagging.ts`, `route_backend_workflows.py`, `WORKFLOW_DOCUMENT_TAGGING.md`, microsoft/simplechat#2040)
+
 ### **(v1.0.497)**
 
 #### New Features

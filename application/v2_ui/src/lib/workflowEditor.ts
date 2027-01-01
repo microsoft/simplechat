@@ -43,6 +43,7 @@ import {
     type WorkflowLoopIterable,
 } from './workflowFlow';
 import { documentSelectionErrors, isTaskDocumentSelection } from './workflowDocumentSelection';
+import { taggingTaskErrors } from './workflowTagging';
 
 export type WorkflowScope = { type: 'personal' } | { type: 'group'; groupId: string };
 export type WorkflowRunnerType = 'model' | 'agent';
@@ -160,7 +161,7 @@ export function normalizeWorkflowResultsDelivery(value: unknown, scope: Workflow
         recipient_ids: recipients, all_group_members: allMembers,
     };
 }
-export type WorkflowDocumentActionType = 'none' | 'search' | 'analyze' | 'comparison' | 'merge' | 'choose';
+export type WorkflowDocumentActionType = 'none' | 'search' | 'analyze' | 'comparison' | 'merge' | 'choose' | 'tag';
 export type WorkflowMergeKind = 'tabular' | 'workbook' | 'pdf' | 'docx' | 'pptx';
 export type WorkflowMergeTargetMode = 'selected' | 'all' | 'recent' | 'changed';
 export type WorkflowMergeOutputFormat = 'csv' | 'xlsx' | 'pdf' | 'docx' | 'pptx';
@@ -278,6 +279,13 @@ export interface WorkflowEditorOptions {
             workflow_max_documents?: number;
             max_documents?: number;
             [key: string]: unknown;
+        };
+        /** Absent while an administrator has document tagging turned off. */
+        tag?: {
+            enabled: boolean;
+            workflow_max_documents: number;
+            /** Why this person can't save a task that tags documents here. */
+            refusal?: string;
         };
         [key: string]: unknown;
     };
@@ -1987,6 +1995,9 @@ export function preservedWorkflowFieldLabels(original: WorkflowDefinition | null
         // Alerts and File Sync have their own sections in both scopes.
         ...WORKFLOW_ALERT_FIELDS,
         'file_sync',
+        // Kept by the server for a workflow that tags documents, and shown on its page.
+        'tagging_run_as',
+        'tagging_blocked',
     ]);
     const labels: Record<string, string> = {
         alerts: 'alert settings',
@@ -2433,7 +2444,13 @@ export function workflowValidationErrors(
         if (!task.name.trim()) {
             errors.push(`Task ${index + 1} needs a name.`);
         }
-        if (!task.instructions.trim()) {
+        // A task that tags documents has rules instead, which are checked with its tags.
+        if (task.document_action?.type === 'tag') {
+            errors.push(...taggingTaskErrors(task, options).map((message) => `${task.name || `Task ${index + 1}`}: ${message}`));
+            if (draft.definition_version === 3 && enclosingFlowLoopControls(draft, flowTaskNodeId(draft, task.id)).length) {
+                errors.push(`${task.name || `Task ${index + 1}`}: A task that tags documents can’t be inside a loop, because it already goes through its documents one at a time.`);
+            }
+        } else if (!task.instructions.trim()) {
             errors.push(`${task.name || `Task ${index + 1}`} needs instructions.`);
         }
         if (task.instructions.length > WORKFLOW_TASK_INSTRUCTIONS_LIMIT) {
@@ -2469,7 +2486,7 @@ export function workflowValidationErrors(
                 errors.push('Group tasks can select only documents in this group workspace.');
             }
         }
-        if (action && !['none', 'search', 'analyze', 'comparison', 'merge', 'choose'].includes(String(action.type))) {
+        if (action && !['none', 'search', 'analyze', 'comparison', 'merge', 'choose', 'tag'].includes(String(action.type))) {
             errors.push(`${task.name || `Task ${index + 1}`} has an unsupported document action type.`);
         }
         if (action?.type === 'choose') {
@@ -2715,10 +2732,14 @@ export async function fetchWorkflowEditorOptions(
         throw new Error('The workflow editor returned invalid schedule options.');
     }
     const merge = response.document_actions?.merge;
+    const tag = response.document_actions?.tag;
     if (response.document_actions !== undefined && (
         !isRecord(response.document_actions) || merge !== undefined && (
             !isRecord(merge) || typeof merge.enabled !== 'boolean' || !Number.isInteger(merge.workflow_max_documents)
             || Number(merge.workflow_max_documents) < 2 || Number(merge.workflow_max_documents) > 1000
+        ) || tag !== undefined && (
+            !isRecord(tag) || typeof tag.enabled !== 'boolean' || !Number.isInteger(tag.workflow_max_documents)
+            || tag.refusal !== undefined && typeof tag.refusal !== 'string'
         )
     )) {
         throw new Error('The workflow editor returned invalid document action options.');

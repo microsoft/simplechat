@@ -395,7 +395,7 @@ from functions_provider_conditions import TurnProviderWait
 from functions_workspace_monitoring_agents import ask_group_agent
 from functions_workspace_monitoring_outside import passages_of_search
 from functions_workspace_monitoring_policy import is_monitor_workflow
-from functions_workflow_tagging import ModelUnavailable, TaggingBlocked, TaggingServices, run_tagging_task, tagging_reply
+from functions_workflow_tagging import ModelUnavailable, TaggingBlocked, TaggingServices, run_tagging_task, tagging_reply, try_document
 from functions_workflow_tagging_access import (
     add_document_tags, blocked_reason_is_gone, existing_tags, read_for_tagging, report_blocked, tagging_refusal,
     workflow_tags_documents,
@@ -12341,42 +12341,11 @@ def _forget_tagging_stop(workflow):
         _save_tagging_fields(workflow, {'tagging_blocked': ''})
 
 
-def _tagging_services(workflow, action, settings, run_id):
-    """What a tagging task needs from the engine. It reads and tags only this workflow's workspace."""
-    from functions_group_workflows import get_group_workflow_run_item
-    from functions_personal_workflows import get_personal_workflow_run_item
-    # The cloud-backed reader loads only for a workflow that chooses documents.
-    from functions_workflow_loop_inputs import iter_workflow_loop_documents
-
+def _tagging_model(workflow, settings, run_id=None):
+    """``complete(messages, schema)`` for a tagging task: the model's reply and its token usage."""
     user_id = str(workflow.get('user_id') or '').strip()
     group_id = _get_workflow_group_id(workflow)
-    task_id = str(_get_workflow_active_task(workflow).get('id') or '').strip()
-    mark_key = selection_mark_key(task_id)
-    unit_prefix = task_id or 'task'
     client_binding = []
-
-    def check():
-        _raise_if_workflow_run_cancelled(workflow, run_id)
-
-    def stored_mark():
-        current = _get_current_workflow_runtime(workflow) or {}
-        return (current.get('selection_watermarks') or {}).get(mark_key)
-
-    def select(limit):
-        details = {}
-        found = resolve_document_selection(
-            {**workflow, 'selection_watermarks': {mark_key: stored_mark()}}, action, settings, actor_user_id=user_id,
-            limit=limit, iter_documents=iter_workflow_loop_documents, check=check, run_id=run_id, mark_key=mark_key,
-            details=details,
-        )
-        documents = [entry['document'] for entry in reversed(found['entries'])]
-        return {
-            'documents': [{
-                'id': document['document_id'], 'time': details[document['document_id']]['time'],
-                'file_name': document.get('file_name') or '',
-            } for document in documents],
-            'window': found['window'], 'mark': found['mark'],
-        }
 
     def complete(messages, schema):
         if not client_binding:
@@ -12404,9 +12373,48 @@ def _tagging_services(workflow, action, settings, run_id):
                 user_id=user_id, token_type='chat', total_tokens=usage['total_tokens'], model=deployment,
                 workspace_type='group' if group_id else 'personal', prompt_tokens=usage['prompt_tokens'],
                 completion_tokens=usage['completion_tokens'], group_id=group_id or None,
-                additional_context={'workflow_id': workflow['id'], 'run_id': run_id, 'source': 'workflow_tagging'},
+                additional_context={'workflow_id': workflow.get('id'), 'run_id': run_id, 'source': 'workflow_tagging'},
             )
         return _extract_message_text(completion.choices[0].message.content) if completion.choices else '', usage
+
+    return complete
+
+
+def _tagging_services(workflow, action, settings, run_id):
+    """What a tagging task needs from the engine. It reads and tags only this workflow's workspace."""
+    from functions_group_workflows import get_group_workflow_run_item
+    from functions_personal_workflows import get_personal_workflow_run_item
+    # The cloud-backed reader loads only for a workflow that chooses documents.
+    from functions_workflow_loop_inputs import iter_workflow_loop_documents
+
+    user_id = str(workflow.get('user_id') or '').strip()
+    group_id = _get_workflow_group_id(workflow)
+    task_id = str(_get_workflow_active_task(workflow).get('id') or '').strip()
+    mark_key = selection_mark_key(task_id)
+    unit_prefix = task_id or 'task'
+
+    def check():
+        _raise_if_workflow_run_cancelled(workflow, run_id)
+
+    def stored_mark():
+        current = _get_current_workflow_runtime(workflow) or {}
+        return (current.get('selection_watermarks') or {}).get(mark_key)
+
+    def select(limit):
+        details = {}
+        found = resolve_document_selection(
+            {**workflow, 'selection_watermarks': {mark_key: stored_mark()}}, action, settings, actor_user_id=user_id,
+            limit=limit, iter_documents=iter_workflow_loop_documents, check=check, run_id=run_id, mark_key=mark_key,
+            details=details,
+        )
+        documents = [entry['document'] for entry in reversed(found['entries'])]
+        return {
+            'documents': [{
+                'id': document['document_id'], 'time': details[document['document_id']]['time'],
+                'file_name': document.get('file_name') or '',
+            } for document in documents],
+            'window': found['window'], 'mark': found['mark'],
+        }
 
     def saved_outcome(document_id):
         item_id = _document_run_item_id(run_id, document_id, task_id=task_id)
@@ -12439,11 +12447,27 @@ def _tagging_services(workflow, action, settings, run_id):
         save_mark=lambda mark: _save_tagging_fields(workflow, {
             'selection_watermarks': {mark_key: {name: value for name, value in mark.items() if name != 'key'}},
         }),
-        read=lambda document_id: read_for_tagging(workflow, document_id), complete=complete,
+        read=lambda document_id: read_for_tagging(workflow, document_id),
+        complete=_tagging_model(workflow, settings, run_id),
         add_tags=lambda document_id, tags, why: add_document_tags(
             workflow, document_id, tags, why, task_id=task_id or None, run_id=run_id,
         ),
         saved_outcome=saved_outcome, save_outcome=save_outcome,
+    )
+
+
+def try_document_tagging(workflow, tagging, document_id, settings):
+    """What a tagging task would do with one document. Nothing is saved.
+
+    ``workflow`` names the person asking, their group and the task's model. Raises ``TaggingBlocked`` when
+    that person may not tag here.
+    """
+    blocked = tagging_refusal(workflow, settings=settings)
+    if blocked:
+        raise TaggingBlocked(blocked)
+    return try_document(
+        tagging, document_id, tags=existing_tags(workflow, tagging['tags']),
+        read=lambda identity: read_for_tagging(workflow, identity), complete=_tagging_model(workflow, settings),
     )
 
 

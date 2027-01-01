@@ -68,6 +68,12 @@ BLOCKED_MESSAGES = {
     BLOCKED_OFF: 'Your administrator doesn\'t currently allow workflows to tag documents.',
 }
 
+# The same reasons to the person who is writing the task.
+BLOCKED_MESSAGES_FOR_AUTHOR = {
+    BLOCKED_PERMISSION: 'You can\'t tag documents in this workspace, so you can\'t save a workflow that does.',
+    BLOCKED_AGREEMENT: 'Accept the workspace agreement before you save a workflow that tags documents.',
+}
+
 # What the code tells the model about an answer it can't use.
 FINDING_NOT_VALID = 'answer_not_valid'
 FINDING_UNKNOWN_TAG = 'unknown_tag'

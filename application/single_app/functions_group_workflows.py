@@ -66,6 +66,7 @@ from functions_workflow_definition_store import (
     WORKFLOW_RUNTIME_FIELDS,
     create_workflow_definition_record_if_absent,
     refuse_save_of_deleted_workflow,
+    replace_workflow_person,
     save_workflow_definition_record,
     update_workflow_runtime_record,
 )
@@ -811,6 +812,31 @@ def save_group_workflow(group_id, workflow_data, actor_user_id, user_info=None):
     cleaned_result = _strip_cosmos_metadata(result)
     debug_print(f"[GROUP_WORKFLOW_STORE] Saved workflow {cleaned_result.get('id')} for group {group_id}")
     return cleaned_result
+
+
+def take_over_tagging_workflow(group_id, workflow_id, actor_user_id):
+    """Make a workflow that tags documents run as ``actor_user_id``, who has to be able to tag here."""
+    from functions_workflow_tagging_access import check_tagging_workflow
+
+    workflow = get_group_workflow(group_id, workflow_id)
+    if not workflow or not tagging_tasks(workflow):
+        raise LookupError('Workflow not found.')
+    if workflow.get('conversation_reference_inputs'):
+        raise WorkflowPublicValidationError(
+            'This workflow reads private conversations of the person it runs as. Remove them before you run it as yourself.')
+    candidate = {**workflow, 'user_id': actor_user_id}
+    try:
+        check_tagging_workflow(candidate, actor_user_id=actor_user_id, existing_workflow=workflow)
+        for reference in workflow.get('reference_inputs') or []:
+            authorize_workflow_reference(candidate, reference, actor_user_id=actor_user_id)
+    except TaggingContractError as error:
+        raise WorkflowPublicValidationError(error.public_message) from error
+    except (ValueError, LookupError, PermissionError) as error:
+        raise WorkflowPublicValidationError(
+            'This workflow uses a reference document you can\'t open. Ask for access to it, or remove it first.') from error
+    return _strip_cosmos_metadata(replace_workflow_person(
+        cosmos_group_workflows_container, group_id, workflow_id, actor_user_id, datetime.now(timezone.utc).isoformat(),
+    ))
 
 
 def create_group_workflow_if_absent(group_id, workflow_data, actor_user_id, user_info=None, *, workflow_id, origin,

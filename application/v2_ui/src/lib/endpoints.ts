@@ -1839,6 +1839,7 @@ export const previewTaskDocuments = (
         recent_window_minutes: number;
         document_selection: import('./workflowDocumentSelection').TaskDocumentSelection;
         merge_kind?: string;
+        tagging?: unknown;
         /** The saved workflow and task whose last run decides what is new. */
         workflow_id?: string;
         task_id?: string;

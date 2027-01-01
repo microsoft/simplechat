@@ -68,6 +68,7 @@ def run_history_client():
         return next((dict(run) for run in runs if run["id"] == run_id), None)
 
     namespace = {
+        "RUN_ITEMS_SHOWN": 2500,
         "jsonify": jsonify,
         "AnalysisResultUnavailable": AnalysisResultUnavailable,
         # Any per-run source re-check would fail, as it did for a deleted or re-uploaded source.
