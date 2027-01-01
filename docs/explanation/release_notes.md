@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.428)**
+
+#### Bug Fixes
+
+*   **Two Tests No Longer Depend On When They Run**
+    *   A browser test of Activity Logs expected a time from 2026 to be shown without its year. The page leaves the year off only for the current year, so the test failed from 1 January 2027. It now sets the page's clock, and a second test checks that a time from another year shows its year.
+    *   A document transformation test compared two archives built a moment apart. Each entry carried the time it was written, so the test failed when a two-second boundary fell between the two. The archives the test builds now carry one fixed entry time.
+    *   Only tests changed. The application behaves as it did in 1.0.426.
+    *   (Ref: `test_v2_control_center_activity_logs.py`, `test_document_transform_core.py`, `TESTS_DEPENDING_ON_THE_CLOCK_FIX.md`)
+
 ### **(v1.0.426)**
 
 #### Bug Fixes
