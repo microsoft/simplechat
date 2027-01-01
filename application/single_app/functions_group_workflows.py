@@ -17,6 +17,7 @@ from config import (
     cosmos_group_workflow_runs_container,
     cosmos_group_workflows_container,
 )
+from functions_agent_scope import are_global_agents_available, filter_agents_by_governance
 from functions_appinsights import log_event
 from functions_ai_connections import require_model_capability
 from functions_debug import debug_print
@@ -28,6 +29,7 @@ from functions_file_sync import (
     sanitize_file_sync_source,
 )
 from functions_global_agents import get_global_agents
+from functions_governance import is_governance_access_allowed
 from functions_group import assert_group_role, get_group_model_endpoints
 from functions_group_agents import get_group_agents
 # Defined in the pure policy module so the workspace context's workflow hint reads the same roles.
@@ -212,22 +214,23 @@ def _normalize_file_sync_config(actor_user_id, group_id, workflow_data, existing
     }
 
 
-def _build_selectable_agents(group_id, settings, requested_agent=None):
-    requested_agent = requested_agent if isinstance(requested_agent, dict) else {}
+def _build_selectable_agents(actor_user_id, group_id, settings):
+    """The agents ``actor_user_id`` may choose in this group's workflows, under chat's rules.
+
+    ``allow_group_agents`` covers the group's own agents only. The global agents an administrator
+    published follow the rule chat uses, and the governance policies apply to every agent.
+    """
     candidates = []
 
-    for agent in get_group_agents(group_id):
-        candidate = dict(agent)
-        candidate['is_global'] = False
-        candidate['is_group'] = True
-        candidate['group_id'] = group_id
-        candidates.append(candidate)
+    if settings.get('allow_group_agents', False):
+        for agent in get_group_agents(group_id):
+            candidate = dict(agent)
+            candidate['is_global'] = False
+            candidate['is_group'] = True
+            candidate['group_id'] = group_id
+            candidates.append(candidate)
 
-    merge_global = (
-        settings.get('per_user_semantic_kernel', False)
-        and settings.get('merge_global_semantic_kernel_with_workspace', False)
-    )
-    if merge_global or requested_agent.get('is_global'):
+    if are_global_agents_available(settings):
         for agent in get_global_agents():
             candidate = dict(agent)
             candidate['is_global'] = True
@@ -235,11 +238,14 @@ def _build_selectable_agents(group_id, settings, requested_agent=None):
             candidate['group_id'] = None
             candidates.append(candidate)
 
-    return candidates
+    return filter_agents_by_governance(actor_user_id, candidates, is_governance_access_allowed)
 
 
-def get_group_workflow_agent_options(group_id, settings=None):
-    return _build_selectable_agents(group_id, settings or get_settings())
+def get_group_workflow_agent_options(actor_user_id, group_id, settings=None):
+    settings = settings or get_settings()
+    if not settings.get('enable_semantic_kernel', False):
+        return []
+    return _build_selectable_agents(actor_user_id, group_id, settings)
 
 
 def _find_matching_agent(candidates, requested_agent, group_id):
@@ -270,17 +276,13 @@ def _find_matching_agent(candidates, requested_agent, group_id):
     return None
 
 
-def _normalize_selected_agent(group_id, settings, requested_agent, strict_permissions=False):
-    candidates = _build_selectable_agents(
-        group_id,
-        settings,
-        requested_agent=None if strict_permissions else requested_agent,
-    )
+def _normalize_selected_agent(actor_user_id, group_id, settings, requested_agent, strict_permissions=False):
+    candidates = _build_selectable_agents(actor_user_id, group_id, settings)
     if strict_permissions:
         candidates = [candidate for candidate in candidates if candidate.get('is_enabled', True)]
     matched_agent = _find_matching_agent(candidates, requested_agent, group_id)
     if not matched_agent:
-        raise ValueError('Select a valid group or merged global agent.')
+        raise ValueError("Select an agent you can use in this group's workflows.")
 
     is_global = bool(matched_agent.get('is_global', False))
     return {
@@ -397,9 +399,8 @@ def normalize_group_workflow_task_runner(actor_user_id, group_id, requested_runn
     if runner_type == 'agent':
         if not settings.get('enable_semantic_kernel', False):
             raise ValueError('Agents must be enabled before selecting a task agent.')
-        if not settings.get('allow_group_agents', False):
-            raise ValueError('Group agents must be enabled before selecting a task agent.')
         selected_agent = _normalize_selected_agent(
+            actor_user_id,
             group_id,
             settings,
             requested_runner.get('selected_agent'),
@@ -671,9 +672,9 @@ def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_i
     if runner_type == 'agent':
         if not settings.get('enable_semantic_kernel', False):
             raise ValueError('Agents must be enabled before creating agent-based workflows.')
-        if not settings.get('allow_group_agents', False):
-            raise ValueError('Group agents must be enabled before creating agent-based group workflows.')
-        selected_agent = _normalize_selected_agent(group_id, settings, workflow_data.get('selected_agent'))
+        selected_agent = _normalize_selected_agent(
+            actor_user_id, group_id, settings, workflow_data.get('selected_agent'),
+        )
     else:
         model_candidates = _build_model_endpoint_candidates(group_id, settings)
         model_endpoint_id = _normalize_text(workflow_data.get('model_endpoint_id'), 'Model endpoint')

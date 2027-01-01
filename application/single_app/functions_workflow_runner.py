@@ -86,6 +86,7 @@ from functions_conversation_context import (
     serialize_conversation_context_snapshot,
 )
 from functions_agent_document_citations import apply_agent_document_citations
+from functions_agent_scope import get_agent_governance_check
 from functions_citation_tracking import (
     build_cited_source_subsets,
     initialize_conversation_used_document_tracking,
@@ -5533,6 +5534,10 @@ def _workflow_agent_execution_context(workflow):
     if not user_id:
         raise PermissionError('An authorized workflow execution identity is required.')
     selected_agent = workflow.get('selected_agent') if isinstance(workflow.get('selected_agent'), dict) else {}
+    if selected_agent:
+        # Access can be taken away after a save, so the agent is checked again for whoever runs it.
+        feature_key, item_type, item_id = get_agent_governance_check(selected_agent)
+        ensure_governance_access(feature_key, user_id, item_entity_type=item_type, item_id=item_id)
     bridge = identity.bridge(selected_agent) if identity is not None and identity.bridge else nullcontext()
     with bridge, _ensure_execution_context(user_id):
         yield user_id
