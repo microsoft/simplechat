@@ -2,8 +2,8 @@
 # test_orchestration_case_conversations.py
 """
 Functional test for searching a legal workspace's conversations as a step of a plan.
-Version: 1.0.492
-Implemented in: 1.0.493
+Version: 1.0.502
+Implemented in: 1.0.502
 
 This test ensures that a plan is offered the search only when the person chose workspaces for the request;
 that the choice survives planning, retries and regeneration; that only the answer may read what was found;

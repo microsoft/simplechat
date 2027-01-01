@@ -1,7 +1,7 @@
 # test_conversation_references.py
 """Runtime tests for private conversation evidence.
 
-Version: 0.261.381
+Version: 1.0.502
 Implemented in: 0.261.381
 
 Validate real service boundaries with SDK-shaped storage, without cloud bootstrap.

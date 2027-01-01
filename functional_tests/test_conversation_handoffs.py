@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for durable private-conversation handoffs and execution admission (issue #1835).
-Version: 0.261.381
+Version: 1.0.502
 Implemented in: 0.261.381
 
 This test ensures deterministic handoff IDs and idempotent duplicate request_id

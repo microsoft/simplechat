@@ -2,7 +2,7 @@
 # test_case_search_index.py
 """
 Functional test for the search index of legal workspaces' conversations.
-Version: 1.0.492
+Version: 1.0.502
 Implemented in: 1.0.492
 
 This test ensures that the index is created when an admin turns searching on and the setting stays off when
