@@ -42,7 +42,10 @@ def read_index_progress(managed):
     try:
         return progress(index().generation())
     except Exception as error:  # noqa: BLE001 - only shown beside the check, which has its own answer
-        _log("How full a conversation index is could not be read.", managed, error)
+        log_event(
+            "[CONVERSATION_SEARCH] How full a conversation index is could not be read.",
+            extra=_failure(managed, error), level=logging.WARNING,
+        )
         return None
 
 
@@ -52,7 +55,10 @@ def refill_index(managed):
         _SEARCHES[managed.type][1]().start_generation()
         return True
     except (AIConnectionError, AzureError, ConversationIndexError, DataManagementSearchWriteGateError) as error:
-        _log("A conversation index could not be marked to be filled again.", managed, error)
+        log_event(
+            "[CONVERSATION_SEARCH] A conversation index could not be marked to be filled again.",
+            extra=_failure(managed, error), level=logging.WARNING,
+        )
         return False
 
 
@@ -63,8 +69,5 @@ def create_managed_conversation_index(managed, settings):
     return index, refill_index(managed)
 
 
-def _log(message, managed, error):
-    log_event(
-        f"[CONVERSATION_SEARCH] {message}",
-        extra={"index_name": managed.name, "error_type": type(error).__name__}, level=logging.WARNING,
-    )
+def _failure(managed, error):
+    return {"index_name": managed.name, "error_type": type(error).__name__}
