@@ -3,6 +3,7 @@
 Foundry consent errors through the real V2 SSE reader, chat store and MessageList.
 Version: 0.261.093
 Implemented in: 0.261.093
+Updated for the current V2 chat: 1.0.336 (every background poll is answered from the shared stubs, not only pending actions; the message reload returns the saved question and the retry answer carries the confirmed new attempt)
 
 Deterministic local Playwright tests. HTTP responses are mocked, not stream handlers,
 store transitions or the rendered notice. No model, Azure credentials or remote browser
@@ -18,7 +19,7 @@ from playwright.sync_api import expect
 
 from ui_tests.fixtures.agent_delegation.harness_build import ensure_bundle
 from ui_tests.fixtures.orchestration.harness_build import start_static_server
-from ui_tests.fixtures.v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload
+from ui_tests.fixtures.v2_pending_action_stubs import background_poll_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +35,8 @@ class StreamApi:
         self.requests = []
         self.hold_retry = False
         self.pending_retry = None
+        # The user messages the server has saved, as /api/get_messages returns them.
+        self.saved_messages = []
         context.route("**/api/**", self.handle)
 
     def queue(self, payload, *, status=200, content_type="text/event-stream"):
@@ -64,6 +67,10 @@ class StreamApi:
             status, content_type, payload = self.responses.pop(0)
             body = json.dumps(payload)
             if content_type == "text/event-stream":
+                self.saved_messages = [{
+                    "id": "user-message", "conversation_id": "chat-1", "role": "user",
+                    "content": "Delegate a review.", "timestamp": "2026-09-21T12:00:00+00:00",
+                }]
                 body = (
                     'data: {"type":"user_message_persisted","user_message_id":"user-message"}\n\n'
                     f"data: {body}\n\n"
@@ -75,13 +82,16 @@ class StreamApi:
             else:
                 self.finish_retry(route)
         elif path == "/api/get_messages":
-            respond({"messages": []})
+            # The chat reloads the conversation after a failed reply; the saved question stays.
+            respond({"messages": list(self.saved_messages)})
         elif path.endswith("/metadata"):
             respond({})
         elif "/api/chat/stream/status/" in path:
             respond({"pending": False})
-        elif is_pending_actions_list(route.request.method, path):
-            respond(pending_actions_payload())
+        elif background_poll_payload(route.request.method, path) is not None:
+            # Saved actions, action sign-ins, user-input requests and orchestration questions,
+            # answered as a user with nothing waiting.
+            respond(background_poll_payload(route.request.method, path))
         elif path == "/api/agents/foundry-auth":
             route.fulfill(
                 content_type="text/html",
@@ -95,8 +105,17 @@ class StreamApi:
         assert route is not None
         route.fulfill(
             content_type="application/json",
+            # The saved question for the new attempt, which the chat confirms before streaming.
             body=json.dumps({
                 "success": True,
+                "thread_id": "thread-1",
+                "new_attempt": 2,
+                "user_message_id": "user-message-2",
+                "user_message": {
+                    "id": "user-message-2", "conversation_id": "chat-1", "role": "user",
+                    "content": "Delegate a review.", "timestamp": "2026-09-21T12:01:00+00:00",
+                    "metadata": {"thread_info": {"thread_id": "thread-1", "thread_attempt": 2}},
+                },
                 "chat_request": {"conversation_id": "chat-1", "message": "Delegate a review."},
             }),
         )

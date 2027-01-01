@@ -1737,6 +1737,15 @@ class OrchestrationRenderingService:
         assert_artifact_matches(artifact, binding, matches[0])
         return self.store.cancel(record["id"], deleted=True)
 
+    def withdraw(self, run_id, step_ids):
+        """Remove the files these steps of a run made, when what they were written from is gone."""
+        withdrawn = 0
+        for record in self.store.list_outputs(run_id):
+            if record["producer"]["step_id"] in step_ids and not record.get("deleted_at"):
+                self.store.cancel(record["id"], deleted=True)
+                withdrawn += 1
+        return withdrawn
+
     def committed_artifacts(self, run_id):
         return [
             committed_artifact_card(record)

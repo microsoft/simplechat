@@ -72,15 +72,18 @@ _CONTEXT_FIELDS = (
     'planning_token_usage', 'prompt_selection', 'edit_user_urls',
     'reasoning_adjustments', 'memory_audience', 'memory_scope',
     'planner_contract_version', 'result_aliases',
+    # The same server-built workflow context, with the per-user limit as this revision's planning
+    # last counted it (from 1.0.377).
+    'workflow_planning',
 )
 _IMMUTABLE_FIELDS = (
     'user_message', 'user_message_id', 'user_message_fingerprint', 'turn_id',
     'original_seeds', 'conversation_context', 'snapshot', 'request_fingerprint',
 )
 # Turn fields only some turns have, kept exactly like the immutable fields: a revision plans
-# the same request, in the same time zone, from the same server-built workflow context.
+# the same request, in the same time zone.
 _OPTIONAL_TURN_FIELDS = (
-    'time_zone', 'workflow_planning', 'regeneration_of_run_id', 'requires_fresh_review',
+    'time_zone', 'regeneration_of_run_id', 'requires_fresh_review',
     # The person's display name and when the turn began, which the answer check is given
     # (from 1.0.132).
     'user_display_name', 'turn_started_at',

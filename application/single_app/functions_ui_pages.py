@@ -34,7 +34,7 @@ import time
 from flask import render_template
 
 import functions_ui_mode
-from functions_v2_bundle import is_v2_bundle_available
+from functions_v2_bundle import MODERN_UI_SETUP_URL, is_v2_bundle_available
 
 # V2 answers at /v2 and /v2/<path>; /v2/ is not a registered route and returns 404.
 V2_HOME_PATH = "/v2"
@@ -92,8 +92,8 @@ def _log_bundle_missing():
     log_event(
         "[UI_MODE] The modern interface is selected but the V2 bundle (static/v2/index.html) "
         "is not built, so classic pages are being served instead. Build it with "
-        "'npm install' and 'npm run build' in application/v2_ui; container images do this "
-        "automatically.",
+        "'npm ci' and 'npm run build' in application/v2_ui, then deploy again; container "
+        f"images do this automatically. Steps: {MODERN_UI_SETUP_URL}",
         level=logging.WARNING,
     )
 

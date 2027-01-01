@@ -1,0 +1,11 @@
+{
+  "description": "Run 26 WF-08, scrubbed: a monthly shelter check asked for an alert if any shelter is over 90% full once unavailable rooms are taken out. The four figures are the ones the saved calculation retained (one shelter has no approved occupancy). File names are generalized and the source cells are made up to produce those figures.",
+  "request": "If any shelter is over 90% full once you take out unavailable rooms, alert me.",
+  "saved_rule_type": "model_evaluation",
+  "sources": {
+    "capacity": ["shelter-capacity.csv", "shelter_id,capacity\nS1,70\nS2,50\nS3,60\nS4,40\n"],
+    "occupancy": ["shelter-occupancy.csv", "shelter_id,occupied\nS1,50\nS2,20\nS3,\nS4,25\n"],
+    "unavailable": ["shelter-unavailable.csv", "shelter_id,rooms\nS1,10\nS2,0\nS3,5\nS4,5\n"]
+  },
+  "occupancy_percentage": {"S1": 83.33, "S2": 40.0, "S3": null, "S4": 71.43}
+}

@@ -1,0 +1,54 @@
+# Questions about branding, support links, health checks, and API docs.
+- id: change-branding
+  q: Where do I change the application title, logo, favicon, or home page text?
+  a: >-
+    In Admin Settings. Branding covers the application title, light and dark
+    logos, the home page logo size, and the favicon. Home page text covers the
+    landing page's Markdown and alignment.
+  links:
+    - { title: "Branding, home page, and support", url: /guides/configure-branding-and-support-settings/ }
+    - { title: "Appearance settings", url: /admin/appearance/ }
+  pages:
+    - /guides/configure-branding-and-support-settings/
+    - /admin/appearance/
+
+- id: health-check
+  q: How do I check whether the system is healthy?
+  a: |-
+    Turn on one of the external health check routes in Admin Settings before you point a monitor at it.
+
+    - Use `/external/healthcheck` when the monitor can reach a protected route.
+    - Use `/external/healthcheckz` only when the monitor can't authenticate and the network path is trusted.
+    - Test from the monitor's network path, not only from an admin workstation.
+  links:
+    - { title: "Operations settings", url: /admin/operations/ }
+    - { title: "Operate SimpleChat day to day", url: /guides/admin-operate-simplechat/ }
+  pages:
+    - /admin/operations/
+    - /guides/admin-operate-simplechat/
+
+- id: api-docs
+  q: Where are the API docs?
+  a: >-
+    Turn on **Enable Swagger/OpenAPI Documentation** in Admin Settings, then
+    open `/swagger` for the interactive browser, or `/swagger.json` and
+    `/swagger.yaml` for tooling.
+  links:
+    - { title: "REST API reference", url: /reference/api_reference/ }
+  pages:
+    - /reference/api_reference/
+
+- id: banner-support-links
+  q: How do I show a classification banner, a Support menu, or links to other resources?
+  a: |-
+    All three are in Admin Settings.
+
+    - **Classification banner**: the banner text and its colors, shown across the top of every page.
+    - **Support**: turn on the Support menu, rename it, set up Send Feedback, and choose which latest features people see.
+    - **External links**: links to policies, prompt guides, help desks, or other trusted resources.
+  links:
+    - { title: "Branding, home page, and support", url: /guides/configure-branding-and-support-settings/ }
+    - { title: "Help settings", url: /admin/help/ }
+  pages:
+    - /guides/configure-branding-and-support-settings/
+    - /admin/help/

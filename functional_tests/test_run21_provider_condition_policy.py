@@ -2,7 +2,7 @@
 # test_run21_provider_condition_policy.py
 """
 Functional test for run 21's class 3: one provider-condition policy for every outside call.
-Version: 1.0.162
+Version: 1.0.414
 Implemented in: 1.0.162
 
 This test ensures that a rate limit, an outage, a timeout or a lost connection on any outside
@@ -115,7 +115,7 @@ def test_a_condition_is_typed_from_facts_and_never_from_text():
     )
     assert facts == {
         "status": None, "provider_code": None, "retry_after_seconds": None, "timeout": False, "connection": False,
-        "quota_exceeded": False,
+        "quota_exceeded": False, "incomplete_reason": None,
     }
     # An error whose text talks of a limit carries no fact of one: it is not a limit.
     worded = RuntimeError("429 Too Many Requests: rate limit exceeded, throttled")
@@ -401,11 +401,11 @@ def test_a_limit_that_outlasts_the_budget_is_reported_by_its_typed_cause(polling
     assert "encountered an error" not in content and PROVIDER_SENTENCE not in content
     assert "actual-thread" not in content
     # The reply itself carries the cause, written by the server whatever the model wrote.
-    assert results.web_search_unavailable_note(runs) == f"**Web search returned no results for this reply.** {busy}"
-    assert results.note_web_search_unavailable("I could not search the web.", runs) == (
-        f"I could not search the web.\n\n**Web search returned no results for this reply.** {busy}"
+    assert results.note_web_searches("I could not search the web.", runs) == (
+        "I could not search the web.\n\nWhat was checked for this answer:\n"
+        f'- Not checked. Web search "public question". {busy}'
     )
-    assert results.note_web_search_unavailable("An answer.", [{"success": True, "status": "completed"}]) == "An answer."
+    assert results.note_web_searches("An answer.", [{"success": True, "status": "completed"}]) == "An answer."
     # The record of the search that gave up carries the code, the cause and the wait.
     gave_up = [
         call.kwargs["extra"] for call in log.call_args_list
@@ -431,9 +431,8 @@ def test_the_searches_of_one_turn_share_one_wait_budget(polling_runtime, monkeyp
     assert waits == [60, 60, 60] and state.calls.count("create-run") == before + 1
     assert runs[-1]["attempts"] == 1 and runs[-1]["waited_seconds"] == 0
     results = importlib.import_module("functions_web_search_results")
-    assert results.web_search_unavailable_note(runs).startswith("**Web search returned no results for this reply.**")
-    mixed = [{"success": True, "status": "completed"}, *runs]
-    assert results.web_search_unavailable_note(mixed).startswith("**2 of 3 web searches returned no results.**")
+    # The two searches sent the same request and met the same cause: said once.
+    assert results.note_web_searches("An answer.", runs).count("- Not checked. Web search") == 1
 
 
 def test_a_cancel_during_the_wait_ends_the_search(polling_runtime, monkeypatch):
@@ -449,7 +448,10 @@ def test_a_cancel_during_the_wait_ends_the_search(polling_runtime, monkeypatch):
     assert runs[-1]["status"] == "cancelled" and "cause" not in runs[-1]
     assert messages == []
     results = importlib.import_module("functions_web_search_results")
-    assert results.web_search_unavailable_note(runs) is None
+    # Stated as a search that was not made; it did not fail.
+    (record,) = [run["request_coverage"] for run in runs]
+    assert (record["outcome"], record["code"]) == ("not_asked", "cancelled")
+    assert "- Not checked. Web search" in results.note_web_searches("An answer.", runs)
 
 
 def test_an_orchestrated_search_reads_the_same_code_and_leaves_the_wait_to_its_step(polling_runtime, monkeypatch):
@@ -606,7 +608,7 @@ def test_the_fixed_waits_and_text_checks_are_gone_from_classic_chat():
     assert "normalized_message" not in limit_check and "re.search" not in limit_check
     # The turn's searches share one budget, and each classic path states the cause in the reply.
     assert source.count("provider_wait=TurnProviderWait(") == 2
-    assert source.count("note_web_search_unavailable(") == 2
+    assert source.count("note_web_searches(") == 2
     # The answer made without streaming waits as the streamed answer does.
     assert "call_model_after_provider_wait(\n                    create_answer, stage='chat_answer'," in source
 

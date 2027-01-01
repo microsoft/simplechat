@@ -89,6 +89,8 @@ export interface OrchestrationRecovery {
     retry_step_ids: string[];
     reused_step_ids: string[];
     requires_confirmation: boolean;
+    /** The server refuses a retry now, for a reason that can pass, such as an attempt still running. */
+    can_pass_later?: boolean;
     can_use_available_information?: boolean;
     /**
      * The plan that would follow this attempt adds to the approved plan, so the server
@@ -219,6 +221,7 @@ export function normalizeOrchestrationRecovery(value: unknown): OrchestrationRec
         reused_step_ids: ids(data.reused_step_ids),
         // Missing replay-safety information must never silently authorize external effects.
         requires_confirmation: data.requires_confirmation !== false,
+        ...(data.can_pass_later === true ? { can_pass_later: true } : {}),
         ...(data.can_use_available_information === true ? { can_use_available_information: true } : {}),
         ...(data.revised_plan_needs_approval === true ? {
             revised_plan_adds: {
@@ -383,6 +386,22 @@ export function isOrchestrationRunWaitingOnPerson(
     run: OrchestrationAttempt & { status?: string | null },
 ): boolean {
     return run.status === 'waiting' && run.waiting_on !== 'work';
+}
+
+/**
+ * Whether the page's saved read of a run says it is past its wait on the person: being worked
+ * on again, waiting on its own work, or ended.
+ *
+ * False for a run the page has not read, one whose saved state could not be reached, and one
+ * that still waits on the person. An answered form of such a run keeps its own card.
+ */
+export function isOrchestrationRunPastPersonWait(
+    run: (OrchestrationAttempt & { status?: string | null; transportUnknown?: boolean }) | null | undefined,
+): boolean {
+    if (!run || run.transportUnknown) return false;
+    if (isOrchestrationRunWaiting(run)) return run.waiting_on === 'work';
+    return run.status === 'running' || run.status === 'completed' || run.status === 'failed'
+        || run.status === 'cancelled';
 }
 
 /**

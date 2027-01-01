@@ -10,20 +10,11 @@ redirect_from:
   - /admin/custom-pages/
 ---
 
-
-# Appearance settings
-
-## What this group controls
-
-Appearance controls the public-facing identity of SimpleChat: branding, landing copy, banners, user notices, terms, custom pages, and external navigation links.
-
 ## Why it matters
 
 These settings shape trust before a user asks a question. A wrong title, stale terms message, or unapproved external link can confuse users or move them outside approved support and compliance paths.
 
 {% include media.html src="admin-settings/general.png" alt="Screenshot of the Appearance group in Admin Settings." title="Appearance settings" %}
-
-{% include media.html type="video" title="Appearance settings walkthrough" poster="video-posters/admin-appearance.png" capture="Recording planned. Walk through each tab in the Appearance group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -49,6 +40,10 @@ or let people choose. The restriction applies to administrators as well as users
 The default only applies when both interfaces are allowed and an account has not
 made its own choice. See [Interface selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/UI_INTERFACE_SELECTION.md).
 
+If the modern UI was not included in the deployment, everyone uses the classic UI and
+this section shows a notice. You can still change both interface settings, and they take
+effect once the modern UI is installed. See [Build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}).
+
 The Appearance section belongs to the Branding tab. Use it with the adjacent settings in this group so related rollout, access, and operational choices stay aligned.
 
 #### Settings
@@ -56,8 +51,8 @@ The Appearance section belongs to the Branding tab. Use it with the adjacent set
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Available interfaces | Restricts everyone, including admins, to modern, classic, or both. When both are allowed, the account menu can switch interfaces. | Classic and modern | `ui_mode_policy`; implemented in 0.261.449 |
-| Default interface | Chooses the initial interface for accounts without an explicit preference when both interfaces are allowed. Saved user choices take precedence. | Modern | `ui_default_mode`; a missing modern bundle temporarily falls back to classic with a server warning |
-| Application Title | Provides displayed text that users see in the affected interface. | Simple Chat | `app_title` |
+| Default interface | Chooses the initial interface for accounts without an explicit preference when both interfaces are allowed. Saved user choices take precedence. | Modern | `ui_default_mode`; classic is used until the modern UI is installed |
+| Application Title | Provides displayed text that users see in the affected interface. | SimpleChat | `app_title` |
 | Show Logo | Defines behavior for the related admin workflow; verify the affected feature after saving. | Off | `show_logo` |
 | Hide Application Title | Provides displayed text that users see in the affected interface. | Off | `hide_app_title` |
 | Main Page Logo Size | Defines behavior for the related admin workflow; verify the affected feature after saving. | 100 | `landing_page_logo_scale_percent` |
@@ -87,7 +82,7 @@ Toggling the feature or saving unchanged text does not advance it.
 Activity Logs and CSV exports display the number captured at acceptance or
 decline, without requiring JSON inspection. Older events without a recorded
 number display **Legacy**; their original hashes remain in raw audit data.
-See [Terms of Use](../explanation/features/TERMS_OF_USE.md) for baseline migration
+See [Terms of Use](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/TERMS_OF_USE.md) for baseline migration
 and recurrence behavior.
 
 ### User Agreement {#user-agreement-section}
@@ -101,7 +96,7 @@ When it is enabled, the agreement appears before a file is sent from:
 
 People choose **Accept** to record their acceptance and continue, or **Cancel** to stop, and nothing is uploaded until they accept. With **Allow users to accept once per day**, an acceptance is remembered for the day (counted in UTC) instead of being asked for on every upload, separately for personal uploads, chat uploads and each group or public workspace. Acceptances are written to the activity log as `user_agreement_accepted`.
 
-The classic and React V2 interfaces both ask, and an acceptance recorded in one counts in the other. The control runs in the browser; the upload routes themselves do not check it. Where a check or an acceptance fails, V2 holds the upload and tells the person, while classic lets the upload carry on. The agreement text is Markdown, up to 200 words; V2 shows raw HTML as plain text, where classic renders a sanitized version. See [V2 user agreement gate](../explanation/features/V2_USER_AGREEMENT_GATE.md).
+The classic and React V2 interfaces both ask, and an acceptance recorded in one counts in the other. The control runs in the browser; the upload routes themselves do not check it. Where a check or an acceptance fails, V2 holds the upload and tells the person, while classic lets the upload carry on. The agreement text is Markdown, up to 200 words; V2 shows raw HTML as plain text, where classic renders a sanitized version. See [V2 user agreement gate](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/V2_USER_AGREEMENT_GATE.md).
 
 #### Settings
 

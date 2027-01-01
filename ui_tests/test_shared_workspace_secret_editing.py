@@ -3,6 +3,7 @@
 
 Version: 0.261.428
 Implemented in: 0.261.428
+Opening an agent waits for the stepper to finish setting itself to step 1: 1.0.336
 
 Real modal partials, Bootstrap, steppers and workspace event handlers run in the
 configured local/Azure Playwright browser. Only synthetic APIs are intercepted.
@@ -168,8 +169,14 @@ class SharedEditorFixture:
 
     def edit(self):
         self.open()
-        selector = ".edit-group-plugin-btn" if self.family == "plugins" else ".edit-group-agent-btn"
-        self.page.locator(selector).first.click()
+        if self.family == "plugins":
+            self.page.locator(".edit-group-plugin-btn").first.click()
+        else:
+            # The agent stepper sets itself back to step 1 about 100 ms after the modal opens
+            # (showModal's initializeSteps), so a step chosen before then is undone. Its own
+            # message says when that has happened.
+            with self.page.expect_console_message(lambda message: message.text == "Step indicators initialized"):
+                self.page.locator(".edit-group-agent-btn").first.click()
         expect(self.page.locator("[data-shared-credentials]")).to_be_visible()
 
     def assert_clean(self):

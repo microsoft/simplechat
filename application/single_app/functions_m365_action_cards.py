@@ -146,26 +146,31 @@ def get_request_pending_action_references():
         return [dict(reference) for reference in references.items.values()]
 
 
-def attach_pending_action_references(message):
-    """Persist only IDs on the message belonging to the producing request."""
+def pending_action_ids_for_message(message):
+    """The ids of the cards ``message`` carries: this request's own, for its own conversation."""
     if not isinstance(message, dict):
-        return message
+        return []
     scope = _execution_scope()
     if scope is None or message.get("conversation_id") != scope[1]:
-        return message
+        return []
     metadata = message.get("metadata")
     if metadata is not None and not isinstance(metadata, dict):
-        return message
-    metadata = metadata if metadata is not None else {}
+        return []
     if (
-        metadata.get("m365_request_id", scope[2]) != scope[2]
+        (metadata or {}).get("m365_request_id", scope[2]) != scope[2]
         or message.get("request_id", scope[2]) != scope[2]
     ):
-        return message
-    references = get_request_pending_action_references()
-    if references:
-        metadata["m365_pending_action_ids"] = [reference["id"] for reference in references]
-        message["metadata"] = metadata
+        return []
+    return [reference["id"] for reference in get_request_pending_action_references()]
+
+
+def attach_pending_action_references(message):
+    """Persist only IDs on the message belonging to the producing request."""
+    action_ids = pending_action_ids_for_message(message)
+    if action_ids:
+        metadata = message.get("metadata")
+        message["metadata"] = metadata = metadata if metadata is not None else {}
+        metadata["m365_pending_action_ids"] = action_ids
     return message
 
 

@@ -1,0 +1,42 @@
+{%- comment -%}
+sidenav.html: every section, with the current section open.
+Needs nav-lookup.html to have run. On wide pages (home and section landing
+pages) it shows only as the menu drawer on small screens.
+{%- endcomment -%}
+<aside id="sidebar-nav" class="docs-sidebar" aria-label="Documentation menu">
+    <div class="docs-sidebar-header">
+        <span class="docs-sidebar-title">Documentation</span>
+        <button type="button" class="docs-icon-button docs-sidebar-close" id="docs-sidebar-close" aria-label="Close the documentation menu">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <nav class="docs-sidebar-sections" aria-label="Documentation pages">
+        {%- for section in site.data.nav_sections -%}
+            {%- assign is_current = false -%}
+            {%- if nav_section and nav_section.id == section.id -%}{%- assign is_current = true -%}{%- endif -%}
+            {%- assign section_nav = site.data.nav[section.id] -%}
+            <section class="docs-sidebar-section{% if is_current %} is-current{% endif %}">
+                <button type="button" class="docs-sidebar-section-toggle{% unless is_current %} is-collapsed{% endunless %}" aria-expanded="{{ is_current }}" aria-controls="docs-nav-{{ section.id }}">
+                    <span>{{ section.title }}</span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                </button>
+                <div id="docs-nav-{{ section.id }}" class="docs-sidebar-list{% unless is_current %} d-none{% endunless %}">
+                    {%- for group in section_nav.groups -%}
+                        {%- if section_nav.groups.size > 1 -%}
+                            <p class="docs-sidebar-group">{{ group.title }}</p>
+                        {%- endif -%}
+                        <ul>
+                            {%- for link in group.links -%}
+                                {%- assign is_active = false -%}
+                                {%- if nav_link and link.url == nav_link.url -%}{%- assign is_active = true -%}{%- endif -%}
+                                <li><a class="docs-sidebar-link{% if is_active %} active{% endif %}" href="{{ link.url | relative_url }}"{% if is_active %} aria-current="page"{% endif %}>{{ link.title }}</a></li>
+                            {%- endfor -%}
+                        </ul>
+                    {%- endfor -%}
+                </div>
+            </section>
+        {%- endfor -%}
+    </nav>
+</aside>
+<button type="button" id="docs-sidebar-backdrop" class="docs-sidebar-backdrop d-none" aria-label="Close the documentation menu"></button>

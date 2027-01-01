@@ -1,0 +1,16 @@
+{%- comment -%}
+page-videos.html: the videos whose `pages` list names this page, from
+_data/videos.yml. Renders nothing when there are none.
+{%- endcomment -%}
+{%- assign page_videos = site.data.videos | where_exp: "video", "video.pages contains page.url" -%}
+{%- if page_videos.size > 0 -%}
+<div class="docs-page-videos{% if page_videos.size > 1 %} docs-page-videos--grid{% endif %}">
+    {%- for video in page_videos -%}
+        {%- if page_videos.size > 1 -%}
+            {%- include video-card.html video=video layout="tile" -%}
+        {%- else -%}
+            {%- include video-card.html video=video -%}
+        {%- endif -%}
+    {%- endfor -%}
+</div>
+{%- endif -%}

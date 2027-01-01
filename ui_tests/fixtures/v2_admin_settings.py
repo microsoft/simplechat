@@ -9,6 +9,7 @@ Selectable sections, Model Catalog, and AI Connections stubs: 0.261.258
 Seeded user preferences on open: 0.261.267
 Test-supplied routes for operational APIs such as the Scale group's: 0.261.274
 Help group: catalogue tabs, Latest Features, Send Feedback and registration stubs: 0.261.276
+Standing background reads answered from v2_pending_action_stubs: 1.0.336
 
 Serve the real built SPA through Playwright request interception, using the real
 Agents field schema and synthetic settings. No application server, signed-in
@@ -32,6 +33,7 @@ from playwright.sync_api import Page, Route, expect
 
 from playwright_connection import connect_options  # noqa: F401
 from v2_notification_stubs import is_notification_count, notification_count_payload
+from v2_pending_action_stubs import answer_background_poll
 
 # Reuse the existing isolated application imports rather than initializing Azure clients.
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -215,6 +217,8 @@ class AdminSettingsFixture:
         if f"{parsed.scheme}://{parsed.netloc}" != ORIGIN:
             self.unexpected_requests.append(request.url)
             route.abort()
+            return
+        if (request.method, path) not in self.extra_routes and answer_background_poll(route):
             return
 
         if request.method == "GET" and path == "/v2/admin":

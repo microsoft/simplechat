@@ -4,6 +4,7 @@ Source-backed, isolated image editor browser fixture.
 Version: 0.261.200
 Implemented in: 0.261.107
 Held responses and stored assist turns added in: 0.261.200
+The chat's background polls answered as for a user with nothing waiting: 1.0.336
 
 Compile the production component, hooks, store and theme in memory with the installed
 V2 toolchain. Never read or replace checked-in static bundles. All browser requests are
@@ -20,6 +21,8 @@ from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError, Page, Route, expect
+
+from v2_pending_action_stubs import answer_background_poll
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -296,6 +299,10 @@ class ImageEditorFixture:
         if f"{parsed.scheme}://{parsed.netloc}" != ORIGIN:
             self.unexpected_requests.append(request.url)
             route.abort()
+        elif answer_background_poll(route):
+            # The chat's background polls (pending actions, credentials, questions) are not
+            # what these suites are about, and land whenever the test runs long enough.
+            return
         elif request.method == "GET" and path == "/image-editor":
             route.fulfill(content_type="text/html", body=HTML)
         elif request.method == "GET" and path in self.assets:

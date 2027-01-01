@@ -27,6 +27,16 @@ and a real ``True`` without Use Workflow Results In Chat, which the wait require
 
 The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
 
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
+Every difference is one of these: every saved workflow is listed, newest created first,
+with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
+proposal capability and the typed limit finding with its numbers; and the limit's sentence.
+
+Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
+
 Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
 contract's description of request_resolution.acts_on and acts_on_not_offered.
 
@@ -41,6 +51,12 @@ Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was di
 line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
   and states that a step using an earlier output's maker reads it or what it was made from.
+
+Recaptured in 1.0.313 (run 26: a "run it now" answer reflects the run). The capture was diffed
+line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the workflow run instructions say every compose step is given started_workflows,
+  and that a plan starting a saved workflow never also does that workflow's own work;
+- plans: a workflow_run step is ordered before the compose step.
 
 Never regenerate it to make this test pass. After merging an upstream change to these paths, regenerate
 it from the upstream commit itself, without this feature:

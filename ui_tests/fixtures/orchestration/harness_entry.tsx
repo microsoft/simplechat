@@ -101,7 +101,8 @@ function ActionCredentialAuthoring({ initial, definition }: {
         {draft.type === 'bitbucket' ? <ActionConfigurationFields draft={draft} definition={definition} onChange={setDraft} original={null}
             readOnly={false} errors={{}} onValidityChange={() => {}} identities={[]}
             identitiesLoading={false} identitiesError={null} identitiesResolvable globalScope /> : null}
-        <output aria-label="Action credential requirements">{JSON.stringify(draft.credential_requirements ?? {})}</output>
+        {/* The harness's own readouts wrap anywhere, so a narrow page's overflow check sees the form, not them. */}
+        <output aria-label="Action credential requirements" className="block text-xs" style={{ overflowWrap: 'anywhere' }}>{JSON.stringify(draft.credential_requirements ?? {})}</output>
         <output aria-label="Bitbucket repository configuration" className="block text-xs" style={{ overflowWrap: 'anywhere' }}>{JSON.stringify(draft.additionalFields.repositories ?? [])}</output>
     </>;
 }

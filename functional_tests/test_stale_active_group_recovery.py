@@ -319,7 +319,9 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
         "enable_content_safety": False, "enable_content_screening": False,
         "enable_multi_model_endpoints": False, "enable_gpt_apim": False,
         "enable_default_embedding_model_plugin": False,
-        "enable_fact_memory_plugin": False, "enable_tabular_processing": False,
+        "enable_fact_memory_plugin": False,
+        # The probe reads the last model call, so no call may follow the answer.
+        "enable_suggested_follow_ups": False, "enable_tabular_processing": False,
         "enable_chat_orchestration": False, "enable_key_vault_secret_storage": False,
         "gpt_model": {"selected": [{"deploymentName": "test-model", "modelName": "gpt-4o"}]},
         "azure_openai_gpt_endpoint": "https://model.example.invalid",

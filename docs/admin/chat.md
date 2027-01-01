@@ -9,20 +9,11 @@ redirect_from:
   - /admin/citation/
 ---
 
-
-# Chat settings
-
-## What this group controls
-
-Chat controls the conversation surface: file uploads, processing indicators, drawers, history, feedback, notifications, citations, and the default prompt.
-
 ## Why it matters
 
 These choices affect how users inspect answers and preserve context. Citations and feedback improve reviewability, while upload and history limits decide how much evidence can enter a conversation directly.
 
 {% include media.html src="admin-settings/citation.png" alt="Screenshot of the Chat group in Admin Settings." title="Chat settings" %}
-
-{% include media.html type="video" title="Chat settings walkthrough" poster="video-posters/admin-chat.png" capture="Recording planned. Walk through each tab in the Chat group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -74,8 +65,6 @@ sets the default rather than forcing it.
 
 ### Workspace Scope Lock {#workspace-scope-lock-section}
 
-{% include media.html id="slide-workspace-scope-lock" %}
-
 Once a conversation has searched a workspace, that workspace is where its context
 comes from. Scope lock keeps it there: after the first search, the conversation
 stays bound to the workspaces that produced results, so grounded retrieval does
@@ -113,6 +102,11 @@ itself:
 Both cost an extra model call per affected turn, which is why they are off by
 default.
 
+The history limit also decides what a follow-up can build on. When a user asks
+for a file such as "put the exceptions in a CSV", an agent can name what one of
+the last three replies in the history window read as the file's rows, and the
+table step that runs before the agent sees the same earlier messages.
+
 ### Default System Prompt {#default-system-prompt-section}
 
 The default system prompt is the instruction applied to conversations that do not
@@ -134,9 +128,25 @@ memories are details about the user, and are recalled only when they are relevan
 to the current request.
 
 This is a chat capability. It does not require agents or actions, and it does not
-depend on the Agents & Actions tab. Once it is on, standard chat recalls memories,
-users manage their own entries from Profile > Fact Memory, and the assistant saves
-or removes memories when a user asks it to in conversation.
+depend on the Agents & Actions tab. Once it is on, standard chat and orchestration
+recall memories, and users manage their own entries in their settings, under
+Fact Memory.
+
+After each answer in a private conversation, the assistant checks the exchange
+against the user's saved memories. With **Suggest Memories** on, it can offer
+to save, change or remove a memory, in a line under the answer. It does this when the
+user asks it to remember or forget something, and for details mentioned in passing,
+such as a role or a project. An offer is saved only if the user chooses **Save**, and
+**Edit** lets them change the wording first. Afterward the line offers **Undo**. When the
+answer worked in a group's scope, the memory is saved for the whole group, and the card
+in the modern UI says so. Shared
+conversations never read or change memories.
+
+An agent that has the [Fact Memory action]({{ '/reference/actions/fact-memory/' | relative_url }}) works
+differently: it saves and changes memories itself, as one of its tools.
+
+An answer uses the memories as they are when it is written. If someone saves or
+removes one while a longer request is still running, the request carries on.
 
 Enable it when users repeatedly restate the same context, or when you want
 response preferences such as tone, format, or naming to persist without a custom
@@ -163,7 +173,7 @@ data.
 | Enable Conversation Contents Drawer | Adds a drawer listing a conversation's prompts for navigation. | On | `enable_conversation_contents_drawer`; capability toggle |
 | Collaborative conversations | Enables shared conversation records and collaboration endpoints so permitted users can create and participate in collaborative conversations instead of only single-user conversation threads. | On | `enable_collaborative_conversations`; no visible field in `admin_settings.html` |
 | Enforce Workspace Scope Lock | Keeps a conversation bound to the workspaces that produced its first search results. | On | `enforce_workspace_scope_lock` |
-| Enable Fact Memory | Lets standard chat recall a user's saved instruction and fact memories, and lets the assistant save, change, or remove them when the user asks. Works without agents or actions. | On | `enable_fact_memory_plugin`; capability toggle |
+| Enable Fact Memory | Lets standard chat recall a user's saved instruction and fact memories. **Suggest Memories** adds offers to save, change, or remove them from chat. Works without agents or actions. | On | `enable_fact_memory_plugin`; capability toggle |
 
 In V2 orchestration, **Conversation History Limit** also bounds the recent messages
 used to interpret follow-ups before searching. Orchestration rounds the count up to an
@@ -174,6 +184,31 @@ excluded. Its run ledger is separate from this message window.
 The history/search summarization switches above apply to the standard chat path.
 They do not enable rolling summaries in orchestration, which uses a bounded
 request-resolution step instead. See [Orchestration settings]({{ '/admin/orchestration/' | relative_url }}).
+
+### Follow-up Questions {#follow-ups-section}
+
+After an answer, the assistant suggests up to four questions the user might ask
+next. They appear as buttons under the latest answer, and selecting one sends it
+at once. They come from the answer, the recent conversation and, when Fact Memory
+is on, the user's saved memories; a question drawn from memory is marked with a
+bookmark. For an orchestrated answer, the plan and the steps that ran are used too,
+so the questions can follow up on what the work found. The buttons disappear once
+the user sends anything.
+
+Suggested questions and memory changes come from one extra model call after the
+answer, made with the same model. Turning off both **Suggest Follow-up
+Questions** and **Suggest Memories** removes that call. Turning a feature off also hides
+suggestions already shown under earlier answers. Users can turn either feature off
+for themselves from the chat, with **Turn off suggestions** beside the questions or
+**Don't suggest memories** on an offer, or under User Settings > Preferences > Memory and data (Profile > Settings > Chat Suggestions in the
+classic interface). Shared conversations get no suggestions.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Suggest Follow-up Questions | Shows up to four suggested next questions under the latest answer in private conversations. | On | `enable_suggested_follow_ups`; users can turn it off for themselves |
+| Suggest Memories | Lets the assistant offer to save, change or remove a memory, on a card under its answer, including when the user asks it to remember something. The change is made only when the user chooses **Save** or **Forget**. When this is off, users manage memories in their own settings. Needs Fact Memory. | On | `enable_memory_suggestions`; users can turn it off for themselves |
 
 ## Feedback & Alerts {#feedback-alerts}
 
@@ -214,11 +249,9 @@ voice settings under Knowledge.
 
 ## Citations {#citation}
 
-{% include media.html id="slide-citations" %}
-
-The illustration connects an answer to supporting material. Keep source
-inspection distinct from a promise of complete or correct answers: a citation
-can support a passage without showing that every relevant source was reviewed.
+Citations connect an answer to the material behind it. A citation shows the
+passage a claim came from; it doesn't show that every relevant source was
+reviewed or that the answer is complete.
 
 ### Standard {#standard-citations-section}
 
@@ -295,7 +328,10 @@ depend on it follow this switch rather than having switches of their own:
   documents are searched as usual, and the answer says which sources could not be used.
 - When a follow-up question with no new selection goes back to the earlier sources,
   access is checked again, and a source that changed, was revoked, or was only partly
-  covered is worked on again instead of being answered from the earlier reply.
+  covered is worked on again instead of being answered from the earlier reply. Other
+  sources are read again only when the conversation does not already hold what the
+  question asks, so a follow-up that rewords, narrows, or reformats an earlier answer is
+  answered from it.
 - Compare accepts documents and spreadsheets in the same comparison, with as many
   Targets as the Comparison document limits allow.
 
@@ -327,7 +363,7 @@ spreadsheets; turn it off where those chats must stay as fast as possible.
 | Storage Account Blob Service Endpoint | Blob endpoint used for managed identity authentication. Stored write-only. | Empty | `office_docs_storage_account_blob_endpoint` |
 | Look for relevant spreadsheets when no files are selected | When a chat searches workspace documents without specific files selected, runs a second search aimed at spreadsheet sheets and columns and keeps up to six spreadsheets that fit the question. | On | `enable_mixed_source_relevance_candidates`; shown while Enhanced Citations is on |
 | Mixed document and spreadsheet Chat and Search | Uses selected files as the sources, analyzes each selected spreadsheet with the spreadsheet engine, and reports sources that could not be used. | Follows Enhanced Citations | `enable_mixed_source_chat_search`; derived, no control |
-| Follow-up source continuity | Records which sources grounded an answer, so a follow-up rechecks access and works again on sources that changed or were only partly covered. | Follows Enhanced Citations | `enable_mixed_source_conversation_continuity`; derived, no control |
+| Follow-up source continuity | Records which sources grounded an answer, so a follow-up rechecks access, works again on sources that changed or were only partly covered, and reads the others again only when the earlier answers do not cover the question. | Follows Enhanced Citations | `enable_mixed_source_conversation_continuity`; derived, no control |
 | Compare documents with spreadsheets | Lets one comparison combine documents and spreadsheets, including more than one Target. | Follows Enhanced Citations | `enable_cross_format_compare` and `enable_cross_format_compare_one_to_many`; derived, no control |
 | Maximum File Size for Tabular Preview (MB) | CSV and XLSX files above this size are not previewed, which protects the host from loading very large spreadsheets into memory. | 200 | `tabular_preview_max_blob_size_mb` |
 | Confirm very large row-level runs before starting | When a prompt includes an explicit large row count, users are asked to continue or narrow scope before the run starts. | On | `enable_tabular_durable_run_confirmation`; capability toggle |

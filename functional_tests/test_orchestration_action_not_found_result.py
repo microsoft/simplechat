@@ -2,7 +2,7 @@
 # test_orchestration_action_not_found_result.py
 """
 Functional test for an action call a service answers with an HTTP status.
-Version: 1.0.259
+Version: 1.0.414
 Implemented in: 1.0.249
 
 This test ensures that a read answered "not found" (HTTP 404 or 410) is the result of an
@@ -40,6 +40,11 @@ from test_support.workflow_step_preparers import workflow_step_preparers  # noqa
 CASE_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "test_support", "orchestration_action_not_found_case.json",
 )
+# The saved run 27 task whose two reads the service answered 404 (from 1.0.414).
+with open(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "fixtures", "orchestration_run27_absence_cases.json",
+), encoding="utf-8") as _cases:
+    ABSENCE_CASES = json.load(_cases)
 SEARCH = 'product_code:"ZZZ0"'
 PRIVATE_BODY = "PRIVATE SERVICE REPLY TEXT"
 
@@ -79,7 +84,7 @@ def turn(modules, monkeypatch):  # noqa: F811
 
     state = SimpleNamespace(
         case=case, replies=[], requests=[], compose_calls=[], manifest=None, calls=1, operations=["countReports"],
-        arguments=None,
+        arguments=None, create_plugin=factory.OpenApiPluginFactory.create_from_config, in_kwargs=True,
         specification=deepcopy(case["specification"]),
     )
 
@@ -94,7 +99,7 @@ def turn(modules, monkeypatch):  # noqa: F811
             self.kernel, self.plugin_instances = kernel, []
 
         def load_plugin_from_manifest(self, manifest, user_id):
-            plugin = factory.OpenApiPluginFactory.create_from_config(manifest)
+            plugin = state.create_plugin(manifest)
             self.plugin_instances.append(plugin)
             self.kernel.add_plugin(plugin.get_kernel_plugin("reports"))
             return True
@@ -123,9 +128,9 @@ def turn(modules, monkeypatch):  # noqa: F811
         if made < state.calls:
             return [ChatMessageContent(role=AuthorRole.ASSISTANT, items=[FunctionCallContent(
                 id=f"call-{made}", name=f"reports-{state.operations[made % len(state.operations)]}",
-                arguments=json.dumps({"kwargs": (
+                arguments=json.dumps((lambda given: {"kwargs": given} if state.in_kwargs else given)(
                     state.arguments[made] if state.arguments else {"search": SEARCH, "count": "year"}
-                )}),
+                )),
             )])]
         return [ChatMessageContent(role=AuthorRole.ASSISTANT, content="The lookup is finished.")]
 
@@ -228,7 +233,8 @@ def test_a_service_that_found_nothing_completes_the_step_and_the_answer_is_told(
     assert read["status"] == "completed", read
     assert read["observation"] == {
         "code": "action_call_outcomes", "call_count": 1, "calls": [{
-            "position": 1, "outcome": "not_found", "function": "countReports", "error_type": "http_status",
+            # Typed by the plugin as a result, not an error (from 1.0.316), so it has no error type.
+            "position": 1, "outcome": "not_found", "function": "countReports",
             "status_code": status, "method": "GET", "arguments": {"search": SEARCH, "count": "year"},
         }],
     }
@@ -296,7 +302,7 @@ def test_an_action_that_can_act_still_waits_for_confirmation(turn):
 
 
 def test_a_failed_call_beside_one_that_found_nothing_is_stated_with_it(turn):
-    turn.calls = 2
+    turn.calls, turn.arguments = 2, [{"search": SEARCH, "count": "month"}, {"search": SEARCH, "count": "year"}]
     turn.replies = [Reply(500), Reply(404)]
     run = turn.run()
     assert run.rows[0]["status"] == "completed"
@@ -304,6 +310,17 @@ def test_a_failed_call_beside_one_that_found_nothing_is_stated_with_it(turn):
         (1, "failed"), (2, "not_found"),
     ]
     assert "the call failed (HTTP 500)" in turn.compose_calls[0][-1]["content"]
+
+
+def test_a_failed_call_is_made_good_when_the_same_request_is_answered_with_not_found(turn):
+    """One rule on every route (from 1.0.414): the service answered the request that had failed."""
+    turn.calls, turn.replies = 2, [Reply(500), Reply(404)]
+    run = turn.run()
+    assert run.rows[0]["status"] == "completed"
+    failed, answered = run.rows[0]["request_coverage"]["requests"]
+    assert (failed["outcome"], failed["corrected"], answered["outcome"]) == ("failed", True, "not_found")
+    note = importlib.import_module("functions_answer_delivery").answer_coverage_note(run.plan, run.rows)
+    assert "Searched: nothing returned." in note and "Not checked" not in note
 
 
 def test_a_failed_read_beside_returned_data_completes_the_step_and_is_stated(turn):
@@ -317,6 +334,24 @@ def test_a_failed_read_beside_returned_data_completes_the_step_and_is_stated(tur
         (1, "failed"), (2, "returned"),
     ]
     assert "the call failed (HTTP 500)" in turn.compose_calls[0][-1]["content"]
+
+
+def test_wf07_an_actions_two_empty_reads_reach_the_reply(turn):
+    turn.calls, turn.replies = 2, [Reply(404), Reply(404)]
+    turn.arguments = [call["arguments"] for call in ABSENCE_CASES["queried_nothing"]["calls"]]
+    run = turn.run()
+    gathered = next(row for row in run.rows if row["capability_id"] == "action_invoke")
+    assert gathered["status"] == "completed", gathered
+    coverage = gathered["request_coverage"]
+    assert (coverage["outcome"], coverage["request_count"]) == ("not_found", 2)
+    note = importlib.import_module("functions_answer_delivery").answer_coverage_note(run.plan, run.rows)
+    assert note.count("Searched: nothing returned.") == 2 and "20261215" in note
+    # Kept with the result, so a later turn's answer reads the same; never sent to the browser.
+    task = run.context.task_results[gathered["step_id"]]
+    value = run.context.result_service.open_result(task.output("prepared")).read_value()
+    assert value["request_coverage"] == coverage
+    runs = importlib.import_module("functions_orchestration_runs")
+    assert "request_coverage" not in runs.public_step_record(gathered)
 
 
 if __name__ == "__main__":

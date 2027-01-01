@@ -1,0 +1,27 @@
+{%- comment -%}
+flow.html: a flow diagram from _data/diagrams.yml, styled by .netpath in
+assets/css/main.scss. Steps read left to right on wide screens and top to
+bottom on phones, or top to bottom everywhere when the flow is vertical.
+
+  {% include flow.html id="sign-in" %}
+  {% include flow.html id="network-designs" rows="netpath-public" %}
+
+rows: optional, comma-separated row ids to show; the default is every row.
+{%- endcomment -%}
+{%- assign flow = site.data.diagrams[include.id] -%}
+{%- assign wanted = include.rows | split: "," -%}
+<figure class="netpath{% if flow.vertical %} is-vertical{% endif %}{% if flow.numbered %} is-numbered{% endif %}" aria-labelledby="flow-{{ include.id }}-caption">
+{%- for row in flow.rows %}
+{%- if include.rows and wanted contains row.id -%}{%- elsif include.rows -%}{%- continue -%}{%- endif %}
+  {%- assign blocked = row.steps | where: "kind", "blocked" | size %}
+  <div class="netpath-row{% if blocked > 0 %} is-avoid{% endif %}"{% if row.id %} id="{{ row.id }}"{% endif %}>
+    <p class="netpath-title">{% if blocked > 0 %}<i class="bi bi-slash-circle" aria-hidden="true"></i> {% endif %}{{ row.title }}</p>
+    <ol class="netpath-steps">
+    {%- for step in row.steps %}
+      <li class="netpath-node{% if step.kind %} is-{{ step.kind }}{% endif %}"><i class="bi bi-{{ step.icon }}" aria-hidden="true"></i><span><strong>{{ step.title }}</strong>{% if step.note %}<small>{{ step.note }}</small>{% endif %}</span></li>
+    {%- endfor %}
+    </ol>
+  </div>
+{%- endfor %}
+  <figcaption id="flow-{{ include.id }}-caption">{{ include.caption | default: flow.caption }}</figcaption>
+</figure>

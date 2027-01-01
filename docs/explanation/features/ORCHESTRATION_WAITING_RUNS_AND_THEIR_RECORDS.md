@@ -42,8 +42,15 @@ session.
 
 Some runs keep results that are authorized against the person's session
 (`continuation_requires_session`). The scheduler cannot resume those, so it leaves them alone
-(item 83). Instead, the request that started the run continues it from its own worker
+(item 83). From 1.0.324 its query skips them until their deadline, as it skips runs waiting on an
+agent's question or on credentials, so they never take a place from a run it can continue
+([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). Instead, the request that started the run continues it from its own worker
 (`_continue_waiting_run`). It tries every 5 to 30 seconds, and every try writes the run.
+
+**What may change while a run waits.** Saved memories, and agents and actions the plan
+doesn't name. The steps that run afterwards use them as they are then. A change to an agent or
+action the plan names, to its model or to the app's settings ends the run and says which it was
+(from 1.0.423; [fix](../fixes/ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md)).
 
 **When the page continues a run.** `_page_continuation_due` (in
 `route_backend_orchestration.py`) is true only when all of these hold:
@@ -99,7 +106,8 @@ the run as the first request did:
 - A run that pauses again is continued from there.
 - A failed attempt is followed by its next one, where the reactive loop is on.
 
-The scheduler is unchanged. It never makes these attempts (item 83).
+The scheduler did not make these attempts (item 83). From 1.0.413 it follows a run it ended when
+the next attempt needs neither the person nor their roles ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)).
 
 **The page.** `reconcileOrchestrationRun` (in `orchestrationController.ts`) reads an unfinished
 run every 5 seconds.

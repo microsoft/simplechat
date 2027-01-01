@@ -233,7 +233,12 @@ export function useWorkflowAlertRuntime(ready: boolean): void {
             }
             const now = Date.now();
             const fell = change.previousCount !== null && change.count < change.previousCount;
+            // A count read after a change made here -- a read, dismissal or acknowledgment, each of
+            // which lowers the server's unread count -- cannot show an alert that arrived meanwhile:
+            // the arrival puts the count back where it was, so it neither rises nor changes. With
+            // anything still unread, the alerts are read to see.
             if ((change.reason === 'poll' && workflowAlertMonitorEnabled())
+                || change.reason === 'action'
                 || change.rose
                 || (change.reason === 'poll' && change.count >= NOTIFICATION_COUNT_CAP)
                 || (change.reason === 'poll' && now - lastFetchAt >= SAFETY_FETCH_MS)

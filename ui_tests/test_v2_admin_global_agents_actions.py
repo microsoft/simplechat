@@ -626,6 +626,9 @@ def test_unsaved_settings_are_kept_unless_discarded_before_opening_an_editor(glo
     expect(page).to_have_url(f"{ORIGIN}/v2/admin/agents/{POLICY_AGENT_ID}")
     expect(page.get_by_label("Display name", exact=True)).to_have_value("Policy advisor")
     assert not ui.patches
+    # Checked in the test as well as at teardown: discarding must leave the page without errors,
+    # and a known-failures entry can only mark what fails inside the test itself.
+    ui.assert_clean()
 
 
 @pytest.mark.parametrize("path", ["/admin", "/admin/agents/new", f"/admin/actions/{TICKET_ACTION_ID}"])

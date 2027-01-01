@@ -1,11 +1,11 @@
 ---
 layout: page
-title: "Getting Started"
-description: "Choose the right deployment path, line up the prerequisites, and follow the repo's recommended rollout order for Simple Chat."
+title: "Choose a deployment path"
+description: "Choose the right deployment path, line up the prerequisites, and follow the repo's recommended rollout order for SimpleChat."
 section: "Start"
 nav_links:
   next:
-    title: "Manual Setup"
+    title: "Manual setup"
     url: /setup_instructions_manual/
 permalink: /start/deployment-options/
 redirect_from:

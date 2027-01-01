@@ -3,6 +3,8 @@
 Browser tests for `#` document and tag references in the plan editor's Ask AI.
 Version: 0.261.201
 Implemented in: 0.261.201
+Updated for the current composer: 1.0.336 (`#` references and Add context need the bootstrap's
+documents_available feature, so the seeded features include it).
 
 The plan editor's input is restricted: it offers `#` documents and tags and Add context, but no
 uploads and no `/` prompts. A picked chip travels with the request, shows in the reader's turn,
@@ -261,7 +263,8 @@ def mount_editor(page, api):
             store.setState({ data: {
                 ...data,
                 features: { ...data.features, enable_user_workspace: true,
-                    enable_group_workspaces: true, enable_chat_file_uploads: true },
+                    enable_group_workspaces: true, enable_chat_file_uploads: true,
+                    documents_available: true },
                 scope: { groups: [group], public_workspaces: [] },
                 catalogs: { ...data.catalogs, prompts: [{ id: 'summary-prompt', name: 'Summary',
                     content: 'Summarize {{composer}}.', scope_type: 'personal' }] },
@@ -572,6 +575,12 @@ def test_the_main_composer_and_question_card_keep_their_full_tools(editor_browse
     whole_workspace = re.compile(r"^My workspace\s*Everything in this workspace")
     try:
         api.open(main_composer=True)
+        # `#` workspace references are offered only where documents are available.
+        api.page.evaluate("""() => {
+            const store = window.OrchHarness.stores.bootstrap.useBootstrapStore;
+            const data = store.getState().data;
+            store.setState({ data: { ...data, features: { ...data.features, documents_available: true } } });
+        }""")
         main = api.page.locator("#mount-a")
         message = main.get_by_role("textbox", name="Message", exact=True)
         expect(main.get_by_role("button", name="Attach a file")).to_have_count(1)

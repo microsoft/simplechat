@@ -21,6 +21,7 @@ import {
     isScrolledNearBottom,
     type WorkflowActivityRecord,
 } from '../../lib/workflowActivitySnapshot';
+import { foundNothing } from '../../lib/toolCallOutcome';
 import { ActivityStatusBadge } from './ActivityStatusBadge';
 
 /** How far each lane sits right of the one before it. */
@@ -68,7 +69,7 @@ function ActivityCard({
                         {activity.summary || 'No summary available.'}
                     </span>
                 </span>
-                <ActivityStatusBadge status={activity.status || 'completed'} className="shrink-0" />
+                <ActivityStatusBadge status={activity.status || 'completed'} outcome={activity.outcome} className="shrink-0" />
             </span>
             <span className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
                 {activity.laneLabel ? (
@@ -189,7 +190,9 @@ export function WorkflowActivityTimeline({
                                         aria-hidden="true"
                                         className={clsx(
                                             'absolute top-[1.35rem] h-3 w-3 rounded-full border-2 border-surface-solid ring-4 ring-accent/15',
-                                            NODE_CLASS[activity.status] ?? 'bg-text-3',
+                                            foundNothing(activity.status, activity.outcome)
+                                                ? 'bg-text-3'
+                                                : (NODE_CLASS[activity.status] ?? 'bg-text-3'),
                                         )}
                                         style={{ left: laneOffset('0.9rem') }}
                                     />

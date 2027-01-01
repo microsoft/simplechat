@@ -1,7 +1,7 @@
 # functions_provider_conditions.py
 """One policy for a provider condition met on any outside call.
 
-Version: 1.0.162
+Version: 1.0.320
 Implemented in: 1.0.162
 
 An outside call is a request this application makes to a service it does not run: a model
@@ -67,6 +67,11 @@ _LOG_PREFIX = '[PROVIDER_CONDITION]'
 # will not run. Read as names; no message is read.
 PROVIDER_RATE_LIMIT_CODES = frozenset({'rate_limit_exceeded'})
 PROVIDER_REQUEST_REFUSED_CODES = frozenset({'invalid_prompt'})
+# Why a provider's run ended incomplete, as the provider names it (``incomplete_details.reason``),
+# when the same request would end the same way: its content filter stopped it (from 1.0.320).
+# Before, such a run read as a failure the provider did not explain, was made again, and the
+# plan was told the service failed (run 26, WF-09: eight searches for one query).
+PROVIDER_REFUSED_INCOMPLETE_REASONS = frozenset({'content_filter'})
 
 # The conditions in which the provider said to come back later: a call waits these out as
 # often as the waits fit in its budget. A timeout, a lost connection or an unexplained
@@ -97,14 +102,16 @@ _NO_FACTS = object()
 
 def provider_facts(
     *, status=None, provider_code=None, retry_after_seconds=None, timeout=False, connection=False,
-    quota_exceeded=False,
+    quota_exceeded=False, incomplete_reason=None,
 ):
     """The typed facts of one failed outside call, each kept only in its closed form.
 
     ``status`` is an HTTP status from 400 to 599; ``provider_code`` is the provider's own
     short name for why its run ended; ``retry_after_seconds`` is the wait it asked for, in
     whole seconds; ``timeout`` and ``connection`` say the call timed out or never connected;
-    ``quota_exceeded`` says a gateway marked its 403 as a used-up token quota (from 1.0.277).
+    ``quota_exceeded`` says a gateway marked its 403 as a used-up token quota (from 1.0.277);
+    ``incomplete_reason`` is the provider's own short name for why its run ended incomplete
+    (from 1.0.320).
     """
     return {
         'status': status if type(status) is int and 400 <= status <= 599 else None,
@@ -119,6 +126,10 @@ def provider_facts(
         'timeout': bool(timeout),
         'connection': bool(connection),
         'quota_exceeded': quota_exceeded is True,
+        'incomplete_reason': (
+            incomplete_reason
+            if isinstance(incomplete_reason, str) and _PROVIDER_CODE.fullmatch(incomplete_reason) else None
+        ),
     }
 
 
@@ -155,6 +166,7 @@ def provider_facts_of(error):
             name: stated.get(name)
             for name in (
                 'status', 'provider_code', 'retry_after_seconds', 'timeout', 'connection', 'quota_exceeded',
+                'incomplete_reason',
             )
             if stated.get(name) is not None
         })
@@ -164,6 +176,7 @@ def provider_facts_of(error):
         retry_after_seconds=retry_after_seconds_of(error),
         timeout=described['provider_timeout'], connection=described['provider_connection'],
         quota_exceeded=token_quota_exceeded_of(error),
+        incomplete_reason=described['provider_incomplete_reason'],
     )
 
 
@@ -182,7 +195,27 @@ def provider_facts_of_run(run):
         status=run.get('provider_status'), provider_code=run.get('provider_code'),
         retry_after_seconds=run.get('provider_retry_after_seconds'),
         timeout=run.get('provider_timeout'), connection=run.get('provider_connection'),
+        incomplete_reason=run.get('provider_incomplete_reason'),
     )
+
+
+# What a provider's answer said of a request it did not carry out (from 1.0.414). Closed.
+SIGNAL_REQUEST_INVALID = 'request_invalid'
+SIGNAL_RESPONSE_FILTERED = 'response_filtered'
+
+
+def provider_signal_of_run(run):
+    """Which of the closed signals a failed search's facts hold, or None.
+
+    ``response_filtered`` is the provider stopping what the search returned, which depends on what
+    it found, not only on the request: the same request is not proven to be refused again.
+    """
+    facts = provider_facts_of_run(run)
+    if facts['incomplete_reason'] in PROVIDER_REFUSED_INCOMPLETE_REASONS:
+        return SIGNAL_RESPONSE_FILTERED
+    if facts['provider_code'] in PROVIDER_REQUEST_REFUSED_CODES or facts['status'] in (400, 422):
+        return SIGNAL_REQUEST_INVALID
+    return None
 
 
 def provider_condition(facts):
@@ -191,7 +224,8 @@ def provider_condition(facts):
     A 429 or the provider's own limit code is ``provider_rate_limited``; a 403 a gateway marked
     as a used-up token quota is ``provider_quota_exceeded``, which no wait outlasts; any other HTTP
     status is ``provider_http_error`` with the status (an outage when it is a 5xx or a 408);
-    then a timeout, a lost connection, a request the provider says it will not run, and last
+    then a timeout, a lost connection, a request the provider says it will not run (its own code,
+    or a run its content filter ended incomplete), and last
     ``provider_failed`` for a failure the provider did not explain. Whether the condition
     passes is ``failure_is_transient``'s to say.
     """
@@ -211,7 +245,9 @@ def provider_condition(facts):
     provider_code = facts.get('provider_code')
     if provider_code in PROVIDER_RATE_LIMIT_CODES:
         return build_failure('provider_rate_limited', retry_after_seconds=retry_after)
-    if provider_code in PROVIDER_REQUEST_REFUSED_CODES:
+    if provider_code in PROVIDER_REQUEST_REFUSED_CODES or facts.get('incomplete_reason') in (
+        PROVIDER_REFUSED_INCOMPLETE_REASONS
+    ):
         # The same request is refused the same way the next time.
         return build_failure('provider_request_refused', repeats_on_retry=True)
     return build_failure('provider_failed')
@@ -231,7 +267,10 @@ def provider_run_condition_of(error):
     Foundry run says why in the run's own record, which the error holds only in a sentence.
     """
     facts = provider_facts_of(error)
-    if facts['provider_code'] not in PROVIDER_RATE_LIMIT_CODES | PROVIDER_REQUEST_REFUSED_CODES:
+    if (
+        facts['provider_code'] not in PROVIDER_RATE_LIMIT_CODES | PROVIDER_REQUEST_REFUSED_CODES
+        and facts['incomplete_reason'] not in PROVIDER_REFUSED_INCOMPLETE_REASONS
+    ):
         return None
     return provider_condition({**facts, 'status': None, 'timeout': False, 'connection': False})
 

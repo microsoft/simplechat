@@ -14,6 +14,8 @@ metadata receipt no longer confirms a save: 0.261.230
 Every scripted receipt is the server's (the builders in fixtures/group_document_management.py,
 pinned by functional_tests/test_group_document_fixture_parity.py), except the deliberately
 malformed receipts each robustness scenario names.
+Updated for the current documents readiness gate: 1.0.336 (the deployment reports
+documents_available, without which the SPA offers no Upload or upload explanation).
 
 Only HTTP responses are scripted. Components, stores, navigation, downloads,
 selection and validation execute in the production SPA. No live service/model
@@ -48,10 +50,11 @@ from ui_tests.fixtures.group_document_management import (
     upload_refusal, upload_result,
 )
 from ui_tests.fixtures.group_documents import ARTIFACT_AWAITING_APPROVAL_STATUS, document, pending_artifact, restricted
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
 from ui_tests.fixtures.workspace_authoring import ORIGIN, OWNER_ID
 
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
 SCREENSHOTS = Path(os.environ.get(
     "SIMPLECHAT_UI_SCREENSHOTS", str(Path(__file__).parent / "artifacts" / "gm"),
 ))
@@ -1600,6 +1603,9 @@ def test_management_layout_dialogs_and_tags_in_both_themes(group_management_ui, 
     ui.page.screenshot(path=str(SCREENSHOTS / f"{label}-edit.png"), full_page=True)
     dialog.get_by_role("button", name="Cancel", exact=True).click()
     expect(dialog).to_have_count(0)
+    if width < 768:
+        # On a phone the workspace sections sit behind the "Workspace sections" opener.
+        ui.page.get_by_role("button", name="Workspace sections", exact=True).click()
     ui.page.locator('a[href="/v2/groups/group-a/tags"]').first.click()
     expect(ui.page.get_by_role("heading", name="Tags", exact=True)).to_be_visible()
     expect(ui.page.get_by_label("New tag", exact=True)).to_be_visible()

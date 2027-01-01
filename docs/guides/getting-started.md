@@ -1,37 +1,19 @@
 ---
 layout: showcase-page
-title: "Getting Started with Simple Chat"
+title: "Getting started with SimpleChat"
 permalink: /guides/getting-started/
-menubar: docs_menu
-accent: blue
-eyebrow: "Tutorial 1"
 description: "Deploy the app, enable a workspace, upload one document, and ask the first retrieval-backed question."
-hero_icons:
-  - bi-rocket-takeoff
-  - bi-cloud-arrow-up
-  - bi-chat-left-text
-hero_pills:
-  - First deployment
-  - First workspace
-  - First grounded conversation
-hero_links:
-  - label: Deployment reference
-    url: /start/deployment-options/
-    style: primary
-  - label: Tutorial index
-    url: /guides/
-    style: secondary
 show_nav: true
 nav_links:
    next:
-      title: Create Your First Agent
+      title: "Create your first agent"
       url: /guides/create-your-first-agent/
 section: "Guides"
 redirect_from:
   - /tutorials/getting_started/
 ---
 
-This tutorial is the shortest useful path into the product. You will deploy Simple Chat, wire the essentials, add one document, and prove the retrieval loop works.
+This tutorial is the shortest useful path into the product. You will deploy SimpleChat, wire the essentials, add one document, and prove the retrieval loop works.
 
 <section class="latest-release-card-grid">
    <article class="latest-release-card">
@@ -51,16 +33,16 @@ This tutorial is the shortest useful path into the product. You will deploy Simp
    </article>
 </section>
 
-## Step 1: Deploy Simple Chat
+## Step 1: Deploy SimpleChat
 
-Simple Chat offers multiple deployment options. For getting started, we recommend using the automated deployment:
+SimpleChat offers multiple deployment options. For getting started, we recommend using the automated deployment:
 
 ### Option A: Azure Developer CLI (Recommended for beginners)
 
 The fastest way to get started is with Azure Developer CLI:
 
 1. Install Azure Developer CLI if you haven't already
-2. Clone the Simple Chat repository
+2. Clone the SimpleChat repository
 3. Navigate to the project folder
 4. Run the deployment command
 
@@ -139,7 +121,7 @@ Try questions like:
 
 ## Step 6: Explore Citations
 
-Notice how Simple Chat provides citations showing where information came from:
+Notice how SimpleChat provides citations showing where information came from:
 
 - **Standard citations** show which document and chunk
 - **Enhanced citations** (if enabled) can link directly to pages
@@ -147,7 +129,7 @@ Notice how Simple Chat provides citations showing where information came from:
 ## What You've Accomplished
 
 Congratulations! You've successfully:
-✅ Deployed Simple Chat to Azure  
+✅ Deployed SimpleChat to Azure  
 ✅ Configured basic settings  
 ✅ Uploaded your first document  
 ✅ Had an AI conversation grounded in your data  

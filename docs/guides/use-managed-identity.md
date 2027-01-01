@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "Use Managed Identity"
+title: "Use managed identity"
 permalink: /guides/use-managed-identity/
-menubar: docs_menu
-accent: teal
-eyebrow: "How-To Guide"
-description: "Use Azure Managed Identity to move Simple Chat away from stored API keys and toward resource-to-resource authentication with RBAC."
-hero_icons: ["bi-shield-lock", "bi-key", "bi-person-badge"]
-hero_pills: ["RBAC over stored secrets", "Service-by-service role assignment", "Validate then remove keys"]
-hero_links: [{ label: "Admin configuration", url: "/reference/admin_configuration/", style: "primary" }, { label: "Speech MI manual setup", url: "/guides/azure-speech-managed-identity-setup/", style: "secondary" }]
+description: "Use Azure Managed Identity to move SimpleChat away from stored API keys and toward resource-to-resource authentication with RBAC."
 section: "Guides"
 redirect_from:
   - /how-to/use_managed_identity/
@@ -72,7 +66,7 @@ Managed identity works best when you treat it as an incremental migration. Enabl
 
 ## Prerequisites
 
-- Simple Chat deployed to Azure App Service
+- SimpleChat deployed to Azure App Service
 - Admin access to Azure portal
 - Permissions to assign roles on target Azure resources
 
@@ -97,7 +91,7 @@ After enabling, Azure creates an identity for your App Service in Azure AD. You 
 
 ## Step 2: Assign Required Roles
 
-For each Azure service Simple Chat uses, assign the appropriate role to your Managed Identity.
+For each Azure service SimpleChat uses, assign the appropriate role to your Managed Identity.
 
 ### Role Assignment Process
 
@@ -222,7 +216,7 @@ Test each service connection:
 
 ### Functional Testing
 
-Test Simple Chat functionality:
+Test SimpleChat functionality:
 
 1. **Upload a document** (tests Document Intelligence, AI Search, Cosmos DB)
 2. **Start a chat conversation** (tests Azure OpenAI, embeddings)
@@ -422,4 +416,4 @@ Solutions:
 - [ ] Update documentation and runbooks
 - [ ] Train team on new authentication model
 
-This guide provides a comprehensive approach to implementing Managed Identity with Simple Chat. The enhanced security and reduced operational overhead make it the recommended authentication method for production deployments.
+This guide provides a comprehensive approach to implementing Managed Identity with SimpleChat. The enhanced security and reduced operational overhead make it the recommended authentication method for production deployments.

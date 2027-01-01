@@ -52,6 +52,7 @@ import {
     contextFilterMode,
     contextScopes,
     contextTags,
+    type ContextItem,
 } from '../../lib/chatContext';
 import {
     reconcileContextItems,
@@ -60,6 +61,7 @@ import {
     addConversationReference,
     conversationReferenceRequests,
     reconcileConversationReferences,
+    type DraftConversationReference,
 } from '../../lib/conversationReferences';
 import {
     attachPromptToDraft,
@@ -72,7 +74,9 @@ import {
     composerDraftUnfilledVariables,
     composerDraftUserPromptValues,
     createComposerDraft,
+    type ComposerDraft,
 } from '../../lib/composerDraft';
+import type { SendOutcome } from '../../lib/firstSend';
 import { composerAttachmentDrafts, composerAttachmentOwner, useComposerAttachmentDraft } from '../../lib/composerAttachmentDrafts';
 import { clearChatUploadLocalPreviews } from '../../lib/chatUploads';
 import type { ResolvedChatLink } from '../../lib/chatLinks';
@@ -115,6 +119,7 @@ import {
 } from '../../lib/mentions';
 import { useUiStore } from '../../stores/uiStore';
 import { toast } from '../../stores/toastStore';
+import { useUnsentMessageStore } from '../../stores/unsentMessageStore';
 import {
     adoptConversationModeDraft,
     conversationModes,
@@ -151,6 +156,7 @@ import { AiNotice } from './AiNotice';
 import { ContextUsageButton } from './ContextUsage';
 import { useContextUsageStore } from '../../stores/contextUsageStore';
 import { ActionRecoveryNotice } from './ActionRecoveryNotice';
+import { UnsentMessages } from './UnsentMessages';
 import { requestDesktopNotificationPermission } from '../../lib/desktopNotifications';
 import { useDictation } from '../../lib/useDictation';
 import { VoiceInput, type RecordingState } from './VoiceInput';
@@ -163,6 +169,20 @@ import {
     imageReferenceKey,
     type ImageReferenceRequest,
 } from '../../lib/imageReferences';
+
+/** The per-turn items an orchestration plan request carries, normally read from the draft. */
+interface OrchestrationTurnItems {
+    contextItems: ContextItem[];
+    imageReferences: ImageReferenceRequest[];
+    conversationReferences: DraftConversationReference[];
+}
+
+/** No per-turn items: what a queued send (a suggested follow-up) carries. */
+const EMPTY_TURN_ITEMS: OrchestrationTurnItems = {
+    contextItems: [],
+    imageReferences: [],
+    conversationReferences: [],
+};
 
 /** A capability toggle in the composer toolbar. */
 function ToolToggle({
@@ -226,6 +246,7 @@ export function Composer({
         workflowResultContext, workflowResultLaunch, clearWorkflowResultContext,
         composerImageReferences, consumeComposerImageReferences,
         composerConversationReferences, consumeComposerConversationReferences,
+        composerQueuedSend, consumeComposerQueuedSend,
     } = useChatStore();
     const savedAnalysis = analysisResultContext?.conversation_id === activeConversationId
         ? analysisResultContext : null;
@@ -308,7 +329,7 @@ export function Composer({
     const editorActionsRef = useRef<ComposerEditorActions>(null);
 
     const navigationEpoch = currentConversationEpoch();
-    const { owner, attachments, draft, setDraft, setDocumentSearch, recoverDraft } = useComposerAttachmentDraft(
+    const { owner, attachments, draft, setDraft, setDocumentSearch, recoverDraft, restoreUntouchedDraft } = useComposerAttachmentDraft(
         bootstrap?.user?.id ?? '', activeConversationId, shared, navigationEpoch, currentAttachmentOwner,
     );
     const { text, attachedPrompt } = draft;
@@ -356,6 +377,8 @@ export function Composer({
         estimate: TabularRunEstimate;
         outgoing: { message: string; promptInfo: Json | null };
         draftKey: string;
+        /** Set for a suggested follow-up: continuing sends it, never the draft. */
+        queued?: boolean;
     } | null>(null);
 
     /** Whether the Documents button's picker is open. */
@@ -1561,6 +1584,22 @@ export function Composer({
         return composerAttachmentDrafts.read(owner).revision;
     };
 
+    /**
+     * Give back a message that was not sent.
+     *
+     * A first message returns to the composer only while that is still the untouched composer it
+     * was sent from. Otherwise it is shown above the composer, so newer text is never replaced.
+     */
+    const keepUnsentDraft = (
+        result: SendOutcome, message: string, sentDraft: ComposerDraft, clearedRevision: number,
+    ) => {
+        if (result === false) {
+            recoverDraft(sentDraft, clearedRevision);
+        } else if (result && !restoreUntouchedDraft(sentDraft, clearedRevision)) {
+            useUnsentMessageStore.getState().add(owner.accountId, message, result);
+        }
+    };
+
     const dispatch = (outgoing: { message: string; promptInfo: Json | null }) => {
         if (!ensureCurrentDraft()) return;
         // Remembered only once the message is actually on its way, so a prompt that was
@@ -1589,14 +1628,15 @@ export function Composer({
             conversationReferences: draft.conversationReferences ?? [],
             imageReferences: options.imageGeneration && !orchestrating ? draftImageReferences : [],
             promptInfo: outgoing.promptInfo,
+            firstMessage: !activeConversationId,
         });
         if (adoptingUploadConversation) {
             void useChatStore.getState().showSentUploads(uploadConversationId, composerDraftUploadMessageIds(draft));
         }
         const clearedRevision = clearDraft();
         void sending.then((result) => {
-            if (result === false) recoverDraft(sentDraft, clearedRevision);
-            if (result !== false && options.chatLinkReference) {
+            keepUnsentDraft(result, outgoing.message, sentDraft, clearedRevision);
+            if (result === undefined && options.chatLinkReference) {
                 setOptions((current) => ({ ...current, chatLinkReference: undefined }));
             }
         });
@@ -1613,8 +1653,17 @@ export function Composer({
      * Unchecked controls are neutral, not permission denials. `buildSelectionFields`
      * keeps the agent-XOR-model exclusivity the chat request already relies on.
      */
-    const buildOrchestrationSeeds = (message: string, promptInfo: Json | null = null): Record<string, unknown> => {
-        const workspaces = contextScopes(contextItems);
+    const buildOrchestrationSeeds = (
+        message: string,
+        promptInfo: Json | null = null,
+        turn: OrchestrationTurnItems | null = null,
+    ): Record<string, unknown> => {
+        // A queued send (a follow-up pill) carries no turn items of its own; the draft's stay
+        // with the draft.
+        const turnContextItems = turn ? turn.contextItems : contextItems;
+        const turnImageReferences = turn ? turn.imageReferences : draftImageReferences;
+        const turnConversationReferences = turn ? turn.conversationReferences : draft.conversationReferences ?? [];
+        const workspaces = contextScopes(turnContextItems);
         const scope = resolveDocumentScope({
             publicWorkspaceSelection,
             activeGroupId: bootstrap?.scope?.active_group_id,
@@ -1633,28 +1682,28 @@ export function Composer({
                 ...(options.deepResearch ? ['deep_research'] : []),
                 ...(options.urlAccess && promptUrls(message).length > 0 ? ['url_fetch'] : []),
             ],
-            selected_document_ids: contextDocumentIds(contextItems),
+            selected_document_ids: contextDocumentIds(turnContextItems),
             // Names for those ids, so the planner can reason about "the Q3 contract" and the
             // approval card can be read. Display only -- the server authorizes from the ids.
-            context_documents: contextDocumentDescriptors(contextItems),
+            context_documents: contextDocumentDescriptors(turnContextItems),
             // `resolve_seeds` reads doc_scope and the workspace ids alongside the document
             // ids, and `seeds_are_explicit` turns the planner's candidate probe off once
             // documents are named. Sending the ids without the scope that reaches them would
             // suppress the probe and then find nothing.
             ...scope,
         };
-        const tags = contextTags(contextItems);
+        const tags = contextTags(turnContextItems);
         if (tags.length > 0) {
             seeds.tags = tags;
         }
         // Without this a picked document beside an unrelated tag chip intersects to nothing,
         // exactly as it did on the chat path before the same field was sent there.
-        const filterMode = contextFilterMode(contextItems);
+        const filterMode = contextFilterMode(turnContextItems);
         if (filterMode) {
             seeds.document_filter_mode = filterMode;
         }
         const sourceSelection = !shared && !publicWorkspaceSelection
-            ? documentSourceSelection(options.documentSearch, contextItems) : undefined;
+            ? documentSourceSelection(options.documentSearch, turnContextItems) : undefined;
         if (!sourceSelection && !shared && !publicWorkspaceSelection && attachments.sourcesCleared) {
             // The person removed the chat's sources: say so, so they are not continued.
             seeds.source_scope = 'cleared';
@@ -1666,10 +1715,10 @@ export function Composer({
                 delete seeds[field];
             }
         }
-        if (options.imageGeneration && draftImageReferences.length > 0) {
-            seeds.image_references = draftImageReferences;
+        if (options.imageGeneration && turnImageReferences.length > 0) {
+            seeds.image_references = turnImageReferences;
         }
-        const conversationReferences = conversationReferenceRequests(draft.conversationReferences ?? []);
+        const conversationReferences = conversationReferenceRequests(turnConversationReferences);
         if (conversationReferences.length > 0) {
             seeds.conversation_references = conversationReferences;
         }
@@ -1749,9 +1798,11 @@ export function Composer({
             adoptConversationModeDraft(conversationModes.captureDraft(modeAccountId), conversationId);
             useChatStore.setState({ activeConversationId: conversationId, activeConversationKind: 'personal' });
         }
-        void startOrchestrationPlan({
+        const sentDraft = draft;
+        const planning = startOrchestrationPlan({
             conversationId,
             message,
+            firstMessage: !activeConversationId,
             approvalMode: effectiveApprovalMode,
             // Who a shared conversation's question addressed travels with the plan request, so
             // the server can post the question to the shared thread as it was asked.
@@ -1760,13 +1811,98 @@ export function Composer({
         if (!activeConversationId && conversationId) {
             void useChatStore.getState().showSentUploads(conversationId, composerDraftUploadMessageIds(draft));
         }
-        clearDraft();
+        const clearedRevision = clearDraft();
+        void planning.then((result) => keepUnsentDraft(result, message, sentDraft, clearedRevision));
         stopTyping();
     };
 
     // A run waiting on the person shows their form; any other run this page follows owns Stop.
     const activePlanInFlight = useOrchestrationStore((state) =>
         selectComposerRunInFlight(state, activeConversationId ?? ''));
+    /**
+     * Send a message handed over through the store (a suggested follow-up pill) with the
+     * composer's current options, as if it had been typed and sent.
+     *
+     * The draft is left exactly as it is: its text, chips, references and uploads belong to
+     * the message the person is writing, not to this one, so this turn carries none of them.
+     * The guards are the Send button's own; a refused send says why.
+     */
+    const sendQueuedMessage = (message: string, confirmedLargeRun = false) => {
+        if (streaming || activePlanInFlight) {
+            toast.info('A response is still in progress. Stop it, or wait for it to finish, then send again.');
+            return;
+        }
+        if (!canPost || shared) {
+            toast.error('You cannot post messages in this conversation.');
+            return;
+        }
+        if (publicWorkspaceSelection) {
+            toast.error(sourceMigrationError ?? 'Public sources are still loading. Please wait before sending.');
+            return;
+        }
+        if (workflowResultOpening) {
+            toast.info('The workflow result is still opening. Send again in a moment.');
+            return;
+        }
+        if (startModePending) {
+            toast.info('Your chat mode preference is still loading. Send again in a moment.');
+            return;
+        }
+        if (orchestrating && orchestrationBlocked) {
+            toast.error(
+                !approvalBlocked
+                    ? 'Your model preference is still loading.'
+                    : 'Your approval preference is still loading.',
+            );
+            return;
+        }
+        // No desktop notification prompt here: this runs from an effect, not inside the click,
+        // and a browser only shows that prompt for a gesture. Typed sends still ask.
+        if (orchestrating) {
+            void startOrchestrationPlan({
+                conversationId: activeConversationId,
+                message,
+                approvalMode: effectiveApprovalMode,
+                seeds: buildOrchestrationSeeds(message, null, EMPTY_TURN_ITEMS),
+            });
+            return;
+        }
+        // The same confirmation a typed message gets before a long tabular run.
+        const estimate = estimateLargeTabularRun(message, tabularRunSettings);
+        if (!confirmedLargeRun && !storedResult && estimate.shouldConfirm) {
+            setLargeRun({ estimate, outgoing: { message, promptInfo: null }, draftKey: '', queued: true });
+            return;
+        }
+        const sending = sendMessage(message, {
+            ...options,
+            publicWorkspaceSelection,
+            contextItems: EMPTY_TURN_ITEMS.contextItems,
+            conversationReferences: EMPTY_TURN_ITEMS.conversationReferences,
+            imageReferences: EMPTY_TURN_ITEMS.imageReferences,
+            promptInfo: null,
+        });
+        // A chat link applies to one sent message, as it does for a typed one.
+        void sending.then((result) => {
+            if (result === undefined && options.chatLinkReference) {
+                setOptions((current) => ({ ...current, chatLinkReference: undefined }));
+            }
+        });
+    };
+
+    // A queued send is consumed once, and only by the conversation it was queued in.
+    useEffect(() => {
+        if (!composerQueuedSend) {
+            return;
+        }
+        const queued = consumeComposerQueuedSend();
+        if (!queued || queued.conversationId !== activeConversationId) {
+            return;
+        }
+        sendQueuedMessage(queued.text);
+        // Only the queue should trigger this; the send reads the render it runs in.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [composerQueuedSend, consumeComposerQueuedSend]);
+
     /** Stop the visible stream's owner, not another orchestration running in the background. */
     const handleStop = () => {
         if (activeConversationId && (useChatStore.getState().orchestrationSurface || (!streaming && activePlanInFlight))
@@ -2029,6 +2165,10 @@ export function Composer({
                     estimate={largeRun.estimate}
                     onContinue={() => {
                         setLargeRun(null);
+                        if (largeRun.queued) {
+                            sendQueuedMessage(largeRun.outgoing.message, true);
+                            return;
+                        }
                         if (streaming || !canPost || uploadsBlocked) {
                             return;
                         }
@@ -2168,6 +2308,7 @@ export function Composer({
                         </div>
                     )}
 
+                    <UnsentMessages />
                     <ActionRecoveryNotice conversationId={activeConversationId}
                         agentSelection={options.agentSelection} />
                     {sourceMigrationError && publicWorkspaceSelection && <div role="alert" className="mb-2 rounded-lg bg-surface-2 p-3 text-sm text-danger">

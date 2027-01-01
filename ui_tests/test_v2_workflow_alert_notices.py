@@ -8,6 +8,8 @@ Must-acknowledge alerts, sounds and team delivery: 0.261.235
 Hanging from the bell rather than My Workspace, whatever the chat rail's scroll, with a row of
 its own under the rail's header for an alert that needs acknowledgment: 0.261.236
 Open run in Open workflow's place for an alert that names its run: 0.261.251
+Updated for the current shell: on a phone the notice drops from the header bell, the glass colour is compared whatever syntax the browser serialises, and the Preferences tab's fact memory and Microsoft 365 reads are answered: 1.0.336
+An alert that arrives while another is acknowledged is read and shown, not left for the safety read: 1.0.336
 
 Exercises the real rail, bell, notice, card, live region, stores and both notification
 runtimes, bundled by fixtures/workflow_alerts. Only HTTP answers and the browser APIs a
@@ -71,10 +73,49 @@ SHORT_XSS = '<img src=x onerror="window.__xss=3">'
 LAYOUTS = {
     "expanded": {"rail_collapsed": False, "viewport": None, "placement": "below", "nav": 280},
     "collapsed": {"rail_collapsed": True, "viewport": None, "placement": "flyout", "nav": 68},
-    "phone": {"rail_collapsed": False, "viewport": {"width": 360, "height": 740}, "placement": "flyout", "nav": 68},
+    # A phone keeps the bell in the page header beside Open navigation (0.261.323), with no rail
+    # drawn while the navigation is closed, so the notice drops below the header's bell.
+    "phone": {"rail_collapsed": False, "viewport": {"width": 360, "height": 740}, "placement": "below", "nav": None},
 }
-# --surface-modal, the glass the notice is drawn on, in each theme.
-NOTICE_SURFACE = {"light": "rgba(252, 253, 255, 0.97)", "dark": "rgba(22, 29, 46, 0.97)"}
+# --surface-modal, the glass the notice is drawn on, in each theme, as red, green, blue and alpha.
+NOTICE_SURFACE = {"light": (252, 253, 255, 0.97), "dark": (22, 29, 46, 0.97)}
+
+
+# What the Preferences tab reads besides the user's settings: its fact memory and Microsoft 365
+# cards, answered as an account with neither set up would see them.
+PREFERENCES_TAB_READS = {
+    "/api/profile/fact-memory": {
+        "success": True, "enabled": False, "instruction_count": 0, "fact_count": 0, "facts": [],
+    },
+    "/api/m365/preferences": {
+        "success": True, "csrf_token": "fixture-csrf",
+        "preferences": {
+            "sources": {"calendar": "ask", "email": "ask", "onedrive": "ask", "spo": "ask"},
+            "extended_analysis": {"onedrive": "ask", "spo": "ask"},
+        },
+        "available_sources": [], "access_granted": True,
+    },
+}
+
+
+def css_rgba(value):
+    """A computed colour as red, green, blue (0-255) and alpha, whichever syntax the browser serialised.
+
+    Chromium writes a colour mixed in CSS as `color(srgb r g b / a)` with 0-1 channels, and a plain
+    one as `rgba(r, g, b, a)`.
+    """
+    numbers = [float(item) for item in re.findall(r"[\d.]+", value)]
+    if value.startswith("color(srgb"):
+        red, green, blue = (round(channel * 255) for channel in numbers[:3])
+    else:
+        red, green, blue = (round(channel) for channel in numbers[:3])
+    alpha = numbers[3] if len(numbers) > 3 else 1.0
+    return red, green, blue, alpha
+
+
+def same_surface(value, expected):
+    red, green, blue, alpha = css_rgba(value)
+    return (red, green, blue) == expected[:3] and abs(alpha - expected[3]) <= 0.005
 
 # Page visibility and window focus as a desktop browser has them, a log of every request the
 # page makes, a count of the alert reads that have landed, and a record of every Web Animations
@@ -264,7 +305,8 @@ GEOMETRY = r"""
 (notice) => {
     const rect = notice.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    const nav = document.getElementById('primary-navigation').getBoundingClientRect();
+    const navigation = document.getElementById('primary-navigation');
+    const nav = navigation ? navigation.getBoundingClientRect() : null;
     return {
         left: rect.left,
         top: rect.top,
@@ -273,7 +315,7 @@ GEOMETRY = r"""
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
         onTop: Boolean(hit && hit.closest('[data-workflow-alert-notice]')),
-        nav: Math.round(nav.width),
+        nav: nav ? Math.round(nav.width) : null,
         background: getComputedStyle(notice).backgroundColor,
     };
 }
@@ -286,7 +328,8 @@ ANCHOR = r"""
     const notice = document.querySelector('[data-workflow-alert-notice]');
     const box = notice.getBoundingClientRect();
     const notch = notice.querySelector('.wf-alert-notch').getBoundingClientRect();
-    const nav = document.getElementById('primary-navigation').getBoundingClientRect();
+    const navigation = document.getElementById('primary-navigation');
+    const nav = navigation ? navigation.getBoundingClientRect() : null;
     return {
         bellX: bell.left + bell.width / 2,
         bellY: bell.top + bell.height / 2,
@@ -296,7 +339,7 @@ ANCHOR = r"""
         right: box.right,
         notchX: notch.left + notch.width / 2,
         notchY: notch.top + notch.height / 2,
-        navRight: nav.right,
+        navRight: nav ? nav.right : null,
     };
 }
 """
@@ -591,6 +634,8 @@ class AlertServer:
             route.fulfill(json={"message": "User settings updated successfully"})
         elif method == "PATCH" and path == "/api/groups/setActive":
             route.fulfill(json={"message": "Active group set"})
+        elif method == "GET" and path in PREFERENCES_TAB_READS:
+            route.fulfill(json=copy.deepcopy(PREFERENCES_TAB_READS[path]))
         else:
             return False
         return True
@@ -1585,22 +1630,24 @@ def test_the_notice_fits_every_rail_layout_and_theme(tab, server, alert, layout,
     assert geometry["left"] >= 0 and geometry["top"] >= 0, geometry
     assert geometry["right"] <= geometry["viewportWidth"] and geometry["bottom"] <= geometry["viewportHeight"], geometry
     assert geometry["onTop"], f"Something covers the notice: {geometry}"
-    assert geometry["background"] == NOTICE_SURFACE[theme], geometry
+    assert same_surface(geometry["background"], NOTICE_SURFACE[theme]), geometry
 
     # It hangs from the bell: dropping from it like the bell's panel when the rail is
     # expanded, past the rail's edge, and flying out from the strip's edge beside it otherwise.
+    # On a phone it drops from the header's bell.
     anchor = tab.js(ANCHOR)
     if setup["placement"] == "below":
         assert abs(anchor["notchX"] - anchor["bellX"]) <= 2, f"The notch must point at the bell: {anchor}"
         assert abs(anchor["top"] - (anchor["bellBottom"] + 8)) <= 1, f"It drops 8px below the bell: {anchor}"
-        assert anchor["right"] > anchor["navRight"], f"It hangs past the rail's edge: {anchor}"
+        if setup["nav"] is not None:
+            assert anchor["right"] > anchor["navRight"], f"It hangs past the rail's edge: {anchor}"
     else:
         assert abs(anchor["notchY"] - anchor["bellY"]) <= 2, f"The notch must be level with the bell: {anchor}"
         assert abs(anchor["left"] - anchor["navRight"]) <= 1, f"It flies out from the strip's edge: {anchor}"
 
     if layout == "phone":
         # The open navigation drawer has the reader's attention; the notice waits behind it.
-        tab.page.get_by_role("button", name="Expand navigation", exact=True).click()
+        tab.page.get_by_role("button", name="Open navigation", exact=True).click()
         expect(tab.notice).to_be_hidden()
         tab.page.keyboard.press("Escape")
         expect(tab.notice).to_be_visible()
@@ -1873,6 +1920,36 @@ def test_mark_all_read_skips_must_ack_entries(tab, server, alert):
     tab.wait_for(lambda: server.read_calls == ["ordinary"], f"Read calls: {server.read_calls}")
     expect(tab.card).to_contain_text("Needs owner")
     assert server.find("ack-stays")["is_read"] is False
+
+
+def test_an_alert_arriving_while_one_is_acknowledged_is_still_shown(tab, server, alert):
+    """Acknowledging also reads the alert, so the server's unread count falls by one. An alert
+    that arrives before the count is read again puts it back where it was: the count does not
+    rise, yet there is a new alert to show."""
+    tab.open()
+    server.add(must_ack_alert(alert, "first", title="First alert", size="medium"))
+    tab.poll()
+    expect(tab.card).to_contain_text("First alert")
+    # The acknowledgment's answer is held until the next alert is on the server.
+    tab.js("""() => {
+        const original = window.fetch;
+        window.fetch = function (input) {
+            const answer = original.apply(this, arguments);
+            if (!String(input && input.url || input).includes('/acknowledge')) { return answer; }
+            window.fetch = original;
+            return answer.then((response) => new Promise((resolve) => {
+                window.__releaseAcknowledgment = () => resolve(response);
+            }));
+        };
+    }""")
+    tab.card.locator("[data-workflow-alert-acknowledge]").click()
+    tab.wait_for(lambda: server.acknowledge_calls == ["first"], f"Ack calls: {server.acknowledge_calls}")
+    tab.wait_for(lambda: tab.js("() => typeof window.__releaseAcknowledgment === 'function'"), "The answer was not held.")
+    server.add(must_ack_alert(alert, "second", title="Second alert", size="medium"))
+    tab.js("() => window.__releaseAcknowledgment()")
+    tab.settle()
+    expect(tab.card).to_contain_text("Second alert")
+    expect(tab.card).not_to_contain_text("First alert")
 
 
 def test_medium_and_large_sizes_open_directly_and_large_minimizes(tab, server, alert):

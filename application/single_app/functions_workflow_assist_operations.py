@@ -84,6 +84,7 @@ ASSIST_ALERT_VALUE_MAX_LENGTH = 400
 ASSIST_ALERT_MAX_VALUES = 25
 ASSIST_ALERT_REGEX_MAX_LENGTH = 200
 ASSIST_ALERT_PROMPT_MAX_LENGTH = 2000
+ASSIST_ALERT_FIELD_MAX_LENGTH = 256
 ASSIST_TIMEZONE_MAX_LENGTH = 64
 ASSIST_REFERENCE_ID_MAX_LENGTH = 128
 ASSIST_ALIAS_MAX_LENGTH = 64
@@ -96,7 +97,9 @@ ASSIST_ALERT_SEVERITIES = ('info', 'low', 'medium', 'high', 'critical')
 ASSIST_ALERT_DELIVERIES = ('default', 'notify_only', 'popup')
 ASSIST_ALERT_SCOPES = ('final', 'any_task', 'task')
 ASSIST_ALERT_PRIORITIES = ('low', 'medium', 'high')
-ASSIST_ALERT_CONDITIONS = ('run_status', 'task_status', 'text_match', 'file_sync', 'model_evaluation', 'agent_signal', 'no_output')
+ASSIST_ALERT_CONDITIONS = (
+    'run_status', 'task_status', 'text_match', 'record_value', 'file_sync', 'model_evaluation', 'agent_signal', 'no_output',
+)
 ASSIST_ALERT_RUN_STATUSES = ('completed', 'failed', 'cancelled', 'completed_with_task_errors')
 ASSIST_ALERT_TASK_STATUSES = ('succeeded', 'failed')
 ASSIST_ALERT_TEXT_MODES = ('contains_any', 'contains_all', 'not_contains', 'regex')
@@ -637,6 +640,7 @@ def sanitize_label(value, limit=200):
 
 _ALERT_CONDITION_KEYS = (
     'type', 'statuses', 'mode', 'pattern', 'values', 'case_sensitive', 'outcome', 'prompt', 'signal_name', 'min_severity',
+    'field', 'operator', 'value',
 )
 
 
@@ -1658,6 +1662,12 @@ class _Applier(StepOperations):
         if condition_type == 'model_evaluation':
             prompt = model_text(raw['prompt'], 'The condition', ASSIST_ALERT_PROMPT_MAX_LENGTH, multiline=True)
             return {'type': condition_type, 'prompt': prompt}
+        if condition_type == 'record_value':
+            return {
+                'type': condition_type,
+                'field': model_text(raw['field'], 'The record field', ASSIST_ALERT_FIELD_MAX_LENGTH),
+                'operator': raw['operator'], 'value': raw['value'],
+            }
         if condition_type == 'file_sync':
             return {'type': condition_type, 'outcome': raw['outcome']}
         if condition_type == 'agent_signal':
@@ -1669,13 +1679,20 @@ class _Applier(StepOperations):
             }
         return {'type': condition_type}
 
+    @staticmethod
+    def _check_alert_scope(condition, scope):
+        if condition['type'] in ASSIST_SCOPELESS_CONDITIONS and scope['type'] != 'final':
+            raise _OperationError('Run status, File Sync and agent signal rules watch the whole run, so their scope must be final.',
+                                  'alert_scope_invalid')
+        if condition['type'] == 'record_value' and scope['type'] != 'task':
+            raise _OperationError('A record value rule must be scoped to the task that calculates the records.',
+                                  'alert_scope_invalid')
+
     def op_add_alert_rule(self, op):
         self._alerts()
         condition = self._alert_condition(op['condition'])
         scope = op.get('scope') or {'type': 'final'}
-        if condition['type'] in ASSIST_SCOPELESS_CONDITIONS and scope['type'] != 'final':
-            raise _OperationError('Run status, File Sync and agent signal rules watch the whole run, so their scope must be final.',
-                                  'alert_scope_invalid')
+        self._check_alert_scope(condition, scope)
         task_id = self._task_id(scope['task']) if scope['type'] == 'task' else ''
         # newWorkflowAlertRule's shape, with the model's choices.
         self.alert_rules.append((None, {
@@ -1709,9 +1726,7 @@ class _Applier(StepOperations):
         if 'scope' in op:
             scope = op['scope']
             rule['scope'] = {'type': scope['type'], 'task_id': self._task_id(scope['task']) if scope['type'] == 'task' else ''}
-        if rule['condition']['type'] in ASSIST_SCOPELESS_CONDITIONS and rule['scope']['type'] != 'final':
-            raise _OperationError('Run status, File Sync and agent signal rules watch the whole run, so their scope must be final.',
-                                  'alert_scope_invalid')
+        self._check_alert_scope(rule['condition'], rule['scope'])
 
     def op_remove_alert_rule(self, op):
         self._alerts()

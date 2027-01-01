@@ -241,7 +241,16 @@ export function WorkflowAskAiTab({ assist, inputId, onReload }: {
     const { thread, focus } = assist;
     const quickDisabled = assist.busy || Boolean(assist.pending);
 
-    const focusById = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+    // The control a step change hands the keyboard to. It is focused from an effect once that step
+    // has been drawn, not on the next frame: a slow device may draw later, when the button would
+    // still be missing (Keep editing) or disabled (Reload workflow while the reload was on its way).
+    const [focusTarget, setFocusTarget] = useState<string | null>(null);
+    useEffect(() => {
+        if (focusTarget === null) return;
+        setFocusTarget(null);
+        document.getElementById(focusTarget)?.focus();
+    }, [focusTarget]);
+    const focusById = (id: string) => setFocusTarget(id);
     const reload = async () => {
         if (!onReload) return;
         setReloadStep('loading');

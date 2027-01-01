@@ -2,7 +2,7 @@
 # test_workflow_chat_delivery_status_route.py
 """
 Functional test for the workflow chat delivery status route.
-Version: 1.0.211
+Version: 1.0.381
 Implemented in: 0.261.227
 A failed task's recovery gate reads as waiting on the person, with the gate's choices, from: 1.0.194
 
@@ -113,6 +113,8 @@ ALLOWED_PROJECTION_PATHS = {
     "runtime.limits.deadline_at",
     "runtime.gate.id",
     "runtime.gate.reason_code",
+    "runtime.gate.wait.waits_on",
+    "runtime.gate.publication.state",
     "chat_delivery.status",
     "chat_delivery.generation",
     "chat_delivery.message_id",
@@ -381,7 +383,8 @@ def test_global_query_includes_only_active_open_or_recent_owner_runs():
     ("waiting_approval", "waiting", "needs_you", "approval", status.WAITING_ACTION_APPROVE),
     ("awaiting_sign_in", "waiting", "needs_you", "microsoft_365_reconnect", status.WAITING_ACTION_RECONNECT),
     (sorted(M365_WAITING_STATES - {"awaiting_sign_in"})[0], "waiting", "needs_you", "microsoft_365_approval", status.WAITING_ACTION_OPEN_RUN),
-    ("waiting_output", "waiting", "needs_you", "output_review", status.WAITING_ACTION_OPEN_RUN),
+    # A run waiting on its own work is running (from 1.0.381; it read as an output to review).
+    ("waiting_output", "running", "running", None, None),
     # A failed task's recovery gate waits on the person's decision (from 1.0.194; it read as running).
     ("waiting_recovery", "waiting", "needs_you", "recovery", status.WAITING_ACTION_DECIDE),
     ("paused", "waiting", "needs_you", "paused", status.WAITING_ACTION_OPEN_RUN),
@@ -423,6 +426,29 @@ def test_status_phase_waiting_and_action_mappings(runtime_state, expected_status
             require(expected_choices == ["retry", "cancel"], "a recovery decision offers retry and cancel")
         require(row["waiting"]["choices"] == expected_choices, f"{runtime_state} choices mismatch: {row['waiting']}")
         require(row["actions"]["approve"] == (waiting_action == status.WAITING_ACTION_APPROVE), "approve rule mismatch")
+
+
+def test_a_run_waiting_on_its_own_work_is_running_and_says_on_what():
+    """From 1.0.381. Only a publication that awaits approval waits on the person."""
+    def row(gate):
+        return row_for(run_doc(RUN_ID, state="waiting_output", runtime={
+            "version": 3, "state": "waiting_output", "can_resume": False, "gate": {"id": "gate-1", **gate},
+        }))[0]
+
+    waiting = row({"wait": {"waits_on": "calculation"}})
+    require(waiting["status"] == "running" and waiting["waiting_on"] == "calculation", f"not running: {waiting}")
+    require(waiting["waiting"] is None and waiting["actions"]["approve"] is False, "nobody has to act")
+    review = row({"wait": {"waits_on": "publication"}, "publication": {"state": "waiting_approval"}})
+    require(review["status"] == "waiting" and review["waiting"]["reason"] == "output_review", f"no review: {review}")
+    require(review["waiting_on"] is None, "a wait on the person is not a wait on the run's own work")
+    require(row({"wait": {"waits_on": "luck"}})["waiting_on"] is None, "an unknown value is dropped")
+
+
+def test_a_failed_run_states_the_cause_its_record_carries():
+    """From 1.0.381 the harness's codes have their sentence; the row's code stays one pages know."""
+    failed = row_for(run_doc(RUN_ID, state="failed", error_code="run_timeout"))[0]
+    require(failed["error"] == "The run reached its total time limit before all work could finish.", f"no cause: {failed}")
+    require(failed["error_code"] == "failed", "an older page must still be able to read the row")
 
 
 def test_a_finished_run_says_how_many_of_its_files_were_made():
@@ -940,7 +966,7 @@ FEATURE_DOC = ROOT / "docs" / "explanation" / "features" / "CHAT_WORKFLOW_RESULT
 ROW_KEYS = {
     "workflow_id", "workflow_scope", "run_id", "workflow_name", "conversation_id", "orchestration_run_id",
     "step_id", "requested_at", "status", "phase", "runtime_version", "step_index", "step_count", "step_label",
-    "started_at", "completed_at", "elapsed_seconds", "waiting", "delivery", "error", "error_code",
+    "started_at", "completed_at", "elapsed_seconds", "waiting", "waiting_on", "delivery", "error", "error_code",
     "files", "retry_blocked", "actions", "live",
 }
 DELIVERY_KEYS = {"status", "generation", "message_id", "delivered_at", "reason"}

@@ -1,0 +1,33 @@
+{
+  "description": "Run 26 WF-08 saved workflow definition (a chat-proposed monthly shelter check), scrubbed: ids replaced, file names generalized, instructions shortened. Each spreadsheet was indexed as one schema-summary chunk; the saved run's task 1 answered from 'only the first three rows of each source file'.",
+  "definition_version": 2,
+  "durable_execution": true,
+  "runner_type": "model",
+  "chat_capabilities_enabled": false,
+  "has_chat_execution": false,
+  "origin_source": "orchestration",
+  "error_handling": {"retry_count": 0, "strategy": "halt"},
+  "reference_inputs": [
+    {"id": "ref-1", "scope_type": "personal", "file_name": "shelter-capacity.csv", "indexed_chunks": 1},
+    {"id": "ref-2", "scope_type": "personal", "file_name": "shelter-occupancy.csv", "indexed_chunks": 1},
+    {"id": "ref-3", "scope_type": "personal", "file_name": "shelter-unavailable.csv", "indexed_chunks": 1}
+  ],
+  "tasks": [
+    {
+      "id": "task-1", "type": "instructions", "runner": {"type": "inherit"},
+      "document_action": {"type": "none"}, "reference_ids": ["ref-1", "ref-2", "ref-3"],
+      "name": "Calculate adjusted shelter occupancy",
+      "instructions": "Produce one complete record for every shelter in the capacity dataset, with adjusted occupancy, as CSV-formatted records."
+    },
+    {
+      "id": "task-2", "type": "instructions", "runner": {"type": "inherit"},
+      "document_action": {"type": "none"}, "reference_ids": [],
+      "name": "Report threshold-first shelter status",
+      "instructions": "Using the calculated shelter records, write a concise monthly summary with shelters over 90 percent first."
+    }
+  ],
+  "saved_run": {
+    "task_1": {"resolved_type": "model", "request_count": 1, "tools_used": []},
+    "chat_turn_same_files": {"capabilities": ["tabular_analyze", "render_file"], "shelters": 4}
+  }
+}

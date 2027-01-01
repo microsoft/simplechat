@@ -10,7 +10,7 @@ audience: user
 
 {% include media.html src="reference/actions-math-configuration.png" alt="Math action setup or assignment UI." title="Math action" capture="Capture the Math action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Performs deterministic real-number addition, subtraction, multiplication, division,
 powers, square roots, and modulus. Use it to ground an answer in a calculation
@@ -18,9 +18,22 @@ rather than asking the model to approximate arithmetic.
 
 Implemented numeric-integrity improvements in version: **0.261.380**.
 
-## Why and when to use it
+## When to use it
 
-Use it when an agent should calculate instead of approximating arithmetic. Use Tabular or SQL for dataset aggregations.
+- **Choose it when** an answer needs exact arithmetic instead of the model's estimate.
+- **Choose something else when** you need totals over a dataset: use Tabular Processing or a database action.
+
+## Example request
+
+> If we grow 7.5% a year from 1,240 customers, how many will we have in five years?
+
+## What an admin sets up
+
+- **Enable Math Action** under Built-in Actions, on by default.
+
+## Where it's used
+
+- **Every local agent**, while its switch is on, in chat and in workflows that run an agent.
 
 ## Before you start
 

@@ -3,6 +3,10 @@
 Browser workflows for V2 Control Center Groups.
 Version: 0.261.282
 Implemented in: 0.261.282
+Updated for the current Groups refresh: 1.0.336 (waits for the forced reload before
+changing the filter, since an aborted forced reload rightly carries force_refresh over).
+The filter check waits until the page shows what the Refresh reload returned, not only until
+the server has answered it, and then checks the read the filter starts: 1.0.336
 
 Uses the built local bundle with intercepted APIs. Shared Azure Playwright
 connection support uses DefaultAzureCredential when a workspace is configured.
@@ -159,17 +163,31 @@ def test_filters_cross_page_bulk_reason_and_export(groups_ui):
     page.get_by_role("button", name="Apply bulk status").click()
     expect(page.get_by_role("button", name="Apply bulk status").last).to_be_disabled()
     page.get_by_label("Reason (required)").fill("Governance review")
+    reads_before_bulk = len(groups_ui.requests)
     page.get_by_role("button", name="Apply bulk status").last.click()
     expect(page.get_by_text("2 groups updated.")).to_be_visible()
     assert groups_ui.bulk_payloads[-1] == {
         "filter": {"status": "active"}, "exclude_ids": [], "status": "locked", "reason": "Governance review",
     }
+    # A filter change that aborts a forced reload still in flight rightly keeps force_refresh on
+    # the next load, so the check below needs the forced reload applied, not only answered. The
+    # bulk action starts one of its own; once the server has answered it, the group gains a
+    # member, so only the reload Refresh starts can show that member, and its count is proof.
+    for _ in range(200):
+        if any("force_refresh=1" in query for _, _, query in groups_ui.requests[reads_before_bulk:]):
+            break
+        page.wait_for_timeout(25)
+    assert any("force_refresh=1" in query for _, _, query in groups_ui.requests[reads_before_bulk:])
+    groups_ui.group["members"] = 7
     page.get_by_role("button", name="Refresh groups").click()
-    expect(page.get_by_role("button", name="Refresh groups")).to_be_enabled()
+    expect(page.get_by_role("row").filter(has_text=GROUP_NAME).get_by_role("cell", name="7", exact=True)).to_be_visible()
     assert "force_refresh=1" in groups_ui.requests[-1][2]
-    page.get_by_label("Filter by group status").select_option("locked")
+    with page.expect_request(
+        lambda request: "/api/v2/control-center/groups?" in request.url and "status=locked" in request.url
+    ) as filtered:
+        page.get_by_label("Filter by group status").select_option("locked")
+    assert "force_refresh" not in filtered.value.url
     expect(page.get_by_role("button", name="Refresh groups")).to_be_enabled()
-    assert "force_refresh" not in groups_ui.requests[-1][2]
 
 
 def test_partial_bulk_failure_survives_reload(groups_ui):

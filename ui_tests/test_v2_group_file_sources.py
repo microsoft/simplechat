@@ -43,6 +43,9 @@ from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
+# The shared esbuild launcher (a node script on Windows, a native executable on Linux);
+# ui_tests/conftest.py puts functional_tests on the path.
+from test_support.node_tools import esbuild_command
 
 from ui_tests.fixtures.workspace_authoring import ORIGIN  # noqa: F401
 from ui_tests.fixtures.group_workspace import (  # noqa: F401
@@ -1104,7 +1107,7 @@ def test_file_source_scope_seam_holds():
     try:
         subprocess.run(
             [
-                "node", str(esbuild), str(SEAM_LOGIC_TS), "--bundle", "--platform=node",
+                *esbuild_command(esbuild), str(SEAM_LOGIC_TS), "--bundle", "--platform=node",
                 "--format=esm", "--packages=external", "--define:import.meta.env={}",
                 f"--outfile={bundle}", "--log-level=error",
             ],

@@ -1,29 +1,11 @@
 ---
 layout: showcase-page
-title: "Manual Deployment Notes"
+title: "Manual deployment notes"
 permalink: /reference/deploy/manual_deploy/
-menubar: docs_menu
-accent: orange
-eyebrow: "Deployment Reference"
-description: "Use these notes when you are intentionally running Simple Chat as a native Python Azure App Service deployment instead of the repo's container deployers."
-hero_icons:
-  - bi-box-arrow-up-right
-  - bi-file-earmark-zip
-  - bi-gear
-hero_pills:
-  - Native Python only
-  - Explicit startup command required
-  - Upgrade validation matters
-hero_links:
-  - label: "Upgrade paths"
-    url: /guides/upgrade-paths/
-    style: primary
-  - label: "Deployment reference"
-    url: /reference/deploy/
-    style: secondary
+description: "Use these notes when you are intentionally running SimpleChat as a native Python Azure App Service deployment instead of the repo's container deployers."
 nav_links:
   prev:
-    title: "Terraform Deployment"
+    title: "Terraform deployment"
     url: /reference/deploy/terraform_deploy/
 show_nav: true
 ---
@@ -78,12 +60,13 @@ Use this checklist when updating an existing native Python App Service deploymen
 
 1. Confirm the deployment model is **native Python Azure App Service**, not container-based App Service.
 2. Confirm the `application/single_app` folder is the deployment unit and the Startup command is present and correct.
-3. Choose an upgrade method:
+3. [Build the modern UI]({{ '/deploy/manual/installing-and-deploying-application-code/#build-the-modern-ui' | relative_url }}) from the version you are deploying, and check that `application/single_app/static/v2/index.html` exists.
+4. Choose an upgrade method:
    - **VS Code deployment** when you want the simplest manual update path.
    - **Azure CLI ZIP deploy** when you want a repeatable package-and-deploy path.
    - **Deployment slots** when you want validation and rollback for production.
-4. If you use ZIP deploy, confirm `SCM_DO_BUILD_DURING_DEPLOYMENT=true` so App Service installs dependencies from `requirements.txt`.
-5. Validate the site after deployment.
+5. If you use ZIP deploy, confirm `SCM_DO_BUILD_DURING_DEPLOYMENT=true` so App Service installs dependencies from `requirements.txt`.
+6. Validate the site after deployment, including **Switch to modern UI** in the account menu.
 
 ## Native Python Upgrade Methods
 
@@ -107,5 +90,5 @@ This is an upgrade method, not only an initial deployment method.
 
 ## Important distinction
 
-- Native Python App Service needs the Startup command above.
+- Native Python App Service needs the Startup command above, and the modern UI built before each deployment.
 - The repo-provided `azd`, Bicep, Terraform, and Azure CLI deployers do not need this because they deploy a container image whose entrypoint already launches Gunicorn.

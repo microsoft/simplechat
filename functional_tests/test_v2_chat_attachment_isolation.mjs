@@ -1,6 +1,7 @@
 // test_v2_chat_attachment_isolation.mjs
 // Version: 0.261.414
 // Implemented in: 0.261.414
+// Moving a newer draft into a new chat covered in: 1.0.337
 // Executes real attachment ownership, recovery, adoption, and source-name helpers without I/O.
 
 import assert from 'node:assert/strict';
@@ -137,5 +138,28 @@ for (const kind of ['group', 'public']) {
     assert.equal(named[0].scope.name, 'Original workspace');
     assert.equal(named[0].id, documentId);
 }
+
+// New chat during a first send moves what was added after it, except files saved in the first chat.
+const movingCache = new ComposerAttachmentDrafts();
+const sending = composerAttachmentOwner('reader', null, 'personal', 7);
+movingCache.activate(sending);
+movingCache.adoptConversation(sending, 'first-chat');
+const firstChat = composerAttachmentOwner('reader', 'first-chat', 'personal', 7);
+const fresh = composerAttachmentOwner('reader', null, 'personal', 8);
+movingCache.update(firstChat, (current) => ({
+    ...current, contextItems: items, documentSearch: true, uploads: [
+        { id: 'saved-there', fileName: 'there.txt', state: 'ready', conversationId: 'first-chat' },
+        { id: 'elsewhere', fileName: 'here.txt', state: 'ready', conversationId: 'upload-chat' },
+    ],
+}));
+const revisionBeforeMove = movingCache.read(firstChat).revision;
+assert.equal(movingCache.moveToNewChat(firstChat, fresh), 1);
+assert.deepEqual(movingCache.read(fresh).uploads.map((upload) => upload.id), ['elsewhere']);
+assert.equal(movingCache.read(fresh).contextItems[0].id, documentId);
+assert.equal(movingCache.read(fresh).documentSearch, true);
+assert.deepEqual(movingCache.read(firstChat).uploads.map((upload) => upload.id), ['saved-there']);
+assert.deepEqual(movingCache.read(firstChat).contextItems, []);
+assert.equal(movingCache.sameDraft(firstChat, fresh), false);
+assert.equal(movingCache.recover(sending, revisionBeforeMove, sentDraft), false, 'a failed send cannot refill a moved draft');
 
 console.log('Conversation attachment ownership, recovery, adoption, and name checks passed.');

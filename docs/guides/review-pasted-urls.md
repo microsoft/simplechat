@@ -10,11 +10,6 @@ audience: user
 
 **URLs** turns on URL Access for the current message so pasted links are reviewed instead of treated as plain text. The control appears when URL Access is available for the prompt.
 
-{% include media.html type="video"
-                      title="Review pasted URLs walkthrough"
-                      poster="video-posters/guide-review-pasted-urls.png"
-                      capture="Recording planned. Show review pasted urls end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use URL Access when you already know the exact pages the model should review. It is more precise than broad web search because you provide the URLs; use web search or Deep Research when discovery or deeper review is the real task.

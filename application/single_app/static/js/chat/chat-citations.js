@@ -7,6 +7,7 @@ import { fetchFileContent } from "./chat-input-actions.js";
 // --- NEW IMPORT ---
 import { getDocumentMetadata } from './chat-documents.js';
 import { showEnhancedCitationModal } from './chat-enhanced-citations.js';
+import { toolCallOutcomeView } from '../tool-call-outcome.js';
 // ------------------
 
 const chatboxEl = document.getElementById("chatbox");
@@ -922,6 +923,14 @@ export async function showAgentCitationModal(toolName, toolArgs, toolResult, opt
               <h6 class="fw-bold">Tool Name:</h6>
               <div id="agent-tool-name" class="bg-light p-2 rounded"></div>
             </div>
+            <div class="mb-3 d-none" id="agent-tool-outcome">
+              <h6 class="fw-bold">Outcome:</h6>
+              <div>
+                <i id="agent-tool-outcome-icon" aria-hidden="true"></i>
+                <span id="agent-tool-outcome-label"></span>
+              </div>
+              <div id="agent-tool-outcome-description" class="text-muted small"></div>
+            </div>
             <div class="mb-3 d-none" id="agent-tool-source">
               <h6 class="fw-bold">Source:</h6>
               <div>
@@ -966,6 +975,7 @@ export async function showAgentCitationModal(toolName, toolArgs, toolResult, opt
     tool_name: toolName,
     function_arguments: toolArgs,
     function_result: toolResult,
+    outcome: options.outcome,
   };
 
   if (artifactId && conversationId) {
@@ -994,6 +1004,8 @@ export async function showAgentCitationModal(toolName, toolArgs, toolResult, opt
     toolNameEl.textContent = citationPayload.tool_name || toolName || "Unknown";
   }
 
+  renderAgentToolOutcome(citationPayload);
+
   if (toolArgsEl) {
     toolArgsEl.textContent = parsedArgs === null
       ? "No parameters required"
@@ -1008,6 +1020,23 @@ export async function showAgentCitationModal(toolName, toolArgs, toolResult, opt
 
   const modal = new bootstrap.Modal(modalContainer);
   modal.show();
+}
+
+function renderAgentToolOutcome(citation) {
+  const view = toolCallOutcomeView(citation);
+  document.getElementById("agent-tool-outcome")?.classList.toggle("d-none", !view);
+  const iconEl = document.getElementById("agent-tool-outcome-icon");
+  const labelEl = document.getElementById("agent-tool-outcome-label");
+  const descriptionEl = document.getElementById("agent-tool-outcome-description");
+  if (iconEl) {
+    iconEl.className = view ? `bi ${view.iconClass} me-1` : "";
+  }
+  if (labelEl) {
+    labelEl.textContent = view?.label || "";
+  }
+  if (descriptionEl) {
+    descriptionEl.textContent = view?.description || "";
+  }
 }
 
 function extractAgentCitationDetails(source) {
@@ -1311,6 +1340,7 @@ if (chatboxEl) {
       }
       
       void showAgentCitationModal(toolName, toolArgs, toolResult, {
+        outcome: target.getAttribute("data-tool-outcome"),
         artifactId,
         conversationId,
       });

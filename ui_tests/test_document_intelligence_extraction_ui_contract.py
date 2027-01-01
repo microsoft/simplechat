@@ -7,6 +7,8 @@ Implemented in: 0.241.163
 Fixed in: 0.241.164
 UI terminology updated in: 0.241.166
 Extraction action terminology updated in: 0.241.167
+Updated for the current Admin Settings layout: 1.0.336 (the Document Intelligence card
+now opens with the Enhanced extraction switch; the render stops at the APIM switch).
 
 This test ensures the admin Auto guidance, workspace Standard/Enhanced badges, and
 single/bulk PDF extraction-change controls are present across personal, group, and
@@ -15,9 +17,13 @@ expanded metadata/details views instead of top-level document rows or cards.
 """
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -40,7 +46,7 @@ PUBLIC_JS = REPO_ROOT / "application" / "single_app" / "static" / "js" / "public
 @pytest.mark.ui
 def test_document_intelligence_extraction_ui_static_contract():
     """Validate stable selectors and handlers for extraction controls."""
-    admin_template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    admin_template = read_composed_template(ADMIN_TEMPLATE)
     admin_js = ADMIN_JS.read_text(encoding="utf-8")
     workspace_template = WORKSPACE_TEMPLATE.read_text(encoding="utf-8")
     workspace_js = WORKSPACE_JS.read_text(encoding="utf-8")
@@ -119,9 +125,13 @@ def test_document_intelligence_admin_controls_render_from_template():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI render test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
+    # The section now opens with the Enhanced extraction switch, so render it
+    # up to the APIM switch that starts the connection settings.
     section_match = re.search(
-        r'<div class="card p-3 mb-3" id="document-intelligence-section"[\s\S]*?<div class="form-group form-check form-switch mb-3 d-flex align-items-center">',
+        r'<div class="card p-3 mb-3" id="document-intelligence-section"[\s\S]*?'
+        r'(?=<div class="form-group form-check form-switch mb-3 d-flex align-items-center">\s*'
+        r'<input\s+type="checkbox"\s+class="form-check-input me-2"\s+id="enable_document_intelligence_apim")',
         template,
     )
     assert section_match, "Expected to find the Document Intelligence admin section."

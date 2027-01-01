@@ -3,6 +3,7 @@
 
 import { showToast } from "../chat/chat-toast.js";
 import * as agentsCommon from "../agents_common.js";
+import { randomUuid } from "../chat/chat-utils.js";
 import { AgentModalStepper } from "../agent_modal_stepper.js";
 import {
   humanizeName, truncateDescription, escapeHtml as escapeHtmlUtil,
@@ -272,7 +273,7 @@ function overrideAgentStepper(stepper) {
     const isEdit = this.isEditMode && this.originalAgent && (this.originalAgent.id || this.originalAgent.name);
 
     if (!isEdit || !payload.id) {
-      payload.id = crypto.randomUUID();
+      payload.id = randomUuid();
     }
 
     const agentId = encodeURIComponent(payload.id || "");

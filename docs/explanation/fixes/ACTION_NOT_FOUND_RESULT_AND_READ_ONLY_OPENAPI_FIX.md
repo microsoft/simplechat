@@ -46,6 +46,11 @@ The right reply was that nothing was found.
 `not_found` or `failed`. `not_found` is read from typed parts only, in the three ways plugins
 state it:
 
+> Since 1.0.316 the plugins state it once, as a typed result that is not an error
+> (`outcome: not_found`), and every route reads that, agent steps, chat agents and saved workflows
+> included. Microsoft 365 keeps its closed code. See
+> [the fix for every route](NOT_FOUND_RESULT_ALL_ROUTES_FIX.md).
+
 | Stated as | By |
 |---|---|
 | `error_type: http_status` with status 404 or 410 | OpenAPI |

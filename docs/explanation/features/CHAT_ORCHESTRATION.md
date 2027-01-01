@@ -786,7 +786,8 @@ checked again before final synthesis; the recalled scope is reauthorized after t
 call before publication. Questions and replays also enforce those boundaries.
 An unchanged effective request reuses the authorized recall for planning after
 rechecking access; a changed request refreshes its fact query. An accepted
-clarification and final composition read current memory again. Memory is never
+clarification and final composition read current memory again. A memory saved, changed
+or removed while a run waits doesn't end the run (from 1.0.423). Memory is never
 treated as an accepted clarification answer, missing source text, or permission.
 Answers preserve memory citations. See the
 [capability-context fix](../fixes/ORCHESTRATION_CAPABILITY_CONTEXT_FIX.md#read-only-saved-memory)

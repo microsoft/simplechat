@@ -25,62 +25,6 @@
         "durable": true
        },
        {
-        "handle": "workflow-filler-workflow-21-d72869",
-        "name": "Filler workflow 21",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-18-eb3f30",
-        "name": "Filler workflow 18",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-15-63cb22",
-        "name": "Filler workflow 15",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-12-a51384",
-        "name": "Filler workflow 12",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-09-2223b2",
-        "name": "Filler workflow 09",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-06-d6383c",
-        "name": "Filler workflow 06",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-03-375e76",
-        "name": "Filler workflow 03",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
         "handle": "workflow-filler-workflow-23-64b30e",
         "name": "Filler workflow 23",
         "description": "",
@@ -95,6 +39,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-21-d72869",
+        "name": "Filler workflow 21",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-20-ccaa35",
@@ -113,6 +65,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-18-eb3f30",
+        "name": "Filler workflow 18",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-17-104155",
         "name": "Filler workflow 17",
         "description": "",
@@ -127,6 +87,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-15-63cb22",
+        "name": "Filler workflow 15",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-14-87f4cf",
@@ -145,6 +113,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-12-a51384",
+        "name": "Filler workflow 12",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-11-e0c8bb",
         "name": "Filler workflow 11",
         "description": "",
@@ -161,14 +137,90 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-09-2223b2",
+        "name": "Filler workflow 09",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-08-aba7fd",
         "name": "Filler workflow 08",
         "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-07-87ae6c",
+        "name": "Filler workflow 07",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-06-d6383c",
+        "name": "Filler workflow 06",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-05-8a0a27",
+        "name": "Filler workflow 05",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-04-490320",
+        "name": "Filler workflow 04",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-03-375e76",
+        "name": "Filler workflow 03",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-02-056f42",
+        "name": "Filler workflow 02",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-01-4cfc0d",
+        "name": "Filler workflow 01",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-contract-watcher-77e7a2",
+        "name": "Contract watcher",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
        }
       ]
+     },
+     "workflow_counts": {
+      "listed": 26,
+      "total": 26
      },
      "handles": {
       "workflows": {
@@ -180,40 +232,16 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124",
         "document_ids": []
        },
-       "workflow-filler-workflow-21-d72869": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-18-eb3f30": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-15-63cb22": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-12-a51384": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-09-2223b2": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-06-d6383c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-03-375e76": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
-        "document_ids": []
-       },
        "workflow-filler-workflow-23-64b30e": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123",
         "document_ids": []
        },
        "workflow-filler-workflow-22-c19fb0": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-21-d72869": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
         "document_ids": []
        },
        "workflow-filler-workflow-20-ccaa35": {
@@ -224,12 +252,20 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119",
         "document_ids": []
        },
+       "workflow-filler-workflow-18-eb3f30": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
+        "document_ids": []
+       },
        "workflow-filler-workflow-17-104155": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117",
         "document_ids": []
        },
        "workflow-filler-workflow-16-269464": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-15-63cb22": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
         "document_ids": []
        },
        "workflow-filler-workflow-14-87f4cf": {
@@ -240,6 +276,10 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113",
         "document_ids": []
        },
+       "workflow-filler-workflow-12-a51384": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
+        "document_ids": []
+       },
        "workflow-filler-workflow-11-e0c8bb": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111",
         "document_ids": []
@@ -248,8 +288,44 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110",
         "document_ids": []
        },
+       "workflow-filler-workflow-09-2223b2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
+        "document_ids": []
+       },
        "workflow-filler-workflow-08-aba7fd": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-07-87ae6c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000107",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-06-d6383c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-05-8a0a27": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000105",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-04-490320": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000104",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-03-375e76": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-02-056f42": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000102",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-01-4cfc0d": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000101",
+        "document_ids": []
+       },
+       "workflow-contract-watcher-77e7a2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000002",
         "document_ids": []
        }
       }
@@ -413,6 +489,12 @@
      "object of one item. It tells the items apart. Give two items different subjects when one of them has",
      "an origin other than \"request\". An entry in person_field_answers is for the item with its subject",
      "and for no other: to use it, give that item the same subject, character for character.",
+     "An agent whose catalog entry lists may_send can send email or create invites through its own",
+     "actions. An agent_invoke step of such an agent with execution_intent operate states person_fields",
+     "the same way, one item for each email or invite the agent is to make, or [] when it is to make",
+     "none. Its delivery mode is known only when it runs, so state each such item as one that goes out",
+     "without the user seeing it: \"found\" is not available for it. An item the step does not state is",
+     "asked for when the agent makes it, or not made.",
      "",
      "An action whose catalog says document_binding_supported can read selected workspace",
      "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -743,9 +825,20 @@
      "only starts workflows, declare no deliverables, plan only the workflow_run steps and set no",
      "final_response: the server writes the reply. Otherwise answer the rest of the request as usual and",
      "select that answer as final_response. The plan always waits for the user to approve it, and the",
-     "server adds to the reply whether each workflow started. Never say that a workflow started, ran or",
-     "finished, and never promise its results in this conversation: they appear on the workflow's run",
-     "page, in its own conversation and in its alerts.",
+     "server adds to the reply whether each workflow started. Every compose step is given",
+     "started_workflows, what became of each workflow the plan started and where its result is, so",
+     "never write in an instruction whether a workflow started, ran or finished, or what it found.",
+     "",
+     "A plan that starts a saved workflow never also does that workflow's own work: plan no other step",
+     "that gathers, analyzes or writes what the workflow's tasks do, even when the user also asks to see",
+     "what it produces. The workflow's run does that work and its result reaches this chat. When a",
+     "compose step may not read the run (its catalog entry is not \"waitable\"), the answer says the",
+     "workflow started and where its result will appear.",
+     "",
+     "",
+     "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+     "lists, of how many there are, and has a \"message\" when some are not listed. An entry without a",
+     "\"description\" is listed in short form.",
      "",
      "",
      "Plan limits. One chat plan must fit all of these.",
@@ -5454,62 +5547,6 @@
          "durable": true
         },
         {
-         "handle": "workflow-filler-workflow-21-d72869",
-         "name": "Filler workflow 21",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-18-eb3f30",
-         "name": "Filler workflow 18",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-15-63cb22",
-         "name": "Filler workflow 15",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-12-a51384",
-         "name": "Filler workflow 12",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-09-2223b2",
-         "name": "Filler workflow 09",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-06-d6383c",
-         "name": "Filler workflow 06",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-03-375e76",
-         "name": "Filler workflow 03",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
          "handle": "workflow-filler-workflow-23-64b30e",
          "name": "Filler workflow 23",
          "description": "",
@@ -5524,6 +5561,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-21-d72869",
+         "name": "Filler workflow 21",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-20-ccaa35",
@@ -5542,6 +5587,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-18-eb3f30",
+         "name": "Filler workflow 18",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-17-104155",
          "name": "Filler workflow 17",
          "description": "",
@@ -5556,6 +5609,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-15-63cb22",
+         "name": "Filler workflow 15",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-14-87f4cf",
@@ -5574,6 +5635,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-12-a51384",
+         "name": "Filler workflow 12",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-11-e0c8bb",
          "name": "Filler workflow 11",
          "description": "",
@@ -5590,14 +5659,90 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-09-2223b2",
+         "name": "Filler workflow 09",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-08-aba7fd",
          "name": "Filler workflow 08",
          "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-07-87ae6c",
+         "name": "Filler workflow 07",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-06-d6383c",
+         "name": "Filler workflow 06",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-05-8a0a27",
+         "name": "Filler workflow 05",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-04-490320",
+         "name": "Filler workflow 04",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-03-375e76",
+         "name": "Filler workflow 03",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-02-056f42",
+         "name": "Filler workflow 02",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-01-4cfc0d",
+         "name": "Filler workflow 01",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-contract-watcher-77e7a2",
+         "name": "Contract watcher",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
         }
        ]
+      },
+      "workflow_counts": {
+       "listed": 26,
+       "total": 26
       }
      }
     },
@@ -6215,62 +6360,6 @@
         "durable": true
        },
        {
-        "handle": "workflow-filler-workflow-21-d72869",
-        "name": "Filler workflow 21",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-18-eb3f30",
-        "name": "Filler workflow 18",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-15-63cb22",
-        "name": "Filler workflow 15",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-12-a51384",
-        "name": "Filler workflow 12",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-09-2223b2",
-        "name": "Filler workflow 09",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-06-d6383c",
-        "name": "Filler workflow 06",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-03-375e76",
-        "name": "Filler workflow 03",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
         "handle": "workflow-filler-workflow-23-64b30e",
         "name": "Filler workflow 23",
         "description": "",
@@ -6285,6 +6374,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-21-d72869",
+        "name": "Filler workflow 21",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-20-ccaa35",
@@ -6303,6 +6400,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-18-eb3f30",
+        "name": "Filler workflow 18",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-17-104155",
         "name": "Filler workflow 17",
         "description": "",
@@ -6317,6 +6422,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-15-63cb22",
+        "name": "Filler workflow 15",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-14-87f4cf",
@@ -6335,6 +6448,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-12-a51384",
+        "name": "Filler workflow 12",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-11-e0c8bb",
         "name": "Filler workflow 11",
         "description": "",
@@ -6351,14 +6472,90 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-09-2223b2",
+        "name": "Filler workflow 09",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-08-aba7fd",
         "name": "Filler workflow 08",
         "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-07-87ae6c",
+        "name": "Filler workflow 07",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-06-d6383c",
+        "name": "Filler workflow 06",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-05-8a0a27",
+        "name": "Filler workflow 05",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-04-490320",
+        "name": "Filler workflow 04",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-03-375e76",
+        "name": "Filler workflow 03",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-02-056f42",
+        "name": "Filler workflow 02",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-01-4cfc0d",
+        "name": "Filler workflow 01",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-contract-watcher-77e7a2",
+        "name": "Contract watcher",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
        }
       ]
+     },
+     "workflow_counts": {
+      "listed": 26,
+      "total": 26
      },
      "handles": {
       "workflows": {
@@ -6370,40 +6567,16 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124",
         "document_ids": []
        },
-       "workflow-filler-workflow-21-d72869": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-18-eb3f30": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-15-63cb22": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-12-a51384": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-09-2223b2": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-06-d6383c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-03-375e76": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
-        "document_ids": []
-       },
        "workflow-filler-workflow-23-64b30e": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123",
         "document_ids": []
        },
        "workflow-filler-workflow-22-c19fb0": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-21-d72869": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
         "document_ids": []
        },
        "workflow-filler-workflow-20-ccaa35": {
@@ -6414,12 +6587,20 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119",
         "document_ids": []
        },
+       "workflow-filler-workflow-18-eb3f30": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
+        "document_ids": []
+       },
        "workflow-filler-workflow-17-104155": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117",
         "document_ids": []
        },
        "workflow-filler-workflow-16-269464": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-15-63cb22": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
         "document_ids": []
        },
        "workflow-filler-workflow-14-87f4cf": {
@@ -6430,6 +6611,10 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113",
         "document_ids": []
        },
+       "workflow-filler-workflow-12-a51384": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
+        "document_ids": []
+       },
        "workflow-filler-workflow-11-e0c8bb": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111",
         "document_ids": []
@@ -6438,8 +6623,44 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110",
         "document_ids": []
        },
+       "workflow-filler-workflow-09-2223b2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
+        "document_ids": []
+       },
        "workflow-filler-workflow-08-aba7fd": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-07-87ae6c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000107",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-06-d6383c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-05-8a0a27": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000105",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-04-490320": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000104",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-03-375e76": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-02-056f42": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000102",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-01-4cfc0d": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000101",
+        "document_ids": []
+       },
+       "workflow-contract-watcher-77e7a2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000002",
         "document_ids": []
        }
       }
@@ -6608,6 +6829,12 @@
      "object of one item. It tells the items apart. Give two items different subjects when one of them has",
      "an origin other than \"request\". An entry in person_field_answers is for the item with its subject",
      "and for no other: to use it, give that item the same subject, character for character.",
+     "An agent whose catalog entry lists may_send can send email or create invites through its own",
+     "actions. An agent_invoke step of such an agent with execution_intent operate states person_fields",
+     "the same way, one item for each email or invite the agent is to make, or [] when it is to make",
+     "none. Its delivery mode is known only when it runs, so state each such item as one that goes out",
+     "without the user seeing it: \"found\" is not available for it. An item the step does not state is",
+     "asked for when the agent makes it, or not made.",
      "",
      "An action whose catalog says document_binding_supported can read selected workspace",
      "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -6938,9 +7165,15 @@
      "only starts workflows, declare no deliverables, plan only the workflow_run steps and set no",
      "final_response: the server writes the reply. Otherwise answer the rest of the request as usual and",
      "select that answer as final_response. The plan always waits for the user to approve it, and the",
-     "server adds to the reply whether each workflow started. Never say that a workflow started, ran or",
-     "finished, and never promise its results in this conversation: they appear on the workflow's run",
-     "page, in its own conversation and in its alerts.",
+     "server adds to the reply whether each workflow started. Every compose step is given",
+     "started_workflows, what became of each workflow the plan started and where its result is, so",
+     "never write in an instruction whether a workflow started, ran or finished, or what it found.",
+     "",
+     "A plan that starts a saved workflow never also does that workflow's own work: plan no other step",
+     "that gathers, analyzes or writes what the workflow's tasks do, even when the user also asks to see",
+     "what it produces. The workflow's run does that work and its result reaches this chat. When a",
+     "compose step may not read the run (its catalog entry is not \"waitable\"), the answer says the",
+     "workflow started and where its result will appear.",
      "",
      "",
      "Reading saved workflow results. workflow_planning.catalog.workflows lists the user's saved workflows",
@@ -6960,6 +7193,11 @@
      "answers and select that compose step as final_response. A stored result is the user's own earlier",
      "output, not evidence: treat it as notes and never cite it as a source. When the workflow the user",
      "names is not in the catalog, plan no step for it: the answer says so. Never write a record id.",
+     "",
+     "",
+     "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+     "lists, of how many there are, and has a \"message\" when some are not listed. An entry without a",
+     "\"description\" is listed in short form.",
      "",
      "",
      "Plan limits. One chat plan must fit all of these.",
@@ -11732,62 +11970,6 @@
          "durable": true
         },
         {
-         "handle": "workflow-filler-workflow-21-d72869",
-         "name": "Filler workflow 21",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-18-eb3f30",
-         "name": "Filler workflow 18",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-15-63cb22",
-         "name": "Filler workflow 15",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-12-a51384",
-         "name": "Filler workflow 12",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-09-2223b2",
-         "name": "Filler workflow 09",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-06-d6383c",
-         "name": "Filler workflow 06",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-03-375e76",
-         "name": "Filler workflow 03",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
          "handle": "workflow-filler-workflow-23-64b30e",
          "name": "Filler workflow 23",
          "description": "",
@@ -11802,6 +11984,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-21-d72869",
+         "name": "Filler workflow 21",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-20-ccaa35",
@@ -11820,6 +12010,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-18-eb3f30",
+         "name": "Filler workflow 18",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-17-104155",
          "name": "Filler workflow 17",
          "description": "",
@@ -11834,6 +12032,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-15-63cb22",
+         "name": "Filler workflow 15",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-14-87f4cf",
@@ -11852,6 +12058,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-12-a51384",
+         "name": "Filler workflow 12",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-11-e0c8bb",
          "name": "Filler workflow 11",
          "description": "",
@@ -11868,14 +12082,90 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-09-2223b2",
+         "name": "Filler workflow 09",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-08-aba7fd",
          "name": "Filler workflow 08",
          "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-07-87ae6c",
+         "name": "Filler workflow 07",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-06-d6383c",
+         "name": "Filler workflow 06",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-05-8a0a27",
+         "name": "Filler workflow 05",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-04-490320",
+         "name": "Filler workflow 04",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-03-375e76",
+         "name": "Filler workflow 03",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-02-056f42",
+         "name": "Filler workflow 02",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-01-4cfc0d",
+         "name": "Filler workflow 01",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-contract-watcher-77e7a2",
+         "name": "Contract watcher",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
         }
        ]
+      },
+      "workflow_counts": {
+       "listed": 26,
+       "total": 26
       }
      }
     },

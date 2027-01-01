@@ -4,6 +4,8 @@ Browser regressions for asking chat about a finished workflow run's stored resul
 Version: 1.0.296
 Implemented in: 0.261.214
 A run's own post hidden once its reply is mirrored in: 0.261.253
+The chat's background polls are answered from v2_pending_action_stubs: 1.0.336
+Updated for the current chat, which saves Orchestrate on or off as a user setting: 1.0.336
 
 Exercises the real V2 chat page, composer, chat store, run history and workflow alert card,
 bundled by fixtures/workflow_results, against a fake server. The fake answers with the real
@@ -43,6 +45,7 @@ if str(APP) not in sys.path:
 
 from ui_tests.fixtures.agent_delegation.harness_build import ensure_bundle  # noqa: E402
 from ui_tests.fixtures.playwright_connection import connect_options  # noqa: E402,F401
+from ui_tests.fixtures.v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from ui_tests.fixtures.v2_notification_stubs import (  # noqa: E402
     conversation_mark_read_payload,
     notification_count_payload,
@@ -185,6 +188,7 @@ class ResultsServer:
         self.stream_bodies = []
         self.descriptor_reads = []
         self.notification_changes = []
+        self.settings_writes = []
         self.requests = []
         self.unexpected = []
         self.errors = []
@@ -208,6 +212,8 @@ class ResultsServer:
                        self.other_route):
             if answer(route, method, path, query):
                 return
+        if answer_background_poll(route):
+            return
         self.unexpected.append(f"{method} {path}")
         route.fulfill(status=404, json={"error": "Unexpected fixture request."})
 
@@ -234,11 +240,12 @@ class ResultsServer:
             return False
         if match := re.fullmatch(r"/api/user/workflows/([^/]+)/runs/([^/]+)/result-context", path):
             self.answer_descriptor(route, path, unquote(match.group(1)), unquote(match.group(2)))
-        elif match := re.fullmatch(r"/api/user/workflows/([^/]+)/runs/([^/]+)/steps", path):
-            # The Runs tab draws the picked run; these runs record no steps.
-            run = next((item for item in RUNS if item["id"] == unquote(match.group(2))), {"id": unquote(match.group(2))})
+        elif match := re.fullmatch(r"/api/(user|group)/workflows/([^/]+)/runs/([^/]+)/steps", path):
+            # The Runs tab draws the picked run, personal or group; these runs record no steps.
+            run_id = unquote(match.group(3))
+            run = next((item for item in RUNS + GROUP_RUNS if item["id"] == run_id), {"id": run_id})
             route.fulfill(json={
-                "workflow_id": unquote(match.group(1)), "run_id": run["id"], "structured": False, "partial": False,
+                "workflow_id": unquote(match.group(2)), "run_id": run["id"], "structured": False, "partial": False,
                 "changed_since": False, "run": copy.deepcopy(run), "definition": {"tasks": []}, "steps": [],
                 "runtime": None,
             })
@@ -303,6 +310,10 @@ class ResultsServer:
         elif method == "DELETE" and (match := re.fullmatch(r"/api/notifications/([^/]+)/dismiss", path)):
             self.notification_changes.append(("dismiss", unquote(match.group(1))))
             route.fulfill(json={"success": True})
+        elif method == "POST" and path == "/api/user/settings":
+            # Orchestrate on or off is saved as the reader's preference for new conversations.
+            self.settings_writes.append((route.request.post_data_json or {}).get("settings"))
+            route.fulfill(json={"message": "User settings updated successfully"})
         else:
             return False
         return True

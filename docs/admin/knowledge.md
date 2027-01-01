@@ -10,13 +10,6 @@ redirect_from:
   - /admin/search-extract/
 ---
 
-
-# Knowledge settings
-
-## What this group controls
-
-Knowledge controls web research, URL access, Azure AI Search, extraction, chunking, multimodal processing, audio/video processing, and file sync.
-
 ## Why it matters
 
 These settings decide what evidence enters the system and how it becomes searchable. Endpoint, chunking, and sync choices affect answer quality, indexing cost, and document freshness.
@@ -24,8 +17,6 @@ These settings decide what evidence enters the system and how it becomes searcha
 {% include media.html src="admin-settings/search-extract.png" alt="Screenshot of the Knowledge group in Admin Settings." title="Knowledge settings" %}
 
 {% include media.html src="admin-settings/file-sync.png" alt="Screenshot of the Knowledge group in Admin Settings." title="Knowledge settings" %}
-
-{% include media.html type="video" title="Knowledge settings walkthrough" poster="video-posters/admin-knowledge.png" capture="Recording planned. Walk through each tab in the Knowledge group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -585,7 +576,7 @@ are stored in Key Vault; otherwise they are stored with the source itself.
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | A synced file is not searchable | The source ran but extraction or indexing failed later. | Check sync state, extraction settings, and Azure AI Search before rerunning. |
-| A reply ends with "Web search returned no results for this reply. The web search service is busy right now." | The search provider stayed over its request limit through the turn's three minutes of waits. | Retry the message after a minute. If it recurs, raise the Foundry agent's model deployment quota or spread heavy search use over time. |
+| Under **What was checked for this answer**, a reply says "Not checked", its web search and "The web search service is busy right now." | The search provider stayed over its request limit through the turn's three minutes of waits. | Retry the message after a minute. If it recurs, raise the Foundry agent's model deployment quota or spread heavy search use over time. |
 | A repeated question still returns the old sources after a change made directly in Azure AI Search | The search result cache is reusing results from before the change, which it cannot detect. | Wait for the cache lifetime to pass. To check the change sooner, rephrase the question, because different wording is a separate cache entry. |
 
 ## Related

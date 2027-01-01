@@ -7,7 +7,7 @@ current_release:
   id: current_release
   label: SimpleChat 1.0.0 Latest Features
   description: Everything released after v0.261.053, consolidated into the SimpleChat 1.0.0 feature set your admins are currently
-    sharing with end users.
+    sharing with end users. Kept current through 1.0.334.
   badge: Current release
   release_version: 1.0.0
   slugs:
@@ -16,14 +16,17 @@ current_release:
   - release-100-recovery
   - release-100-workflows-from-chat
   - release-100-workflow-editor
+  - release-100-workflow-runs
   - release-100-notifications
   - release-100-microsoft-365
+  - release-100-email-and-invites
   - release-100-files
   - release-100-modern-interface
   - release-100-on-your-phone
   - release-100-color-modes
   - release-100-edit-in-place
   - release-100-reply-tools
+  - release-100-voice
   - release-100-context-and-voice
   - release-100-shared-workspaces
   - release-100-chat-links
@@ -32,7 +35,7 @@ current_release_admin:
   id: current_release_admin
   label: Admin-Managed Latest Features
   description: The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance,
-    and rollout guidance for the v1.0.0 feature set.
+    and rollout guidance for the v1.0.0 feature set, kept current through 1.0.334.
   badge: Admin release
   release_version: 1.0.0
   slugs:
@@ -44,6 +47,8 @@ current_release_admin:
   - admin-release-100-control-center
   - admin-release-100-review-center
   - admin-release-100-ai-connections
+  - admin-release-100-token-limits
+  - admin-release-100-voice
   - admin-release-100-chat-links
   - admin-release-100-telemetry
   - admin-release-100-global-agents
@@ -201,13 +206,13 @@ lookup:
     release_label: Admin Release
     release_version: 1.0.0
     image: /images/latest-release/admin_release_100_access_policy.png
-    image_alt: The App Role Requirements list with role values, descriptions and a posture count.
+    image_alt: The App Role Requirements list filtered to the M365User and OrchestrationUser roles, with a count of enforced
+      requirements.
     images:
     - path: /images/latest-release/admin_release_100_access_policy.png
-      alt: The App Role Requirements list with role values, descriptions and a posture count.
+      alt: The App Role Requirements list filtered to the M365User and OrchestrationUser roles, with a count of enforced requirements.
       title: App Role Requirements
-      caption: Each requirement names the app role to assign, what enforcing it restricts and who keeps access when it is
-        off.
+      caption: Filtered to the two new roles, both enforced. Each row names the app role to assign and what it restricts.
       label: App Roles
   admin-release-100-ai-connections:
     title: AI Connections and the Model Catalog
@@ -309,6 +314,17 @@ lookup:
     url: /latest-release/admin-release-100-enterprise-connections/
     release_label: Admin Release
     release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_enterprise_connections.png
+    image_alt: The Microsoft 365 section of Enterprise Connections with Calendar turned on and its operations, sharing and
+      delivery settings.
+    images:
+    - path: /images/latest-release/admin_release_100_enterprise_connections.png
+      alt: The Microsoft 365 section of Enterprise Connections with Calendar turned on and its operations, sharing and delivery
+        settings.
+      title: Microsoft 365 Sources
+      caption: Calendar turned on, with the operations people can use, the longest sharing approval and how invitations are
+        delivered.
+      label: Enterprise Connections
   admin-release-100-global-agents:
     title: Global Agents, Actions and Identities in the Modern Interface
     description: Create, edit, duplicate and publish the organization's global agents and actions on full-page editors with
@@ -365,12 +381,13 @@ lookup:
     release_label: Admin Release
     release_version: 1.0.0
     image: /images/latest-release/admin_release_100_orchestration.png
-    image_alt: The Chat Orchestration settings in Admin Settings, with the on switch and its sections.
+    image_alt: The Chat Orchestration settings in Admin Settings, with the on switch, the app role requirement and plan approval.
     images:
     - path: /images/latest-release/admin_release_100_orchestration.png
-      alt: The Chat Orchestration settings in Admin Settings, with the on switch and its sections.
+      alt: The Chat Orchestration settings in Admin Settings, with the on switch, the app role requirement and plan approval.
       title: Chat Orchestration Settings
-      caption: Chat Orchestration with its approval, capability, limit and planner model sections.
+      caption: Chat Orchestration turned on, with Require OrchestrationUser App Role beneath it and the approval settings
+        below.
       label: Chat Orchestration
   admin-release-100-review-center:
     title: Review Feedback and Approvals in One Place
@@ -438,6 +455,49 @@ lookup:
       caption: Orchestration Harness Telemetry Logging with its automatic turn-off timer and the time it turns off. Cosmos
         Throughput Telemetry Logging has the same timer.
       label: Telemetry
+  admin-release-100-token-limits:
+    title: Give Each User a Token Limit With API Management
+    description: A setup guide shows how to give every user their own token rate and quota, and users see your rate limit
+      message when they reach it.
+    summary: A setup guide shows how to give every user their own token rate and quota, and users see your rate limit message
+      when they reach it.
+    why: This matters because one heavy user or one large workflow can no longer use up the model capacity everyone shares.
+    icon: bi-speedometer2
+    accent: slate
+    url: /latest-release/admin-release-100-token-limits/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_token_limits.png
+    image_alt: The identity header settings under AI Connections, with the switch on, the header name and the identity value.
+    images:
+    - path: /images/latest-release/admin_release_100_token_limits.png
+      alt: The identity header settings under AI Connections, with the switch on, the header name and the identity value.
+      title: Identity Header
+      caption: Send an identity header with model requests, with the header name and the hashed identity it carries.
+      label: Identity Header
+  admin-release-100-voice:
+    title: Set Up Live Dictation and Choose Speech Models
+    description: Test live dictation from Admin Settings, and choose the models that read replies aloud and transcribe dictation
+      from AI Connections.
+    summary: Test live dictation from Admin Settings, and choose the models that read replies aloud and transcribe dictation
+      from AI Connections.
+    why: This matters because you can check voice end to end before anyone relies on it, and choose the voices and models
+      that suit your organization.
+    icon: bi-mic
+    accent: blue
+    url: /latest-release/admin-release-100-voice/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_voice.png
+    image_alt: The voice settings under Audio & Video with voice input and responses on, the spoken replies model and the
+      dictation transcription model.
+    images:
+    - path: /images/latest-release/admin_release_100_voice.png
+      alt: The voice settings under Audio & Video with voice input and responses on, the spoken replies model and the dictation
+        transcription model.
+      title: Voice Settings
+      caption: Voice input and voice responses turned on, with a model choice for spoken replies and one for dictation.
+      label: Voice
   admin-release-100-workflows-from-chat:
     title: Decide How Far Chat Reaches Into Workflows
     description: Separate switches decide whether chat may propose workflows, start saved ones, wait for quick ones, repeat
@@ -1409,14 +1469,14 @@ lookup:
         Use these colors.
       label: Import
   release-100-context-and-voice:
-    title: See Your Context, Talk and Listen
-    description: A context ring shows how much of the model's room a conversation uses, and you can dictate into any Ask AI
-      box and hear replies read aloud.
-    summary: A context ring shows how much of the model's room a conversation uses, and you can dictate into any Ask AI box
-      and hear replies read aloud.
-    why: This matters because you can see when a long conversation is close to its limit, and keep working hands-free when
-      typing is not convenient.
-    icon: bi-mic
+    title: See How Much Context a Conversation Uses
+    description: A ring beside the microphone fills as a conversation grows, so you can see how much of the model's room is
+      in use and what is using it.
+    summary: A ring beside the microphone fills as a conversation grows, so you can see how much of the model's room is in
+      use and what is using it.
+    why: This matters because you can see when a long conversation is close to its limit, and start a new one before it gets
+      there.
+    icon: bi-speedometer
     accent: amber
     url: /latest-release/release-100-context-and-voice/
     release_label: Current Release
@@ -1429,12 +1489,6 @@ lookup:
       title: See What Fills the Context
       caption: 'The context ring opened to the Context tab: tokens in use, free and held back for the reply, by type.'
       label: Context Ring
-    - path: /images/latest-release/release_100_context_and_voice_2.png
-      alt: An Ask AI box with dictated text, a recording meter and timer, and a Read aloud button on the reply above.
-      title: Dictate and Listen
-      caption: Dictating "Make the sky a little warmer." into the image editor's Ask AI box, with the recording meter and
-        Read aloud on the reply above.
-      label: Dictation
   release-100-edit-in-place:
     title: Change Charts, Diagrams and Images Where They Are
     description: Every generated chart, diagram and image has an Edit button, so you can change it in place instead of asking
@@ -1467,6 +1521,37 @@ lookup:
       caption: '"Add a small sailboat on the horizon, in the same watercolor style." Ask AI creates a new version, and the
         earlier one stays in History.'
       label: Image Editor
+  release-100-email-and-invites:
+    title: Emails and Invites Ask for the Details Only You Can Give
+    description: When a recipient or a time is missing, SimpleChat asks for it in one form. It never makes one up.
+    summary: When a recipient or a time is missing, SimpleChat asks for it in one form. It never makes one up.
+    why: This matters because an email or an invite only goes to people you named, at a time you chose.
+    icon: bi-calendar-check
+    accent: slate
+    url: /latest-release/release-100-email-and-invites/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_email_and_invites_1.png
+    image_alt: A form in the conversation asking for a recipient and a meeting time, under the prepared email draft.
+    images:
+    - path: /images/latest-release/release_100_email_and_invites_1.png
+      alt: A form in the conversation asking for a recipient and a meeting time, under the prepared email draft.
+      title: One Form for What Is Missing
+      caption: 'Sample data. The email is ready, and the form asks only for what nobody gave: who it goes to and when the
+        meeting starts.'
+      label: Missing Details
+    - path: /images/latest-release/release_100_email_and_invites_2.png
+      alt: An email card and a meeting card waiting in a conversation, with Email for approval and Meeting for approval listed
+        under You asked for.
+      title: Nothing Goes Until You Approve
+      caption: Sample data. The email and the meeting are listed under You asked for, and each waits on its own card.
+      label: For Approval
+    - path: /images/latest-release/release_100_email_and_invites_3.png
+      alt: The notification panel open from the bell with a Waiting on you notification at the top.
+      title: Waiting on You
+      caption: Sample data. The bell shows a plan that has stopped for your answer, and opening the notification takes you
+        to it.
+      label: Waiting on You
   release-100-files:
     title: Merge, Check and Export Files in Chat
     description: Ask chat to combine spreadsheets or documents into one file, check a PDF for accessibility, or export a table,
@@ -1598,10 +1683,10 @@ lookup:
       label: Dark Mode
   release-100-notifications:
     title: A Notification Bell and Alerts You Can't Miss
-    description: A bell in the navigation rail collects workflow alerts, approval requests, finished replies and processed
-      documents, and urgent workflow alerts can require acknowledgment.
-    summary: A bell in the navigation rail collects workflow alerts, approval requests, finished replies and processed documents,
-      and urgent workflow alerts can require acknowledgment.
+    description: A bell in the navigation rail collects workflow alerts, approval requests, work waiting on you, finished
+      replies and processed documents, and urgent workflow alerts can require acknowledgment.
+    summary: A bell in the navigation rail collects workflow alerts, approval requests, work waiting on you, finished replies
+      and processed documents, and urgent workflow alerts can require acknowledgment.
     why: This matters because the results of background work reach you wherever you are in SimpleChat, and an alert that matters
       cannot slip by unread.
     icon: bi-bell
@@ -1776,38 +1861,106 @@ lookup:
       caption: Sample data. The group directory with roles, member counts, owners, a pending request, and Open, Cancel request
         and Request to join.
       label: Group Directory
+  release-100-voice:
+    title: Dictate Live and Listen Along
+    description: Your words appear in the box as you speak, and replies are read aloud one sentence at a time with the sentence
+      highlighted.
+    summary: Your words appear in the box as you speak, and replies are read aloud one sentence at a time with the sentence
+      highlighted.
+    why: This matters because you can talk through a request, correct it as you go, and follow a long answer by ear.
+    icon: bi-mic
+    accent: orange
+    url: /latest-release/release-100-voice/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_voice_1.png
+    image_alt: The message box during live dictation, with recognized words in dark text, pending words in lighter text and
+      a recording timer.
+    images:
+    - path: /images/latest-release/release_100_voice_1.png
+      alt: The message box during live dictation, with recognized words in dark text, pending words in lighter text and a
+        recording timer.
+      title: Words Appear as You Speak
+      caption: Sample data. Final words are dark, and the words still being recognized are lighter. You can edit while you
+        keep talking.
+      label: Live Dictation
+    - path: /images/latest-release/release_100_voice_2.png
+      alt: A reply with one sentence highlighted while it is read aloud, and the reading controls under it.
+      title: Follow the Sentence Being Read
+      caption: Sample data. A reply being read aloud with the current sentence highlighted, and Pause, Stop and the voice
+        quality on the reply.
+      label: Read Along
+    - path: /images/latest-release/release_100_voice_3.png
+      alt: The voice options menu open above the message box, with Read replies aloud, quality and speed.
+      title: Voice Options Beside the Microphone
+      caption: 'The speaker menu: read replies aloud automatically, choose Natural or Faster, and set the speed.'
+      label: Voice Options
   release-100-workflow-editor:
-    title: Build Workflows in the Flow Editor, With Ask AI
-    description: The modern workflow editor shows a workflow as a flow you can branch and loop, runs it on a calendar schedule,
-      and lets Ask AI change the draft from a plain-language request.
-    summary: The modern workflow editor shows a workflow as a flow you can branch and loop, runs it on a calendar schedule,
-      and lets Ask AI change the draft from a plain-language request.
-    why: This matters because a workflow you can see, branch and review change by change is one you can trust to run on its
-      own.
+    title: Build Workflows by Dragging Boxes, With Ask AI
+    description: The task builder shows a workflow as boxes joined by lines. Drag in tasks, decisions and loops, run it on
+      a calendar schedule, or tell Ask AI what to change.
+    summary: The task builder shows a workflow as boxes joined by lines. Drag in tasks, decisions and loops, run it on a calendar
+      schedule, or tell Ask AI what to change.
+    why: This matters because a workflow you can see, rearrange and review change by change is one you can trust to run on
+      its own.
     icon: bi-diagram-2
     accent: amber
     url: /latest-release/release-100-workflow-editor/
     release_label: Current Release
     release_version: 1.0.0
     image: /images/latest-release/release_100_workflow_editor_1.png
-    image_alt: The workflow editor Flow view with a For each block, an If/else branch and the condition panel.
+    image_alt: The task builder with steps joined by lines from Start to Finish, including a For each loop and a decision
+      with Yes and No paths.
     images:
     - path: /images/latest-release/release_100_workflow_editor_1.png
-      alt: The workflow editor Flow view with a For each block, an If/else branch and the condition panel.
-      title: Branch and Loop in the Flow View
-      caption: A For each loop with an If/else branch in the Flow view, with the condition panel open.
-      label: Flow View
+      alt: The task builder with steps joined by lines from Start to Finish, including a For each loop and a decision with
+        Yes and No paths.
+      title: Build With Boxes and Lines
+      caption: 'Sample data. A vendor payment review in the task builder: a For each reads every payment file, and a decision
+        sends anything that needs attention down its own path.'
+      label: Task Builder
     - path: /images/latest-release/release_100_workflow_editor_2.png
       alt: The workflow trigger set to a weekly Monday 08:00 schedule in the America/New_York time zone.
       title: Run at a Local Time
       caption: 'Weekly on Monday at 08:00, America/New_York: the workflow keeps that local time through daylight saving changes.'
       label: Schedule
     - path: /images/latest-release/release_100_workflow_editor_3.png
-      alt: The workflow editor with the schedule highlighted as an AI change and the Ask AI panel listing the changes it made.
-      title: Ask AI Changes the Draft
-      caption: '"Run this at 7 every weekday, and only alert me when something''s urgent." Ask AI changes the schedule and
-        the alerts, highlights each change and reports "Changed 2 things in the draft."'
+      alt: The task builder with a decision added by Ask AI, and the Ask AI panel listing the changes it made.
+      title: Ask AI Adds a Decision
+      caption: Sample data. "Only summarize when there are new documents." Ask AI adds a decision with the summary on its
+        Yes path, and lists each change so you can undo it.
       label: Ask AI
+  release-100-workflow-runs:
+    title: See a Workflow Run, Step by Step
+    description: A workflow's Runs tab draws each run the way it ran, and says in plain words what every step did.
+    summary: A workflow's Runs tab draws each run the way it ran, and says in plain words what every step did.
+    why: This matters because you can see where a run stopped and why, and fix that step, without reading a log.
+    icon: bi-list-check
+    accent: cyan
+    url: /latest-release/release-100-workflow-runs/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_workflow_runs_1.png
+    image_alt: The Runs tab of a workflow with a stopped run drawn as boxes, and the same steps described in order.
+    images:
+    - path: /images/latest-release/release_100_workflow_runs_1.png
+      alt: The Runs tab of a workflow with a stopped run drawn as boxes, and the same steps described in order.
+      title: See Where a Run Stopped
+      caption: 'Sample data. A run that stopped partway: the finished steps are marked done, the headline names the step that
+        stopped, and the steps after it were not reached.'
+      label: Stopped Run
+    - path: /images/latest-release/release_100_workflow_runs_2.png
+      alt: The Runs tab of a workflow with a finished run, showing the path a decision took and a completed For each.
+      title: See the Path a Decision Took
+      caption: 'Sample data. A finished run: the For each read every payment file, the decision took its Yes path, and the
+        other path was skipped.'
+      label: Finished Run
+    - path: /images/latest-release/release_100_workflow_runs_3.png
+      alt: The task builder with Last run selected, showing the error on the step that stopped and the later steps not reached.
+      title: The Last Run in the Task Builder
+      caption: Sample data. With Last run on, the task builder shows what each box did last time, here with the error on the
+        step that stopped.
+      label: Last Run
   release-100-workflows-from-chat:
     title: Turn a Chat Request Into a Workflow
     description: Ask for something that repeats, such as "every Monday, read my email and tell me what to focus on", and Orchestrate

@@ -3,7 +3,7 @@
 """
 Functional test for starting a new chat in V2 while the open conversation is busy.
 
-Version: 0.261.539
+Version: 1.0.337
 Implemented in: 0.261.226
 
 Clicking New chat while an orchestration turn was planning or running kept the old turn's
@@ -162,20 +162,23 @@ def test_first_message_claims_need_an_unchanged_epoch():
         assert "const epoch = conversationEpoch;" in body, (
             f"{action} must note the epoch before creating the conversation"
         )
-        assert "if (get().activeConversationId === null && conversationEpoch === epoch) {" in body, (
+        # A first message sent again runs in the background, so it never claims the screen.
+        assert re.search(
+            r"if \((?:!resend && )?get\(\)\.activeConversationId === null && conversationEpoch === epoch\) \{", body,
+        ), (
             f"{action} claims the screen whenever the id is still null, which New chat also "
             f"leaves it; the question then takes over the fresh chat"
         )
 
     controller = _read(V2_SRC / "lib" / "orchestrationController.ts")
-    ensure = re.search(r"async function ensureConversation\((.|\n)*?\n\}", controller)
-    assert ensure, "Could not find ensureConversation"
+    ensure = re.search(r"async function createFirstConversation\((.|\n)*?\n\}", controller)
+    assert ensure, "Could not find createFirstConversation"
     body = ensure.group(0)
     assert "const epoch = currentConversationEpoch();" in body, (
-        "ensureConversation must note the epoch before creating the conversation"
+        "createFirstConversation must note the epoch before creating the conversation"
     )
-    assert "if (chat.activeConversationId === null && currentConversationEpoch() === epoch) {" in body, (
-        "ensureConversation claims the screen whenever the id is still null"
+    assert "if (!background && chat.activeConversationId === null && currentConversationEpoch() === epoch) {" in body, (
+        "createFirstConversation claims the screen whenever the id is still null"
     )
 
     print("Conversation-creation claim test passed!")

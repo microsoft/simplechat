@@ -1,0 +1,557 @@
+{
+ "_about": "Run 27 (build 1.0.337) WF-10, WF-05 and TRIB-10, read from the app the same day: the person's 29 saved workflows in the order the old catalog ranked them (newest updated first), and the proposals WF-10 and WF-05 stored. Ids, names, document names and all text are replaced; every length, count, time, schedule and flag is as saved. Every workflow is durable and came from chat.",
+ "limit": 20,
+ "workflows": [
+  {
+   "name_length": 51,
+   "description_length": 210,
+   "schedule": null,
+   "is_enabled": true,
+   "created_at": "2026-12-22T14:43:07+00:00",
+   "updated_at": "2026-12-22T16:46:40+00:00",
+   "documents": 2,
+   "tasks": 3
+  },
+  {
+   "name_length": 34,
+   "description_length": 261,
+   "schedule": {
+    "day_of_month": 1,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T14:12:10+00:00",
+   "updated_at": "2026-12-22T15:41:14.854+00:00",
+   "documents": 19,
+   "tasks": 4,
+   "case": "TRIB-10"
+  },
+  {
+   "name_length": 44,
+   "description_length": 166,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [],
+    "frequency": "weekdays",
+    "kind": "calendar",
+    "time_of_day": "08:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T14:56:16+00:00",
+   "updated_at": "2026-12-22T15:41:14.451+00:00",
+   "documents": 0,
+   "tasks": 1
+  },
+  {
+   "name_length": 35,
+   "description_length": 154,
+   "schedule": {
+    "day_of_month": 1,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "08:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T14:53:35+00:00",
+   "updated_at": "2026-12-22T15:41:14.043+00:00",
+   "documents": 3,
+   "tasks": 2
+  },
+  {
+   "name_length": 42,
+   "description_length": 146,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [
+     "friday"
+    ],
+    "frequency": "weekly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T14:53:31+00:00",
+   "updated_at": "2026-12-22T15:41:13.588+00:00",
+   "documents": 0,
+   "tasks": 1
+  },
+  {
+   "name_length": 63,
+   "description_length": 242,
+   "schedule": {
+    "day_of_month": 15,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T15:30:37+00:00",
+   "updated_at": "2026-12-22T15:41:13.175+00:00",
+   "documents": 2,
+   "tasks": 2
+  },
+  {
+   "name_length": 58,
+   "description_length": 144,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [],
+    "frequency": "weekdays",
+    "kind": "calendar",
+    "time_of_day": "06:30",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T14:46:02+00:00",
+   "updated_at": "2026-12-22T15:41:12.711+00:00",
+   "documents": 0,
+   "tasks": 3
+  },
+  {
+   "name_length": 39,
+   "description_length": 148,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [
+     "monday"
+    ],
+    "frequency": "weekly",
+    "kind": "calendar",
+    "time_of_day": "08:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T14:11:19+00:00",
+   "updated_at": "2026-12-22T15:41:12.240+00:00",
+   "documents": 2,
+   "tasks": 1
+  },
+  {
+   "name_length": 46,
+   "description_length": 130,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [],
+    "frequency": "daily",
+    "kind": "calendar",
+    "time_of_day": "07:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-22T14:43:11+00:00",
+   "updated_at": "2026-12-22T15:41:11+00:00",
+   "documents": 0,
+   "tasks": 1
+  },
+  {
+   "name_length": 42,
+   "description_length": 194,
+   "schedule": null,
+   "is_enabled": true,
+   "created_at": "2026-12-22T14:11:26+00:00",
+   "updated_at": "2026-12-22T14:31:58+00:00",
+   "documents": 2,
+   "tasks": 1,
+   "case": "WF-10"
+  },
+  {
+   "name_length": 71,
+   "description_length": 179,
+   "schedule": {
+    "day_of_month": 15,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-19T19:01:45+00:00",
+   "updated_at": "2026-12-22T14:23:55+00:00",
+   "documents": 2,
+   "tasks": 2,
+   "file_sync": true
+  },
+  {
+   "name_length": 35,
+   "description_length": 101,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [],
+    "frequency": "daily",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": true,
+   "created_at": "2026-12-03T20:26:47+00:00",
+   "updated_at": "2026-12-22T14:07:11+00:00",
+   "documents": 8,
+   "tasks": 1
+  },
+  {
+   "name_length": 30,
+   "description_length": 266,
+   "schedule": {
+    "day_of_month": 1,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "08:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-19T19:32:54+00:00",
+   "updated_at": "2026-12-22T13:58:54+00:00",
+   "documents": 3,
+   "tasks": 2
+  },
+  {
+   "name_length": 33,
+   "description_length": 87,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [
+     "monday"
+    ],
+    "frequency": "weekly",
+    "kind": "calendar",
+    "time_of_day": "12:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": true,
+   "created_at": "2026-11-18T19:46:53+00:00",
+   "updated_at": "2026-12-21T17:00:53+00:00",
+   "documents": 0,
+   "tasks": 1
+  },
+  {
+   "name_length": 39,
+   "description_length": 164,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [
+     "monday"
+    ],
+    "frequency": "weekly",
+    "kind": "calendar",
+    "time_of_day": "08:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-19T19:00:57+00:00",
+   "updated_at": "2026-12-19T20:09:49.513+00:00",
+   "documents": 2,
+   "tasks": 2
+  },
+  {
+   "name_length": 46,
+   "description_length": 117,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [],
+    "frequency": "daily",
+    "kind": "calendar",
+    "time_of_day": "07:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-19T19:17:28+00:00",
+   "updated_at": "2026-12-19T20:09:49.057+00:00",
+   "documents": 0,
+   "tasks": 1
+  },
+  {
+   "name_length": 58,
+   "description_length": 148,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [],
+    "frequency": "weekdays",
+    "kind": "calendar",
+    "time_of_day": "06:30",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-19T19:23:55+00:00",
+   "updated_at": "2026-12-19T20:09:48.659+00:00",
+   "documents": 0,
+   "tasks": 3
+  },
+  {
+   "name_length": 42,
+   "description_length": 85,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [
+     "friday"
+    ],
+    "frequency": "weekly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-19T19:32:50+00:00",
+   "updated_at": "2026-12-19T20:09:48.236+00:00",
+   "documents": 0,
+   "tasks": 1
+  },
+  {
+   "name_length": 43,
+   "description_length": 128,
+   "schedule": {
+    "day_of_month": null,
+    "days_of_week": [],
+    "frequency": "weekdays",
+    "kind": "calendar",
+    "time_of_day": "08:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": false,
+   "created_at": "2026-12-19T19:38:20+00:00",
+   "updated_at": "2026-12-19T20:09:47+00:00",
+   "documents": 0,
+   "tasks": 1
+  },
+  {
+   "name_length": 51,
+   "description_length": 166,
+   "schedule": null,
+   "is_enabled": true,
+   "created_at": "2026-12-19T19:16:08+00:00",
+   "updated_at": "2026-12-19T19:20:59+00:00",
+   "documents": 2,
+   "tasks": 3
+  },
+  {
+   "name_length": 35,
+   "description_length": 155,
+   "schedule": null,
+   "is_enabled": true,
+   "created_at": "2026-12-19T19:00:14+00:00",
+   "updated_at": "2026-12-19T19:11:53+00:00",
+   "documents": 2,
+   "tasks": 2
+  },
+  {
+   "name_length": 53,
+   "description_length": 295,
+   "schedule": null,
+   "is_enabled": true,
+   "created_at": "2026-12-14T12:06:46+00:00",
+   "updated_at": "2026-12-14T12:06:46+00:00",
+   "documents": 10,
+   "tasks": 3
+  },
+  {
+   "name_length": 33,
+   "description_length": 236,
+   "schedule": null,
+   "is_enabled": false,
+   "created_at": "2026-12-12T16:51:23+00:00",
+   "updated_at": "2026-12-13T16:51:24+00:00",
+   "documents": 0,
+   "tasks": 2,
+   "one_time": true
+  },
+  {
+   "name_length": 40,
+   "description_length": 232,
+   "schedule": null,
+   "is_enabled": false,
+   "created_at": "2026-12-12T16:41:50+00:00",
+   "updated_at": "2026-12-13T16:41:51+00:00",
+   "documents": 0,
+   "tasks": 2,
+   "one_time": true
+  },
+  {
+   "name_length": 56,
+   "description_length": 157,
+   "schedule": {
+    "day_of_month": 1,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": true,
+   "created_at": "2026-12-12T16:49:06+00:00",
+   "updated_at": "2026-12-12T16:49:06+00:00",
+   "documents": 11,
+   "tasks": 4
+  },
+  {
+   "name_length": 53,
+   "description_length": 237,
+   "schedule": null,
+   "is_enabled": true,
+   "created_at": "2026-12-11T00:20:26+00:00",
+   "updated_at": "2026-12-11T00:20:26+00:00",
+   "documents": 10,
+   "tasks": 2
+  },
+  {
+   "name_length": 65,
+   "description_length": 267,
+   "schedule": {
+    "day_of_month": 1,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": true,
+   "created_at": "2026-12-10T23:40:04+00:00",
+   "updated_at": "2026-12-10T23:40:04+00:00",
+   "documents": 19,
+   "tasks": 3,
+   "target": "TRIB-10"
+  },
+  {
+   "name_length": 29,
+   "description_length": 191,
+   "schedule": {
+    "day_of_month": 1,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": true,
+   "created_at": "2026-12-10T23:39:58+00:00",
+   "updated_at": "2026-12-10T23:39:58+00:00",
+   "documents": 16,
+   "tasks": 4
+  },
+  {
+   "name_length": 38,
+   "description_length": 138,
+   "schedule": {
+    "day_of_month": 1,
+    "days_of_week": [],
+    "frequency": "monthly",
+    "kind": "calendar",
+    "time_of_day": "09:00",
+    "timezone": "America/New_York"
+   },
+   "is_enabled": true,
+   "created_at": "2026-12-10T23:35:19+00:00",
+   "updated_at": "2026-12-10T23:35:19+00:00",
+   "documents": 16,
+   "tasks": 5
+  }
+ ],
+ "WF-10": {
+  "turn_2_saved_steps": [
+   "action_invoke",
+   "tabular_analyze",
+   "agent_invoke",
+   "compose"
+  ],
+  "turn_2_saved_deliverables": [
+   "answer"
+  ],
+  "turn_1_proposal": {
+   "blueprint": {
+    "name_length": 42,
+    "description_length": 194,
+    "trigger": {
+     "type": "manual"
+    },
+    "run_as": "none",
+    "durable": true,
+    "alerts": {
+     "mode": "failures_only",
+     "severity": "low"
+    },
+    "tasks": [
+     {
+      "title_length": 56,
+      "instructions_length": 1026,
+      "runner": "agent",
+      "documents": 2
+     }
+    ]
+   },
+   "relation": {
+    "kind": "new"
+   },
+   "task_actions": [
+    [
+     "other"
+    ]
+   ]
+  }
+ },
+ "WF-05": {
+  "saved_step_reason": "quota_reached",
+  "quota_used_while_planning": 19,
+  "quota_used_when_the_step_ran": 20,
+  "saved_deliverables": [
+   {
+    "kind": "workflow",
+    "requested": "explicit",
+    "status": "planned"
+   },
+   {
+    "kind": "answer",
+    "requested": "explicit",
+    "status": "planned"
+   }
+  ],
+  "proposal": {
+   "blueprint": {
+    "name_length": 62,
+    "description_length": 220,
+    "trigger": {
+     "type": "calendar",
+     "frequency": "monthly",
+     "day_of_month": 15,
+     "time_of_day": "09:00",
+     "timezone": "America/New_York"
+    },
+    "durable": true,
+    "tasks": [
+     {
+      "title_length": 47,
+      "instructions_length": 365,
+      "runner": "agent",
+      "documents": 0
+     },
+     {
+      "title_length": 43,
+      "instructions_length": 940,
+      "runner": "model",
+      "documents": 2
+     }
+    ]
+   },
+   "task_actions": [
+    [
+     "openapi"
+    ],
+    []
+   ]
+  }
+ },
+ "TRIB-10": {
+  "old_catalog_limit": 20,
+  "target_rank": 27
+ },
+ "_inferred": "WF-05's two counts were not recorded: the saved turn planned the proposal and its step was refused at the limit minutes later."
+}

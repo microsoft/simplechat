@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "Docker Customization"
+title: "Docker customization"
 permalink: /guides/docker-customization/
-menubar: docs_menu
-accent: slate
-eyebrow: "How-To Guide"
 description: "Customize the container image when you need private trust anchors, enterprise TLS compatibility, or pip configuration changes during Docker build."
-hero_icons:
-  - bi-box-seam
-  - bi-shield-lock
-  - bi-tools
-hero_pills:
-  - Container builds only
-  - Private CA support
-  - pip configuration override
-hero_links:
-  - label: "AZD deployment"
-    url: /reference/deploy/azd-cli_deploy/
-    style: primary
-  - label: "Special setup scenarios"
-    url: /deploy/special-scenarios/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/docker_customization/
@@ -37,7 +19,7 @@ Use Docker customization when the default container image is correct for the app
     <article class="latest-release-card">
         <div class="latest-release-card-icon"><i class="bi bi-box-seam"></i></div>
         <h2>Rebuild the image</h2>
-        <p>Changes in the customization folders only take effect after the Simple Chat container image is rebuilt and redeployed.</p>
+        <p>Changes in the customization folders only take effect after the SimpleChat container image is rebuilt and redeployed.</p>
     </article>
     <article class="latest-release-card">
         <div class="latest-release-card-icon"><i class="bi bi-download"></i></div>
@@ -58,7 +40,7 @@ Use Docker customization when the default container image is correct for the app
 
 ## Custom Certificate Authorities
 
-Simple Chat supports adding private, self-signed, or enterprise-issued certificate authorities to the container image during Docker build. This is useful when the app or Semantic Kernel plugins need to make TLS-validated outbound connections to internal HTTPS endpoints that are not signed by a public CA.
+SimpleChat supports adding private, self-signed, or enterprise-issued certificate authorities to the container image during Docker build. This is useful when the app or Semantic Kernel plugins need to make TLS-validated outbound connections to internal HTTPS endpoints that are not signed by a public CA.
 
 Common cases include:
 - Internal HTTPS APIs called by HTTP or OpenAPI-based plugins
@@ -105,7 +87,7 @@ This means outbound TLS checks from the container can trust your added CAs when 
 1. Export the required CA certificate chain from your internal PKI or security team.
 2. Convert or save the certificate files as PEM `.crt` files.
 3. Place the files in `docker-customization/custom-ca-certificates/`.
-4. Rebuild the Simple Chat container image.
+4. Rebuild the SimpleChat container image.
 5. Redeploy the updated container.
 6. Re-test the plugin or outbound integration that previously failed TLS validation.
 
@@ -123,7 +105,7 @@ If you deploy with the repo's container-based Azure deployment flow, ensure the 
 
 ### How this helps plugin and outbound connection scenarios
 
-This customization is intended for container-based deployments where Simple Chat makes outbound TLS connections to services that chain to private trust anchors.
+This customization is intended for container-based deployments where SimpleChat makes outbound TLS connections to services that chain to private trust anchors.
 
 It commonly helps with:
 - HTTP, OpenAPI, and REST-style Semantic Kernel plugins that call internal HTTPS endpoints

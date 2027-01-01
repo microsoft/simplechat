@@ -9,10 +9,14 @@ Retrying a failed ask resends the same request under its submission id: 0.261.20
 Brought back in step with the application in: 1.0.257 (background polls answered by the
 shared stub, the run detail read, one question per reason in a turn, the reasoning
 notice read in the Review drawer, and the web search bound to the answer that reads it)
+The saved messages the chat re-reads once a run ends answered from the backend's store: 1.0.336
 
 The browser's real HTTP requests are forwarded to the actual Flask route test client.
 Unlike the frontend-only suite, no orchestration response is fabricated by the browser
 fixture. Model, source lookup, and Cosmos service boundaries remain deterministic.
+The backend app registers only the orchestration routes, so the conversation's saved
+messages, which the chat reads again once a run ends, are answered from the same message
+store those routes write to, filtered the way `/api/get_messages` filters them.
 The shared browser fixture supports local Chromium and configured Azure Playwright.
 """
 
@@ -21,7 +25,7 @@ import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 import pytest
@@ -43,6 +47,26 @@ from v2_pending_action_stubs import answer_background_poll, unanswered_requests_
 
 
 pytestmark = pytest.mark.ui
+
+
+def saved_messages(backend, conversation_id):
+    """The conversation's messages as `/api/get_messages` returns them, from the backend's store.
+
+    Same order and filters as `api_get_messages` in route_backend_conversations.py: by
+    timestamp, without soft-deleted messages, hidden generated artifacts, or inactive threads.
+    """
+    rows = sorted(
+        (row for row in backend.messages.items.values() if row.get('conversation_id') == conversation_id),
+        key=lambda row: (str(row.get('timestamp') or ''), str(row.get('id') or '')),
+    )
+    shown = []
+    for row in rows:
+        metadata = row.get('metadata') or {}
+        if metadata.get('is_deleted') is True or metadata.get('is_generated_chat_artifact'):
+            continue
+        if (metadata.get('thread_info') or {}).get('active_thread') in (True, None):
+            shown.append(row)
+    return shown
 
 
 @pytest.fixture(params=['legacy', 'terra'])
@@ -95,6 +119,17 @@ def integrated_editor(request, editor_browser, editor_assets):
             return
         if url.path == '/favicon.ico':
             route.fulfill(status=204)
+            return
+        if request.method == 'GET' and url.path == '/api/get_messages':
+            # Once a run has saved its answer, the chat reads the conversation's messages again.
+            # Only the conversation the suite opened is answered; any other is a stray read.
+            conversation_id = parse_qs(url.query).get('conversation_id', [''])[0]
+            if conversation_id != 'conv1':
+                unanswered.append(f'{request.method} {url.path}?{url.query}')
+                route.abort()
+                return
+            requests.append({'path': url.path, 'status': 200, 'body': None})
+            route.fulfill(json={'messages': saved_messages(backend, conversation_id)})
             return
         if not url.path.startswith('/api/v2/orchestration/'):
             # Orchestration requests go to the real routes below. Of the rest, only the chat's
@@ -344,12 +379,19 @@ def test_stale_minimal_is_visibly_adjusted_before_editing_and_running_web_search
     assert current['plan']['inputs']['web'] is True
     expect(dialog.get_by_text(notice).first).to_be_visible()
 
-    dialog.get_by_role('button', name='Run saved revision').click()
-    expect(dialog).to_have_count(0)
-    page.wait_for_function(
-        "() => window.OrchHarness.stores.chat.useChatStore.getState().messages.length === 2",
-    )
+    # Once the run has saved its answer, the chat reads the conversation's messages again.
+    with page.expect_response(lambda response: urlsplit(response.url).path == '/api/get_messages'):
+        dialog.get_by_role('button', name='Run saved revision').click()
+        expect(dialog).to_have_count(0)
     saved = backend.runs.read_item(current['plan']['run_id'], 'conv1')
+    # The thread now shows what was read: the conversation's saved messages, this turn included.
+    shown = [row['id'] for row in saved_messages(backend, 'conv1')]
+    assert {saved['user_message_id'], saved['assistant_message_id']} <= set(shown), shown
+    page.wait_for_function(
+        """(ids) => window.OrchHarness.stores.chat.useChatStore.getState().messages
+            .map((message) => message.id).join() === ids.join()""",
+        arg=shown,
+    )
     assert saved['status'] == 'completed'
     assert backend.web_queries == [task]
     assert all(call['model'] == 'gpt-5.6-luna' for call in backend.provider_attempts)

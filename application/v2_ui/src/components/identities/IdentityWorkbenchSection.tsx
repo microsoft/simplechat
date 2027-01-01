@@ -26,6 +26,7 @@ import {
     draftFromIdentity,
     emptyIdentityDraft,
     identityAuthType,
+    withAllowedAuthType,
     identityCapabilityLabels,
     identityPrincipalText,
     authTypeLabel,
@@ -169,7 +170,10 @@ export function IdentityWorkbenchSection({
             );
             next.capabilities = allowed.length ? allowed : [...identityCapabilities];
         }
-        setDraft(next);
+        // The form opens with a method it offers. A new draft's default (api_key) is not offered
+        // when the workspace feeds only file sync; a saved identity keeps its method whenever the
+        // editor offers it.
+        setDraft(withAllowedAuthType(next, adapter.authTypes));
         setBaseline(identity ? draftFromIdentity(identity) : null);
         setEditingIdentity(identity);
         setDeleted(false);
@@ -249,7 +253,7 @@ export function IdentityWorkbenchSection({
             }
             const freshDraft = draftFromIdentity(current);
             const { draft: rebased, conflicts } = rebaseDraft(baseline, freshDraft, draft, IDENTITY_REBASE_FIELDS);
-            setDraft(rebased);
+            setDraft(withAllowedAuthType(rebased, adapter.authTypes));
             setBaseline(freshDraft);
             setEditingIdentity(current);
             setSaveConflict(false);

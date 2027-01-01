@@ -3,6 +3,7 @@
 Functional UI tests for Classic and V2 Bitbucket action configuration.
 Version: 0.261.450
 Implemented in: 0.261.450
+The V2 readouts are read once they show the change just made: 1.0.336
 
 Real production components exercise repository discovery, fixed branches,
 private token sources, connection links and narrow/mobile layouts.
@@ -115,12 +116,14 @@ def test_v2_bitbucket_discovery_policy_and_oauth_connection(page, width):
         page.get_by_role("checkbox", name="Repository (repo)").check()
         page.get_by_label("Allowed branches", exact=True).select_option("fixed")
         page.get_by_label("Fixed branch", exact=True).fill("main")
+        expect(page.get_by_label("Bitbucket repository configuration")).to_contain_text('"default_branch":"main"')
         content = page.get_by_label("Bitbucket repository configuration").inner_text()
         assert json.loads(content) == [{**REPOSITORY, "branch_mode": "fixed", "default_branch": "main"}]
         page.get_by_label("Bitbucket authentication", exact=True).select_option("bearer_token")
         page.get_by_label("Token credential source", exact=True).select_option("identity")
         expect(page.get_by_label("Token credential source", exact=True)).to_have_value("identity")
         page.get_by_label("Token credential source", exact=True).select_option("personal")
+        expect(page.get_by_label("Action credential requirements")).to_contain_text('"source":"personal"')
         requirements = page.get_by_label("Action credential requirements").inner_text()
         assert json.loads(requirements) == {"version": 1, "slots": {"service": {"source": "personal", "auth_type": "bearer_token"}}}
         expect(page.get_by_label("Read-only token", exact=True)).to_have_count(0)

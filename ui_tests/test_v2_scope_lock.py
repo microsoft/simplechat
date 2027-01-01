@@ -3,6 +3,7 @@
 Browser regressions for locking and unlocking a conversation's workspace scope in the V2 chat.
 Version: 0.261.448
 Implemented in: 0.261.448
+Updated for the current composer (Documents gated on documents_available): 1.0.336
 
 V2 drew a conversation's scope lock in the chat header and gave no way to change it. The lock is
 now a button that opens a dialog, reachable from the header, the conversation details and the
@@ -347,6 +348,8 @@ class Harness(ScopeLockApi):
                 "enable_group_workspaces": True,
                 "enable_public_workspaces": False,
                 "enable_collaborative_conversations": True,
+                # Documents is offered only when the deployment reports it ready.
+                "documents_available": True,
             },
             "settings": {"enforce_workspace_scope_lock": enforce},
         })

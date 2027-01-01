@@ -57,8 +57,8 @@
      "outputs": [],
      "plan_summary": {
       "capabilities_used": [
-       "compose",
-       "workflow_run"
+       "workflow_run",
+       "compose"
       ],
       "intent_summary": "",
       "plan_id": "plan-1",
@@ -75,8 +75,8 @@
       "requires_confirmation": false,
       "retry_step_ids": [],
       "reused_step_ids": [
-       "answer",
-       "run_digest"
+       "run_digest",
+       "answer"
       ],
       "source_run_id": "run-1"
      },

@@ -12,6 +12,7 @@ from typing import Dict, Any, List, Optional
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 from functions_debug import debug_print
 from semantic_kernel_plugins.sql_odbc_utils import (
@@ -366,10 +367,10 @@ class SQLSchemaPlugin(BasePlugin):
                 "database_type": self.database_type,
                 "database": self.database
             })
-            error_result = {
+            error_result = failed_result({
                 "error": error_msg,
                 "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "schema_read_failed",
-            }
+            })
             if isinstance(e, SqlConnectionError):
                 error_result["error_code"] = e.diagnostic.code
             return ResultWithMetadata(

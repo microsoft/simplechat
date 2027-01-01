@@ -1,32 +1,12 @@
 ---
 layout: showcase-page
-title: "Create Custom Pages"
+title: "Create custom pages"
 permalink: /guides/create-custom-pages/
-menubar: docs_menu
-accent: teal
-eyebrow: "Developer How-To"
 description: "Custom Pages developer guidance is maintained in the SimpleChat app so the in-app guide and source documentation stay aligned."
-hero_icons:
-  - bi-window-plus
-  - bi-filetype-html
-  - bi-terminal
-hero_pills:
-  - Static HTML fragments
-  - Static HTML/CSS/JS pages
-  - Python-backed Jinja and API pages
-hero_links:
-  - label: "Canonical Markdown"
-    url: https://github.com/microsoft/simplechat/blob/main/application/single_app/docs/how-to/custom_pages.md
-    style: primary
-  - label: "Feature explanation"
-    url: /admin/appearance/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/custom_pages/
 ---
-
-# Create Custom Pages
 
 The canonical Custom Pages developer guide is maintained inside the application at:
 

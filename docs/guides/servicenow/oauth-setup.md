@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "ServiceNow OAuth 2.0 Setup"
+title: "ServiceNow OAuth 2.0 setup"
 permalink: /guides/servicenow/oauth-setup/
-menubar: docs_menu
-accent: violet
-eyebrow: "How-To Guide"
-description: "Configure OAuth 2.0 bearer-token authentication for ServiceNow actions in Simple Chat using ServiceNow's current inbound integration flow."
-hero_icons: ["bi-key", "bi-shield-lock", "bi-arrow-repeat"]
-hero_pills: ["Bearer token auth", "Integration user + OAuth app credentials", "Production-oriented alternative to Basic Auth"]
-hero_links: [{ label: "ServiceNow integration", url: "/guides/servicenow/integration/", style: "primary" }, { label: "Two-agent setup", url: "/guides/servicenow/two-agent-setup/", style: "secondary" }]
+description: "Configure OAuth 2.0 bearer-token authentication for ServiceNow actions in SimpleChat using ServiceNow's current inbound integration flow."
 section: "Guides"
 redirect_from:
   - /how-to/agents/ServiceNow/servicenow_oauth_setup/
@@ -25,7 +19,7 @@ This guide matters when Basic Auth is not acceptable and you want a cleaner prod
    <article class="latest-release-card">
       <div class="latest-release-card-icon"><i class="bi bi-app-indicator"></i></div>
       <h2>Create the OAuth application</h2>
-      <p>ServiceNow's inbound integration flow generates the client ID and client secret you need before Simple Chat can request bearer tokens.</p>
+      <p>ServiceNow's inbound integration flow generates the client ID and client secret you need before SimpleChat can request bearer tokens.</p>
    </article>
    <article class="latest-release-card">
       <div class="latest-release-card-icon"><i class="bi bi-box-arrow-in-down"></i></div>
@@ -35,7 +29,7 @@ This guide matters when Basic Auth is not acceptable and you want a cleaner prod
    <article class="latest-release-card">
       <div class="latest-release-card-icon"><i class="bi bi-plug"></i></div>
       <h2>Wire it into the action</h2>
-      <p>Once the token exists, the Simple Chat action configuration becomes straightforward: the bearer token is what the OpenAPI action sends on each request.</p>
+      <p>Once the token exists, configuring the action in SimpleChat becomes straightforward: the bearer token is what the OpenAPI action sends on each request.</p>
    </article>
 </section>
 
@@ -48,7 +42,7 @@ This guide matters when Basic Auth is not acceptable and you want a cleaner prod
 **Implemented in version:** 0.237.005
 
 ## Overview
-This guide shows you how to configure OAuth 2.0 bearer token authentication for ServiceNow integration with Simple Chat using the **modern "New Inbound Integration Experience"** method. This is more secure than Basic Auth and recommended for production environments.
+This guide shows you how to configure OAuth 2.0 bearer token authentication for ServiceNow integration with SimpleChat using the **modern "New Inbound Integration Experience"** method. This is more secure than Basic Auth and recommended for production environments.
 
 > **Note:** This guide uses the current ServiceNow OAuth configuration method. The deprecated "Create an OAuth API endpoint for external clients" method is no longer recommended.
 
@@ -58,7 +52,7 @@ This guide shows you how to configure OAuth 2.0 bearer token authentication for 
 - **ServiceNow integration user** with appropriate roles (e.g., `itil`, `incident_manager`)
   - **Best Practice**: Create a dedicated user (e.g., `simplechat_integration`) instead of using a personal account
   - This user's permissions determine what the OAuth token can access
-- Existing Simple Chat ServiceNow action (or create new one)
+- Existing SimpleChat ServiceNow action (or create new one)
 
 ---
 
@@ -85,11 +79,11 @@ Before creating the OAuth application, create a dedicated integration user:
 
 3. **Assign Roles:**
    - Click on the **Roles** tab
-   - Add appropriate roles based on your Simple Chat use case:
+   - Add appropriate roles based on your SimpleChat use case:
      - `itil` - Read access to ITIL tables (incidents, problems, changes)
      - `incident_manager` - Create and update incidents
      - `knowledge` - Read knowledge base articles
-   - **Security Best Practice**: Grant **only the minimum roles** needed for Simple Chat operations
+   - **Security Best Practice**: Grant **only the minimum roles** needed for SimpleChat operations
 
 4. **Activate and Save:**
    - Check the **"Active"** checkbox
@@ -133,7 +127,7 @@ Before creating the OAuth application, create a dedicated integration user:
    **For this POC, select: "OAuth - Resource owner password credential grant"**
    
    > **📋 Why This Grant Type for POC:**
-   > - ✅ **Trusted application scenario**: Simple Chat is a trusted first-party application on your Azure infrastructure
+   > - ✅ **Trusted application scenario**: SimpleChat is a trusted first-party application on your Azure infrastructure
    > - ✅ **User context preserved**: Actions execute with the **integration user's permissions** and audit trail
    >   - Token request requires: **OAuth app credentials** (Client ID/Secret) + **ServiceNow user credentials** (Username/Password)
    >   - ServiceNow issues token **on behalf of that specific user**
@@ -141,7 +135,7 @@ Before creating the OAuth application, create a dedicated integration user:
    >   - Audit logs show the integration user's name, not just "OAuth app"
    > - ✅ **Simple token management**: Easy to obtain and refresh tokens programmatically
    > - ✅ **Development/testing friendly**: Works well for POC without complex OAuth flows
-   > - ✅ **Server-to-server integration**: Simple Chat backend directly requests tokens using credentials
+   > - ✅ **Server-to-server integration**: SimpleChat backend directly requests tokens using credentials
    
    > **⚠️ IMPORTANT - Review Grant Type for Production:**
    > 
@@ -344,7 +338,7 @@ python get_servicenow_token.py
 
 ---
 
-## Part 2: Configure Action in Simple Chat
+## Part 2: Configure Action in SimpleChat
 
 ### Step 1: Navigate to Actions Configuration
 
@@ -388,7 +382,7 @@ In the **Authentication Configuration** section:
 
 3. **Save the Action**
 
-**That's it!** Simple Chat will automatically:
+**That's it!** SimpleChat will automatically:
 - Add `Authorization: Bearer YOUR_TOKEN` header to all requests
 - Handle the token properly for ServiceNow API authentication
 
@@ -399,7 +393,7 @@ In the **Authentication Configuration** section:
 > 1. **Secure Token Storage**: Store the OAuth token in Azure Key Vault rather than directly in the action configuration
 >    - Enables centralized secret management and rotation
 >    - Provides audit logging for secret access
->    - Allows token updates without modifying Simple Chat configuration
+>    - Allows token updates without modifying SimpleChat configuration
 > 
 > 2. **Token Expiration Management**: OAuth tokens have limited lifespans (typically 1-8 hours)
 >    - **Monitor token expiration**: Set up alerts before tokens expire
@@ -413,9 +407,9 @@ In the **Authentication Configuration** section:
 
 ## Part 3: Testing
 
-### Test with Simple Chat Agent
+### Test with SimpleChat Agent
 
-1. **Open Simple Chat** and select your ServiceNow agent
+1. **Open SimpleChat** and select your ServiceNow agent
 2. **Test query:**
    ```
    Show me recent incidents
@@ -446,7 +440,7 @@ OAuth tokens expire. Here are your options:
 - Set calendar reminder before token expires
 - Run `get_servicenow_token.py` script
 - Update Key Vault secret
-- Simple Chat will use new token automatically
+- SimpleChat will use new token automatically
 
 ### Option 2: Automatic Refresh (Advanced)
 Create a scheduled task/Azure Function to refresh tokens:
@@ -556,7 +550,7 @@ Refresh Token Lifespan: 604800 (7 days)
 1. **Complete OAuth setup** in ServiceNow
 2. **Get initial access token** using script or Postman
 3. **Store token in Key Vault** (recommended)
-4. **Update action configuration** in Simple Chat
+4. **Update action configuration** in SimpleChat
 5. **Test with agent** to verify authentication works
 6. **Set up token refresh** strategy (manual or automated)
 

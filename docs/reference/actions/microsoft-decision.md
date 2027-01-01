@@ -8,7 +8,7 @@ audience: user
 
 <!-- action-slug: microsoft-decision -->
 
-## What this action does
+## What it does
 
 Microsoft Decision-1 evaluates bounded decision questions and returns typed answers
 with probabilities. Agents can use it for binary conditions, selecting from a
@@ -18,7 +18,10 @@ It does not generate a written rationale. Any explanation in an agent response i
 the agent's interpretation of the returned decision and must not be presented as
 reasoning supplied by Decision-1.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** a workflow needs a consistent classification, routing, or scoring step with a confidence signal.
+- **Choose something else when** the decision is consequential for a person: don't make it the only decision-maker.
 
 Use this action when a workflow needs a constrained classification, routing, or
 scoring input. It is not a conversational model and does not appear in chat-model
@@ -26,6 +29,21 @@ selection.
 
 Low-confidence results are returned with a review signal. Do not use the action
 as the sole decision-maker for consequential decisions about people.
+
+## Example request
+
+> Is this support request about billing, an outage, or an account change?
+
+## What an admin sets up
+
+- A Microsoft Decision-1 deployment, and its Foundry resource or Decision API endpoint.
+- An API key or the app's managed identity, and an API Management header name if a gateway sits in front.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
+- **Workflow** tasks that route or classify, through an agent that has it.
 
 ## Before you start
 

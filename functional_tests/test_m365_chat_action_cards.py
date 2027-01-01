@@ -1,7 +1,7 @@
 # test_m365_chat_action_cards.py
 """
 Functional integration tests for Microsoft 365 chat action-card transport.
-Version: 0.261.129
+Version: 1.0.336
 Implemented in: 0.261.038
 Date: 2026-09-19
 
@@ -286,7 +286,8 @@ def run_offline_scenarios(*, lifecycle_only=False, emit_ui_transcript=False):
             )
             settings_saved = update_settings(settings)
             require(settings_saved, "Offline settings were not saved through the real settings owner.")
-            stack.enter_context(patch.object(chats, "AzureOpenAI", AzureClient))
+            # The model client is created in functions_model_endpoint_runtime now.
+            stack.enter_context(patch("functions_model_endpoint_runtime.AzureOpenAI", AzureClient))
             stack.enter_context(patch.object(
                 connections.get_m365_connection_service(), "msal_factory", lambda cache, configuration: Msal(),
             ))

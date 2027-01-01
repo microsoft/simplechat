@@ -27,6 +27,7 @@ EXPECTED_CATALOG_QUERY = (
     "SELECT TOP 500 c.id, c.name, c.description, c.trigger_type, c.schedule, c.is_enabled, "
     "c.durable_execution, c.deleting, c.updated_at, c.created_at, c.file_sync, "
     "c.origin.one_time AS one_time, "
+    "c.origin.conversation_id AS origin_conversation_id, "
     "ARRAY(SELECT VALUE r.document_id FROM r IN c.reference_inputs) AS reference_document_ids, "
     "ARRAY(SELECT VALUE t.document_action FROM t IN c.tasks) AS task_document_actions "
     "FROM c WHERE c.user_id = @user_id"
@@ -61,12 +62,15 @@ def catalog_row(saved):
     """The row the catalog query returns for one saved workflow.
 
     A plain column is present only when the saved workflow defines it, as Cosmos leaves an
-    undefined property out of a projection. ``one_time`` comes from ``origin.one_time``.
+    undefined property out of a projection. ``one_time`` comes from ``origin.one_time`` and
+    ``origin_conversation_id`` from ``origin.conversation_id`` (run 26).
     """
     row = {name: deepcopy(saved[name]) for name in PLAIN_COLUMNS if name in saved}
     origin = saved.get("origin")
     if isinstance(origin, dict) and "one_time" in origin:
         row["one_time"] = deepcopy(origin["one_time"])
+    if isinstance(origin, dict) and "conversation_id" in origin:
+        row["origin_conversation_id"] = deepcopy(origin["conversation_id"])
     row["reference_document_ids"] = _members(saved, "reference_inputs", "document_id")
     row["task_document_actions"] = _members(saved, "tasks", "document_action")
     return row

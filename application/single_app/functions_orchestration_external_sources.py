@@ -71,6 +71,8 @@ _GATHER_SOURCES = {
     "agent_invoke": "agent",
     "action_invoke": "action",
 }
+# The steps whose results name an external source, which only the caller's roles can open.
+EXTERNAL_SOURCE_CAPABILITIES = frozenset(_GATHER_SOURCES)
 _REQUIRED_SETTINGS = {
     "web": ("enable_web_search",),
     "url": ("enable_url_access",),

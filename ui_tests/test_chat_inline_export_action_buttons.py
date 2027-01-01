@@ -83,7 +83,7 @@ def test_assistant_inline_export_actions_follow_latest_user_request(playwright):
     try:
         page.goto(f"{BASE_URL}/chats", wait_until="domcontentloaded")
         page.wait_for_selector("#chatbox")
-        page.wait_for_function("() => window.chatMessages && typeof window.chatMessages.extractSuggestedFollowUpPrompts === 'function'")
+        page.wait_for_function("() => window.chatMessages && typeof window.chatMessages.appendMessage === 'function'")
 
         page.evaluate(
             """
@@ -491,7 +491,7 @@ def test_streaming_assistant_reply_hides_export_actions_until_complete(playwrigh
     try:
         page.goto(f"{BASE_URL}/chats", wait_until="domcontentloaded")
         page.wait_for_selector("#chatbox")
-        page.wait_for_function("() => window.chatMessages && typeof window.chatMessages.extractSuggestedFollowUpPrompts === 'function'")
+        page.wait_for_function("() => window.chatMessages && typeof window.chatMessages.appendMessage === 'function'")
 
         page.evaluate(
             """

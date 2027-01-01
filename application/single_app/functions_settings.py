@@ -338,7 +338,6 @@ TABULAR_GENERATION_BACKEND_SETTING_KEYS = {
     'tabular_analyze_parity_rollout_state',
     'tabular_background_handoff_mode',
     'tabular_request_planner_mode',
-    'request_intent_check_mode',
     'enable_tabular_search_shared_preflight',
     'enable_tabular_analyze_durable_preflight',
     'enable_tabular_mixed_deferred_composition_planning',
@@ -482,6 +481,11 @@ RETIRED_SETTING_KEYS = (
     # with the word lists it read a requirement's wording with. Same one-time fingerprint
     # change as above.
     "enable_chat_orchestration_claim_check",
+    # A chat turn's files and background runs come from one typed read of the request on
+    # every turn (from 1.0.332); the off / shadow / active check of keyword nominations is
+    # gone. It was a backend setting with no admin switch. Same one-time fingerprint change
+    # as above.
+    "request_intent_check_mode",
 )
 
 
@@ -1918,9 +1922,6 @@ def get_settings(use_cosmos=False, include_source=False):
         'tabular_analyze_parity_rollout_state': 'active',
         'tabular_background_handoff_mode': 'legacy',
         'tabular_request_planner_mode': 'active',
-        # Keywords nominate file exports and background runs; this decides whether a model
-        # confirms them first. 'off' keeps keyword behavior, 'shadow' only logs the verdict.
-        'request_intent_check_mode': 'active',
         'enable_tabular_search_shared_preflight': True,
         'enable_tabular_analyze_durable_preflight': True,
         'enable_tabular_mixed_deferred_composition_planning': False,
@@ -2311,6 +2312,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_chat_file_uploads': True,
         'enable_conversation_contents_drawer': True,
         'enable_context_usage_display': True,
+        # Follow-up questions and memory suggestions under each answer
+        # (functions_turn_follow_through). Memory suggestions also need Fact Memory.
+        'enable_suggested_follow_ups': True,
+        'enable_memory_suggestions': True,
         'enable_chat_links': True,
         'require_member_of_chat_file_upload_user': False,
         'enforce_workspace_scope_lock': True,

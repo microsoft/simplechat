@@ -8,7 +8,7 @@ generated_from_catalog: true
 
 Current release version for App Role Requirements Read as a Policy: **1.0.0**
 
-Each row names the exact app role value, copyable so it is not retyped wrong in Entra, and states both halves of the decision. A count at the top reads the posture at a glance, the list can be filtered, and a requirement for a feature that is switched off is marked, because it looks like protection and is not. The list is built from a declared registry, so no requirement is left out. Access & Roles, Secrets, Session, Network and Rate Limiting are now complete in the modern interface, section headers say Off, Needs configuration or On, and the Front Door section shows the redirect URIs to register.
+Each row names the exact app role value, copyable so it is not retyped wrong in Entra, and states both halves of the decision. A count at the top reads the posture at a glance, the list can be filtered, and a requirement for a feature that is switched off is marked, because it looks like protection and is not. The list is built from a declared registry, so no requirement is left out. It now includes OrchestrationUser, which narrows Orchestrate, and M365User, which narrows Microsoft 365. Access & Roles, Secrets, Session, Network and Rate Limiting are now complete in the modern interface, section headers say Off, Needs configuration or On, and the Front Door section shows the redirect URIs to register.
 
 ## Why It Matters
 

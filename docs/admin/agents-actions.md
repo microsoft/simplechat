@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Agents & Actions settings"
+title: "Agents and actions settings"
 description: "Agents & Actions controls the Semantic Kernel runtime, agent marketplace presentation, document actions, built-in actions, workspace permissions, orchestration, and inbound MCP."
 section: "Administration"
 audience: admin
@@ -10,20 +10,11 @@ redirect_from:
   - /admin/agents/
 ---
 
-
-# Agents & Actions settings
-
-## What this group controls
-
-Agents & Actions controls the Semantic Kernel runtime, agent marketplace presentation, document actions, built-in actions, workspace permissions, orchestration, and inbound MCP.
-
 ## Why it matters
 
 Agents and actions can call tools, inspect documents, and automate work. Expose only the actions and agent sources that fit your governance model, then verify permissions before users depend on them.
 
 {% include media.html src="admin-settings/agents-actions.png" alt="Screenshot of the Agents & Actions group in Admin Settings." title="Agents & Actions settings" %}
-
-{% include media.html type="video" title="Agents & Actions settings walkthrough" poster="video-posters/admin-agents-actions.png" capture="Recording planned. Walk through each tab in the Agents & Actions group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -34,10 +25,10 @@ Agents and actions can call tools, inspect documents, and automate work. Expose 
 
 ## Agents {#agents}
 
-### Reading the V2 settings cards
+### Reading the Modern interface settings cards
 
-Every V2 settings card now uses the presentation these cards introduced; see
-[Reading V2 Admin Settings]({{ '/admin/' | relative_url }}#reading-v2-admin-settings).
+Every Modern interface settings card now uses the presentation these cards introduced; see
+[Reading Modern interface Admin Settings]({{ '/admin/' | relative_url }}#reading-v2-admin-settings).
 On this page, person and group icons help distinguish the similarly named
 permission controls, and the accent-backed **Enable Agents** row identifies the
 runtime's main switch, with **Workspace Mode** and its global-agent option indented
@@ -49,7 +40,7 @@ fields inside them. At narrow widths or larger text sizes, controls wrap within
 their card. Use the existing save bar to save or discard edits; the visual
 treatment does not change defaults, permissions, or when settings take effect.
 
-This presentation was implemented in **0.261.093** and extended to every V2 section
+This presentation was implemented in **0.261.093** and extended to every Modern interface section
 in **0.261.258**, tracked in `application/single_app/config.py`.
 
 ### Agent Runtime {#agents-config}
@@ -89,7 +80,7 @@ Those switches decide who may use the agents and actions you publish, and they
 keep their value while Enable Agents is off.
 
 **Enable Ask AI in the Agent Editor** and **Enable Ask AI in the Action Editor**
-add an **Ask AI** panel to the V2 agent and action editors, for personal, group
+add an **Ask AI** panel to the Modern interface agent and action editors, for personal, group
 and global agents and actions alike. People describe what they want, and the
 assistant fills in the unsaved draft with highlighted changes they can undo. It
 never saves, never sees or enters keys or other credentials, and only offers
@@ -106,8 +97,8 @@ per-user rate limit.
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Enable Agents | Starts the agent runtime. Gates the Agents catalog page, the global agent and action tables, and every workspace permission in this group. | Off | `enable_semantic_kernel`; capability toggle |
-| Enable Ask AI in the Agent Editor | Shows the Ask AI panel in the V2 agent editor, which fills in an agent's draft from a plain-language request and can draft new actions for it. | On | `enable_agent_ai_assistant`; requires Enable Agents |
-| Enable Ask AI in the Action Editor | Shows the Ask AI panel in the V2 action editor, which fills in an action's type, configuration and sign-in method from a plain-language request. | On | `enable_action_ai_assistant`; requires Enable Agents |
+| Enable Ask AI in the Agent Editor | Shows the Ask AI panel in the Modern interface agent editor, which fills in an agent's draft from a plain-language request and can draft new actions for it. | On | `enable_agent_ai_assistant`; requires Enable Agents |
+| Enable Ask AI in the Action Editor | Shows the Ask AI panel in the Modern interface action editor, which fills in an action's type, configuration and sign-in method from a plain-language request. | On | `enable_action_ai_assistant`; requires Enable Agents |
 | Workspace Mode | Chooses between one shared global set of agents and actions, and a separate collection per user and group. | Off | `per_user_semantic_kernel` |
 | Add Global Agents and Actions to Workspaces | Includes the global set in every workspace collection, so people see both what they built and what you publish. | Off | `merge_global_semantic_kernel_with_workspace`; only applies in Workspace Mode |
 | Orchestration Type | Selects how a chat is routed across agents. Hidden while only one mode is available. | default_agent | `orchestration_type`; saved by the orchestration settings API |
@@ -211,8 +202,8 @@ See [Configure model endpoint identity]({{ '/guides/model-endpoint-identity-setu
 Controls how the Agents catalog page presents itself. That page is served behind
 **Enable Agents**, so none of this applies while agents are off.
 
-These settings apply to both the classic catalogue and the native V2 **Agents**
-page. In V2, the catalogue omits agents blocked by the user's governance policy
+These settings apply to both the classic catalogue and the Modern interface **Agents**
+page. In the Modern interface, the catalogue omits agents blocked by the user's governance policy
 before adding usage rankings or promotions. It does not show restricted-agent
 cards or request-access controls. The instructions setting also redacts
 instructions from `GET /api/v2/agents/catalog`, not just from its details dialog.
@@ -255,6 +246,23 @@ than here; the section links to it.
 
 ## Actions {#actions}
 
+An action is a tool an agent can call, such as a database query, a Microsoft 365
+mailbox, or an API. Actions come in three kinds:
+
+- **Built-in actions** load for every agent unless you turn them off under
+  [Built-in Actions](#core-plugin-toggles).
+- **Configured actions** are created from an action type, at global scope here
+  or in personal and group workspaces when
+  [Workspace Action Permissions](#plugin-feature-toggles) allow it, then
+  attached to agents.
+- **Tools every agent has**, such as asking the person a question, come with
+  the runtime and have no setting.
+
+The [actions catalog]({{ '/reference/actions/' | relative_url }}) lists every
+action type, what each is for, and what you set up for it. Orchestrate, actions,
+and workflows are off by default, so each organization's admins manage their
+own rollout.
+
 ### Microsoft 365 retrieval {#m365-retrieval-configuration}
 
 Choose the file-retrieval provider for all four source-specific Microsoft 365
@@ -282,8 +290,8 @@ agents available when global merging is enabled. Global actions target global
 agents only. Runtime checks do not trust the permissions held by the person who
 originally configured an action.
 
-Classic and V2 both provide focused authoring and attachment controls for
-personal, group, and global agents. In V2 Admin Settings a global Call agent
+The classic and Modern interfaces both provide focused authoring and attachment controls for
+personal, group, and global agents. In Modern interface Admin Settings a global Call agent
 action is an ordinary global action: create it under **Global Actions** with the
 **Call agent** type, which offers only global agents as targets, then attach it in
 a global agent's editor. The separate **Global agent delegation** card was removed
@@ -300,11 +308,11 @@ returned; Comparison reads one baseline document against the others, which is
 what answers questions about what changed between versions.
 
 **Merge** combines the rows of several CSV or Excel files into one table. Since
-**0.261.239**, V2 chat orchestration uses it when someone asks to merge, combine
+**0.261.239**, Modern interface chat orchestration uses it when someone asks to merge, combine
 or append spreadsheets, and the plan delivers the result as a CSV or Excel file.
 Since **0.261.240** it also reconciles files whose columns differ, and the same
 switch and file limit govern **Inspect spreadsheets**, which reads the files'
-headers and samples first. Since **0.261.241**, a V2 workflow task can merge
+headers and samples first. Since **0.261.241**, a Modern interface workflow task can merge
 files too, on a schedule or whenever File Sync brings new files, within the
 workflow limits below. Since **0.261.245**, the same switch and chat file limit
 also govern **Merge documents**, which joins PDFs, Word documents or PowerPoint
@@ -356,9 +364,7 @@ Azure Maps with its own identity, so actions that use it hold no Azure Maps key.
 
 SimpleChat checks that a person can open the conversation before every map
 call, and the browser only ever talks to SimpleChat, which proxies map reads,
-live updates and tiles. See
-[Shared map server design](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/SHARED_MAP_SERVER_DESIGN.md)
-for how it's built.
+live updates and tiles.
 
 #### Settings
 
@@ -589,7 +595,7 @@ request — and never prompts, document content, bearer tokens or secrets.
 | A global agent has no Delete button | It is the default agent, which cannot be deleted. | Make another enabled agent the default, then delete it. |
 | A global agent cannot be saved after another administrator changed it | The editor refuses to overwrite a newer version. | Open the latest version, reapply your change, and save. |
 | A Call agent action lists no personal or group agents | Global actions call global agents only. | Choose a global agent, or create the action in the workspace that owns the target. |
-| The classic page cannot save a new key for a global agent or action whose classic-page key was later replaced in V2 | V2 stores a replaced key under a new Key Vault name and soft-deletes the old one, and Key Vault will not reuse a soft-deleted name. | Enter the new key in V2 Admin Settings, or purge the deleted secret in Key Vault. |
+| The classic page cannot save a new key for a global agent or action whose classic-page key was later replaced in the Modern interface | The Modern interface stores a replaced key under a new Key Vault name and soft-deletes the old one, and Key Vault will not reuse a soft-deleted name. | Enter the new key in the Modern interface Admin Settings, or purge the deleted secret in Key Vault. |
 | A document action ignores the limit you set | The value was outside the supported range and was clamped on save. | Re-open the setting to see the stored value. |
 | An MCP client is refused after the allowlist was updated | Every layer must pass, and a governance policy is still required after the allowlists. | Check the client app id, the tenant, the source, and the governance policy in that order. |
 

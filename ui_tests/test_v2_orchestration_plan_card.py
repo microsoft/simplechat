@@ -3,6 +3,7 @@
 UI test for the V2 chat orchestration plan card: approve, cancel, review, and the timed countdown.
 Version: 0.261.139
 Implemented in: 0.261.085
+Page checks wait for the render they read: 1.0.336
 
 This test drives the REAL OrchestrationPlanCard component (bundled from application/v2_ui/src by
 fixtures/orchestration/harness_entry.tsx) in a headless browser. It seeds the real orchestration
@@ -29,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 import harness_build as hb  # noqa: E402
+from playwright.sync_api import expect  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -133,8 +135,8 @@ def test_approve_runs_the_plan():
         conv, turn = "c-approve", "t1"
         page.evaluate(_SEED_AND_MOUNT, {"conv": conv, "turn": turn, "plan": _plan(), "mockRun": True})
 
-        approve = page.query_selector('#mount-a [aria-label="Approve and run the plan"]')
-        assert approve is not None, "the awaiting card must offer an Approve button"
+        # Waits for the card to render; a timeout means it offered no Approve button.
+        approve = page.wait_for_selector('#mount-a [aria-label="Approve and run the plan"]')
         approve.click()
 
         page.wait_for_function(
@@ -143,6 +145,8 @@ def test_approve_runs_the_plan():
             arg=conv,
             timeout=5000,
         )
+        # The settled card leaves the thread once React renders the settled store.
+        expect(page.locator("#mount-a")).to_have_text("", use_inner_text=True)
 
         state = page.evaluate(
             r"""
@@ -190,8 +194,8 @@ def test_cancel_dismisses_the_plan():
         conv, turn = "c-cancel", "t1"
         page.evaluate(_SEED_AND_MOUNT, {"conv": conv, "turn": turn, "plan": _plan(), "mockRun": False})
 
-        cancel = page.query_selector('#mount-a [aria-label="Cancel this plan"]')
-        assert cancel is not None, "the awaiting card must offer a Cancel button"
+        # Waits for the card to render; a timeout means it offered no Cancel button.
+        cancel = page.wait_for_selector('#mount-a [aria-label="Cancel this plan"]')
         cancel.click()
 
         page.wait_for_function(
@@ -200,6 +204,8 @@ def test_cancel_dismisses_the_plan():
             arg={"conv": conv, "turn": turn},
             timeout=5000,
         )
+        # The card was on screen, so its removal shows the cancelled store has rendered.
+        expect(page.locator('#mount-a [aria-label="Approve and run the plan"]')).to_have_count(0)
 
         result = page.evaluate(
             r"""
@@ -241,8 +247,8 @@ def test_review_opens_the_drawer_in_plan_mode():
         )
         assert before is None, f"the drawer must start closed, saw {before!r}"
 
-        review = page.query_selector('#mount-a [aria-label="Review the plan in the drawer"]')
-        assert review is not None, "the awaiting card must offer a Review button"
+        # Waits for the card to render; a timeout means it offered no Review button.
+        review = page.wait_for_selector('#mount-a [aria-label="Review the plan in the drawer"]')
         review.click()
 
         after = page.evaluate(
@@ -271,8 +277,8 @@ def test_timed_plan_shows_a_countdown():
         timed = _plan(approval={"mode": "timed", "timeout_seconds": 30, "state": "pending"})
         page.evaluate(_SEED_AND_MOUNT, {"conv": conv, "turn": turn, "plan": timed, "mockRun": False})
 
-        timer = page.query_selector('#mount-a [role="timer"]')
-        assert timer is not None, "a timed plan must render a role=timer element"
+        # Waits for the card to render; a timeout means it rendered no role=timer element.
+        timer = page.wait_for_selector('#mount-a [role="timer"]')
         text = timer.inner_text()
         assert "Runs in" in text and text.strip().endswith("s"), f"unexpected timer text {text!r}"
         aria = timer.get_attribute("aria-label") or ""
@@ -300,13 +306,19 @@ def test_timed_plan_runs_itself_on_expiry():
         page.evaluate(_SEED_AND_MOUNT, {"conv": conv, "turn": turn, "plan": timed, "mockRun": True})
 
         # The countdown is shown up front...
-        assert page.query_selector('#mount-a [role="timer"]') is not None, "expected a countdown"
+        page.wait_for_selector('#mount-a [role="timer"]')  # a timeout means no countdown was shown
         # ...and no run has been requested before it lapses.
         assert page.evaluate("() => (window.__runCalls || []).length") == 0
 
         page.wait_for_function(
             "() => (window.__runCalls || []).length > 0",
             timeout=6000,
+        )
+        # The run's terminal frame settles the history entry after the POST is made.
+        page.wait_for_function(
+            "(conv) => ((window.OrchHarness.stores.orchestration.useOrchestrationStore"
+            ".getState().history[conv] || [])[0] || {}).status === 'completed'",
+            arg=conv,
         )
         status = page.evaluate(
             "(conv) => { const h = window.OrchHarness.stores.orchestration.useOrchestrationStore"
@@ -331,6 +343,8 @@ def test_manual_plan_has_no_countdown():
     try:
         conv, turn = "c-manual", "t1"
         page.evaluate(_SEED_AND_MOUNT, {"conv": conv, "turn": turn, "plan": _plan(), "mockRun": False})
+        # The card's Approve button proves it has rendered before checking what it lacks.
+        page.wait_for_selector('#mount-a [aria-label="Approve and run the plan"]')
 
         timer = page.query_selector('#mount-a [role="timer"]')
         assert timer is None, "a manual plan must not render a countdown timer"
@@ -356,6 +370,10 @@ PAGE_TESTS = [
     test_timed_plan_runs_itself_on_expiry,
     test_manual_plan_has_no_countdown,
 ]
+
+# Under pytest these fixtures do what main() does: one harness page, reset before each page
+# check, set as _PAGE for its duration.
+hb.script_page_fixtures(globals())
 
 
 def main():

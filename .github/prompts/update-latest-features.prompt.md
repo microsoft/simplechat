@@ -159,6 +159,18 @@ The v0.260.001 shift is the worked example of this procedure. Its end state was:
 
 Apply the same pattern with the next release numbers when you repeat this.
 
+## Refresh the Current Tier in Place
+
+Use this instead of a tier shift when the current release has shipped more features under the same major release and the list only needs to catch up.
+
+1. Keep the tier: leave `release_version`, the group ids and the collapse ids alone. Say in both current group descriptions which version the list is current through.
+2. Read the release notes from the top down to the version the descriptions name now, and compare each theme with the cards already in the current tier.
+3. Edit a card when a theme extends it. Add a card only for a capability no card covers, using the tier's existing ID prefix.
+4. Never rename an existing card ID, because saved visibility choices are keyed on it. Retitle the card instead.
+5. Replace only the screenshots that no longer match the app. Show made-up data only, and check every image at full size before committing it.
+6. When an image is dropped, delete it from `application/single_app/static/images/features/` and `docs/images/latest-release/`.
+7. Run `python scripts/build_latest_release_docs.py`, update the hardcoded test lists, and record the refresh in the tier's feature document.
+
 ## Test Updates
 
 Update tests that intentionally hardcode catalog placement:

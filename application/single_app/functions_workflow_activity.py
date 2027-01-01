@@ -4,6 +4,7 @@
 
 from datetime import datetime, timezone
 
+from functions_call_outcomes import recorded_outcome
 from functions_workflow_alerts import (
     WORKFLOW_ALERT_AUDIENCE_ORDER,
     WORKFLOW_ALERT_SIZE_ORDER,
@@ -148,6 +149,7 @@ def _build_activity_event(thought, activity_payload):
         'step_index': thought.get('step_index'),
         'step_type': thought.get('step_type'),
         'state': _normalize_status(activity_payload.get('status') or activity_payload.get('state')),
+        'outcome': recorded_outcome(activity_payload),
         'content': thought.get('content'),
         'detail': thought.get('detail'),
         'timestamp': thought.get('timestamp'),
@@ -170,6 +172,7 @@ def _initialize_activity_record(activity_key, thought, activity_payload, order_i
         'detail': detail,
         'kind': _normalize_text(activity_payload.get('kind')) or 'thought',
         'status': status,
+        'outcome': recorded_outcome(activity_payload),
         'lane_key': lane_key,
         'lane_label': lane_label,
         'plugin_name': _normalize_text(activity_payload.get('plugin_name')) or None,
@@ -205,6 +208,9 @@ def _merge_activity_record(record, thought, activity_payload):
         record['detail'] = detail
     if status:
         record['status'] = status
+    outcome = recorded_outcome(activity_payload)
+    if outcome:
+        record['outcome'] = outcome
     if duration_ms is not None:
         record['duration_ms'] = duration_ms
 

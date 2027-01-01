@@ -4,6 +4,8 @@ Real-component regressions for anchored composer picker overlays.
 Version: 0.261.395
 Implemented in: 0.261.327
 Searchable picker focus updated in: 0.261.395
+Updated for the current composer (Documents gated on documents_available; new chats follow the last mode; searchable model picker tab-out): 1.0.336
+The panel checks wait for the panel to settle after a resize or scroll before measuring it: 1.0.336
 
 Production Composer, Dropdown, stores and theme CSS; only HTTP is synthetic.
 Local Chromium by default, Azure Playwright through the shared connection fixture.
@@ -14,7 +16,7 @@ import re
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 
 from test_v2_sidebar_conversation_scroll import mount
 from test_v2_orchestration_approval_persistence import ApprovalApi, mount as mount_approval
@@ -70,7 +72,7 @@ def populate(page):
             content: 'Write a short synthetic summary without variables.',
         }));
         H.stores.bootstrap.useBootstrapStore.setState(state => ({data: {
-            ...state.data, features: {...state.data.features, enable_chat_orchestration: true,
+            ...state.data, features: {...state.data.features, documents_available: true, enable_chat_orchestration: true,
                 enable_web_search: true, enable_deep_source_review: true, enable_image_generation: true},
             catalogs: {models, initial_model_selection: models[0], agents: grouped('Agent'), prompts: grouped('Prompt')},
             orchestration: {enabled: true, capabilities: [], default_approval_mode: 'manual',
@@ -86,10 +88,35 @@ def open_tools(page, width):
             tools.click()
 
 
+# The panel is placed from a resize, scroll or ResizeObserver callback, and React renders that new
+# place a frame or more later: a box read at once can still be the last layout's. Wait for the
+# panel to be closed or inside the viewport's 11 px margin before reading it.
+PANEL_SETTLED = """([width, height]) => {
+    const panel = document.querySelector('.composer-picker-panel');
+    if (!panel) return true;
+    const r = panel.getBoundingClientRect();
+    return r.left >= 11 && r.top >= 11 && r.right <= width - 11 && r.bottom <= height - 11;
+}"""
+
+
+def settle_panel(page, width, height):
+    """Wait until the panel is gone or placed inside the viewport; return whether it settled.
+
+    A panel that never settles is not reported here: the caller's checks then report its box.
+    """
+    try:
+        page.wait_for_function(PANEL_SETTLED, arg=[width, height], timeout=5000)
+    except PlaywrightTimeoutError:
+        # Left to the box checks that follow, which name the edge the panel crosses.
+        return False
+    return True
+
+
 def check_panel(page, width, height):
     panel = page.locator(".composer-picker-panel")
     expect(panel).to_have_count(1)
     expect(panel).to_be_visible()
+    settle_panel(page, width, height)
     box = panel.bounding_box()
     assert box and box["x"] >= 11 and box["y"] >= 11, box
     assert box["x"] + box["width"] <= width - 11, box
@@ -226,7 +253,14 @@ def test_model_reasoning_keyboard_switching_and_disclosure_lifetime(open_page):
     expect(page.locator(".composer-picker-panel")).to_have_count(0)
     expect(page.get_by_role("textbox", name="Message", exact=True)).to_be_focused()
     model.click()
+    # The model picker is searchable, so it opens with focus in its search field: Tab moves on
+    # to its options and keeps it open; Shift+Tab back to the search field, then out past it
+    # (the panel's first stop), closes it.
+    expect(page.get_by_role("searchbox", name="Search models by name or vendor")).to_be_focused()
     page.keyboard.press("Tab")
+    expect(page.locator(".composer-picker-panel")).to_have_count(1)
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Shift+Tab")
     expect(page.locator(".composer-picker-panel")).to_have_count(0)
     model.click()
     page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.setState({activeConversationId: 'conv-01'})")
@@ -254,14 +288,18 @@ def test_scroll_resize_and_modal_layers(open_page):
     if panel.count():
         check_panel(page, 320, 450)
     page.set_viewport_size({"width": 430, "height": 320})
+    # The resize may close the panel or move it: wait for either before deciding which to check.
+    settle_panel(page, 430, 320)
     if panel.count():
         check_panel(page, 430, 320)
     page.keyboard.press("Escape")
     page.set_viewport_size({"width": 393, "height": 852})
     page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.setState({activeConversationId: 'conv-01'})")
-    # A different conversation restores its own mode, defaulting to Orchestrate.
+    # A different conversation with no choice of its own follows the last choice made (Orchestrate
+    # was switched off above), so its controls are inline rather than behind Manual controls.
     open_tools(page, 393)
-    page.get_by_title("Manual controls", exact=True).click()
+    expect(page.get_by_role("button", name="Orchestrate", exact=True)).to_have_attribute("aria-pressed", "false")
+    expect(page.get_by_title("Manual controls", exact=True)).to_have_count(0)
     page.get_by_role("button", name="Agent", exact=True).click()
     # Opening the real details tour dialog moves focus outside and removes the picker.
     page.evaluate("""() => window.OrchHarness.stores.userSettings.useUserSettingsStore.setState({

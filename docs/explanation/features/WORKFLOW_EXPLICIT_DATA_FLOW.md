@@ -113,6 +113,18 @@ and execution resolve the exact source through existing document-access helpers.
 
 Before task execution, the run freezes the complete indexed text of references
 used by its tasks and their source identities. Later uses recheck access even when reusing that frozen content.
+
+From **1.0.318**, a spreadsheet reference (CSV or Excel) is read in full. A
+spreadsheet's indexed text is only its columns and first rows, so the task
+prompt shows it under `preview` with `content: spreadsheet_preview`, and the
+task runs through chat execution with the spreadsheets as its selected
+documents and `tabular_analyze` required, the way chat reads them. Other
+references are unchanged. A task that can't run that way (chat execution
+turned off for it, chat orchestration or spreadsheet analysis unavailable, a
+task that also reports saved records or chooses its documents at run time)
+fails with `workflow_spreadsheet_reference_unreadable` instead of answering
+from the preview. See
+[Workflow spreadsheet reference input fix](../fixes/WORKFLOW_SPREADSHEET_REFERENCE_INPUT_FIX.md).
 Changed sources require a new run. Missing, partially available, or unreadable
 indexed content fails explicitly; no excerpt is presented as the complete
 reference.

@@ -1,6 +1,8 @@
 // chat-action-recovery.js
 // Decisions here apply only before a model or action has run.
 
+import { randomUuid } from './chat-utils.js';
+
 let csrfToken = '';
 let resumeRequest = null;
 let decision = null;
@@ -249,7 +251,7 @@ function askDecision(recovery, body, signal) {
 export async function prepareActionRequest(original, signal) {
     if (!original.agent_info || !original.conversation_id) return original;
     const revision = contextRevision;
-    const body = { ...original, action_recovery_nonce: original.action_recovery_nonce || crypto.randomUUID() };
+    const body = { ...original, action_recovery_nonce: original.action_recovery_nonce || randomUuid() };
     try {
         await initialize(signal);
     } catch (error) {

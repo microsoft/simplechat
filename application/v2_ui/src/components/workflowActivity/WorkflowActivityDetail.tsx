@@ -45,7 +45,7 @@ export function WorkflowActivityDetail({
             </h2>
             {activity ? (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-text-3">
-                    <ActivityStatusBadge status={activity.status || 'completed'} />
+                    <ActivityStatusBadge status={activity.status || 'completed'} outcome={activity.outcome} />
                     {activity.laneLabel ? (
                         <span className="max-w-full min-w-0 [overflow-wrap:anywhere]">{activity.laneLabel}</span>
                     ) : null}

@@ -4,6 +4,8 @@ Real-Composer browser regressions for explicit per-conversation mode choices.
 Version: 0.261.522
 Implemented in: 0.261.341
 Starting mode preference added in: 0.261.522
+Updated for the current composer (Documents gated on documents_available; waits for the remounted
+composer before opening mobile tools; agent sends answer the action preflight): 1.0.336
 
 Most tests here pin the starting mode to Orchestrate, so they test per-conversation
 memory alone. The starting-mode tests at the end cover the account preference.
@@ -47,6 +49,8 @@ class ModeApi(ApprovalApi):
     def __init__(self, assets):
         super().__init__(assets)
         self.bootstrap["user"] = {"id": "mode-user", "display_name": "Mode User"}
+        # Documents is offered only when the deployment reports it ready.
+        self.bootstrap["features"]["documents_available"] = True
         self.creations = []
         self.pending_creations = []
         self.hold_creation = False
@@ -71,6 +75,11 @@ class ModeApi(ApprovalApi):
             self.respond(route, {"success": True})
         elif path == "/logout":
             route.fulfill(status=204)
+        # An agent's message is checked before it is sent: a recovery context, then a health check.
+        elif path == "/api/action-recovery/context":
+            self.respond(route, {"csrf_token": "mode-csrf"})
+        elif path == "/api/chat/action-health" and route.request.method == "POST":
+            self.respond(route, {"state": "ready"})
         else:
             super().handle(route)
 
@@ -185,6 +194,8 @@ def test_off_survives_navigation_reload_and_keyboard_submission(mode_ui, width):
     page.get_by_role("link", name="Leave chat", exact=True).click()
     expect(message_box(page)).to_have_count(0)
     page.get_by_role("link", name="Return to chat", exact=True).click()
+    # The remounted composer must be on screen before its mobile tools can be opened.
+    expect(message_box(page)).to_be_visible()
     assert_mode(page, False)
     assert len(api.chats) == 1 and not api.plans, "remounting never replays a submission"
     send_direct(page, "Direct after navigating back.")

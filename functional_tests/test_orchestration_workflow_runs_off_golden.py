@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.262
+Version: 1.0.333
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -20,6 +20,16 @@ workflow runs existed. It compares, against a committed golden fixture:
 The fixture was captured on the unmodified base (0.261.209, before any workflow run change).
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
+
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
+Every difference is one of these: every saved workflow is listed, newest created first,
+with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
+proposal capability and the typed limit finding with its numbers; and the limit's sentence.
+
+Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
 
 Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
 contract's description of request_resolution.acts_on and acts_on_not_offered.
@@ -160,6 +170,25 @@ Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was di
 line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
   and states that a step using an earlier output's maker reads it or what it was made from.
+
+Recaptured in 1.0.320 (workflow tasks that read the web). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
+  the user gave, in task_actions and runs on the default model.
+- workflow_propose schema: task_actions items gain web_search and url_fetch (maxItems 10).
+- workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
+  web_search where the deployment offers it to orchestration.
+
+Recaptured in 1.0.326 (changing from chat a workflow this conversation created). The capture
+was diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the workflow proposal instructions describe the "revises" relation, the
+  "revisable" and "kind" entry fields and the applied state, in place of "a proposal cannot change
+  an accepted workflow";
+- capability schema: the workflow_propose relation kind enum adds "revises".
+
+Recaptured in 1.0.333 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):
@@ -497,29 +526,19 @@ def _proposal_reasons(payload):
     return (availability["unavailable"].get("workflow_propose"), availability["deliverables"]["workflow"]["reason"])
 
 
-def _with_proposal_reason(payload, reason):
-    payload = deepcopy(payload)
-    availability = payload["capability_availability"]
-    availability["unavailable"]["workflow_propose"] = reason
-    availability["deliverables"]["workflow"]["reason"] = reason
-    return payload
-
-
 def _golden_from(captured):
     """The committed fixture shape: readable, diffable, and exact once re-serialized.
 
-    The shared-conversation payload is stored as the at-the-cap payload plus its own reason,
-    because those two reasons are the only difference between them.
+    From 1.0.377 proposals stay available at the cap, so that request has the ready one's prompt
+    and what the limit refuses.
     """
     ready = captured["planner"]["ready"]
     quota = captured["planner"]["quota_reached"]
     shared = captured["planner"]["shared_conversation"]
-    assert shared["system_prompt"] == quota["system_prompt"]
     quota_payload = json.loads(quota["planner_payload"])
     shared_payload = json.loads(shared["planner_payload"])
     shared_reason = _proposal_reasons(shared_payload)[0]
     assert _proposal_reasons(shared_payload) == (shared_reason, shared_reason)
-    assert _with_proposal_reason(shared_payload, _proposal_reasons(quota_payload)[0]) == quota_payload
     degrade_calls = captured["degrade"]["calls"]
     assert degrade_calls[0] == [
         {"role": "system", "content": ready["system_prompt"]}, {"role": "user", "content": ready["planner_payload"]},
@@ -529,7 +548,8 @@ def _golden_from(captured):
         "contexts": captured["contexts"],
         "system_prompts": {
             "workflow_planning": _lines(ready["system_prompt"]),
-            "without_workflow_planning": _lines(quota["system_prompt"]),
+            "workflow_planning_at_the_limit": _lines(quota["system_prompt"]),
+            "without_workflow_planning": _lines(shared["system_prompt"]),
         },
         "planner": {
             "ready": {
@@ -538,13 +558,13 @@ def _golden_from(captured):
                 "result": ready["result"],
             },
             "quota_reached": {
-                "system_prompt": "without_workflow_planning",
+                "system_prompt": "workflow_planning_at_the_limit",
                 "planner_payload": quota_payload,
                 "result": quota["result"],
             },
             "shared_conversation": {
                 "system_prompt": "without_workflow_planning",
-                "planner_payload_as": "quota_reached",
+                "planner_payload": shared_payload,
                 "proposal_reason": shared_reason,
                 "result": shared["result"],
             },
@@ -590,17 +610,10 @@ def _assert_matches_golden(golden, captured):
         actual = captured["planner"][case_name]
         prompt = "\n".join(golden["system_prompts"][expected["system_prompt"]])
         assert actual["system_prompt"] == prompt, _diff(prompt, actual["system_prompt"], f"{case_name} system prompt")
-        if "planner_payload_as" in expected:
-            base = golden["planner"][expected["planner_payload_as"]]["planner_payload"]
-            payload = json.loads(actual["planner_payload"])
-            reasons = _proposal_reasons(payload)
+        if "proposal_reason" in expected:
+            reasons = _proposal_reasons(json.loads(actual["planner_payload"]))
             assert reasons == (expected["proposal_reason"], expected["proposal_reason"]), reasons
-            actual_content = json.dumps(
-                _with_proposal_reason(payload, _proposal_reasons(base)[0]), **PLANNER_JSON,
-            )
-            _assert_payload(base, actual_content, f"{case_name} planner payload")
-        else:
-            _assert_payload(expected["planner_payload"], actual["planner_payload"], f"{case_name} planner payload")
+        _assert_payload(expected["planner_payload"], actual["planner_payload"], f"{case_name} planner payload")
         _assert_same(expected["result"], actual["result"], f"{case_name} plan")
     calls = captured["degrade"]["calls"]
     first = captured["planner"][golden["degrade"]["first_call_as"]]
@@ -623,12 +636,13 @@ def test_the_fixture_covers_the_cases_that_matter():
     golden = _load_golden()
     contexts = golden["contexts"]
     ready = contexts["ready"]["context"]
-    # The named workflow is the oldest, so the top 20 by update time leaves it out.
+    # The named workflow is the oldest. From 1.0.377 it comes first and every other is listed too.
     names = [entry["name"] for entry in ready["catalog"]["workflows"]]
-    assert len(names) == 20 and "Manual one" not in names
-    assert names[0] == "Contract watcher" and ready["catalog"]["workflows"][0]["durable"] is False
+    assert names[0] == "Manual one" and "Contract watcher" in names
+    assert ready["workflow_counts"] == {"listed": len(names), "total": len(names)} and len(names) == 21
     assert contexts["quota_reached"]["context"]["quota_reached"] is True
-    assert contexts["quota_reached"]["reads"] == ["quota_count"]
+    # From 1.0.377 a user at the limit gets the whole context, so the same reads are made.
+    assert contexts["quota_reached"]["reads"] == contexts["ready"]["reads"]
     assert contexts["quota_unreadable"]["context"]["context_unavailable"] is True
     assert contexts["catalog_unreadable"]["context"]["context_unavailable"] is True
     for case_name in ("shared_conversation", "role_missing", "propose_not_allowlisted", "proposals_off"):
@@ -636,7 +650,7 @@ def test_the_fixture_covers_the_cases_that_matter():
     assert "workflow_planning" in golden["planner"]["ready"]["planner_payload"]
     assert golden["planner"]["shared_conversation"]["proposal_reason"] == "workflow_shared_conversation"
     assert golden["degrade"]["result"]["steps"] == ["compose"]
-    assert golden["resolution"]["quota_reached"]["unavailable"]["workflow_propose"] == "workflow_quota_reached"
+    assert "workflow_propose" in golden["resolution"]["quota_reached"]["capability_ids"]
 
 
 @pytest.mark.parametrize("runs_case", sorted(RUNS_OFF))

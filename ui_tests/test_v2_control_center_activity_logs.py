@@ -4,6 +4,9 @@ Browser coverage for V2 Activity Logs.
 Version: 0.261.296
 Implemented in: 0.261.284
 Redesigned in: 0.261.296
+Updated for the current router: 1.0.336 (URL filter updates run in a router transition,
+so the pill test waits for the reload request and the checked state).
+Request checks after a filter change wait for the request that change sends: 1.0.336
 
 Uses local built assets and intercepted APIs, with the shared Azure Playwright
 connection helper when a workspace is configured. Covers desktop and mobile.
@@ -223,6 +226,7 @@ def test_cross_filters_from_rows_show_names_in_pills(activity_ui):
     page.get_by_role("button", name="Show only Token usage activity").click()
     expect(page).to_have_url(re.compile(r"activity_type=token_usage"))
     expect(page.get_by_role("button", name="Activity: Token usage")).to_be_focused()
+    _eventually(page, lambda: activity_ui.page_queries()[-1].get("activity_type") == ["token_usage"])
     latest = activity_ui.page_queries()[-1]
     assert latest["user_id"] == ["user-1"] and latest["workspace_id"] == ["group-1"]
     assert latest["activity_type"] == ["token_usage"] and "cursor" not in latest
@@ -244,7 +248,7 @@ def test_search_keeps_what_is_typed_while_the_url_updates(activity_ui):
     search.press_sequentially("Admin")
     expect(page).to_have_url(re.compile(r"search=Ada\+Admin"))
     expect(search).to_have_value("Ada Admin")
-    assert activity_ui.page_queries()[-1]["search"] == ["Ada Admin"]
+    _eventually(page, lambda: activity_ui.page_queries()[-1].get("search") == ["Ada Admin"])
     page.get_by_role("button", name="Reset filters").first.click()
     expect(search).to_have_value("")
 
@@ -266,6 +270,7 @@ def test_pickers_offer_filtering_by_the_id_of_something_removed(activity_ui):
     page.get_by_role("option", name=re.compile("Filter by public workspace ID")).click()
     expect(page).to_have_url(re.compile(r"workspace_type=public&workspace_id=pub-77"))
     expect(page.get_by_role("button", name="Public workspace: pub-77")).to_be_visible()
+    _eventually(page, lambda: activity_ui.page_queries()[-1].get("workspace_id") == ["pub-77"])
     latest = activity_ui.page_queries()[-1]
     assert latest["user_id"] == ["user-9"] and latest["workspace_id"] == ["pub-77"]
     page.get_by_role("button", name="Person: user-9").click()
@@ -297,7 +302,11 @@ def test_pills_edit_filters_with_keyboard_pickers(activity_ui):
     page.get_by_role("button", name="Date: Last 30 days").click()
     page.get_by_role("button", name="Last 7 days").click()
     expect(page).to_have_url(re.compile(r"range=7"))
-    assert activity_ui.page_queries()[-1]["start_date"] == [(_today() - timedelta(days=6)).isoformat()]
+    # The URL updates in a router transition, so the reload request can trail it.
+    _eventually(
+        page,
+        lambda: activity_ui.page_queries()[-1]["start_date"] == [(_today() - timedelta(days=6)).isoformat()],
+    )
     page.get_by_role("button", name="Date: Last 7 days").click()
     page.get_by_role("button", name="Custom range").click()
     page.get_by_label("Start date (UTC)").fill("2026-09-10")
@@ -311,8 +320,12 @@ def test_pills_edit_filters_with_keyboard_pickers(activity_ui):
 
     page.get_by_role("button", name="Activity: All").click()
     page.get_by_label("Find an activity type").fill("login")
-    page.get_by_role("checkbox", name=re.compile("User login")).check()
+    # The box is controlled by the URL, which updates in a router transition, so
+    # click it and wait for the checked state rather than check() it synchronously.
+    user_login = page.get_by_role("checkbox", name=re.compile("User login"))
+    user_login.click()
     expect(page).to_have_url(re.compile(r"activity_type=user_login"))
+    expect(user_login).to_be_checked()
     page.keyboard.press("Escape")
     expect(page.get_by_role("button", name="Activity: User login")).to_be_focused()
 
@@ -323,6 +336,7 @@ def test_pills_edit_filters_with_keyboard_pickers(activity_ui):
     expect(page).to_have_url(re.compile(r"model=gpt-4o"))
     # The added pill stays put while the URL catches up, and keeps keyboard focus.
     expect(page.get_by_role("button", name="Model: gpt-4o")).to_be_focused()
+    _eventually(page, lambda: activity_ui.page_queries()[-1].get("model") == ["gpt-4o"])
     latest = activity_ui.page_queries()[-1]
     assert latest["user_id"] == ["user-3"] and latest["model"] == ["gpt-4o"]
 
@@ -342,6 +356,7 @@ def test_deep_links_render_as_named_pills(activity_ui):
     expect(page.get_by_role("button", name="Activity: User login")).to_be_visible()
     expect(page.get_by_role("button", name="Group: Research")).to_be_visible()
     expect(page.get_by_role("button", name="Person: Ada Admin")).to_be_visible()
+    _eventually(page, lambda: activity_ui.page_queries()[-1].get("start_date") == ["2026-10-01"])
     latest = activity_ui.page_queries()[-1]
     assert latest["start_date"] == ["2026-10-01"] and latest["end_date"] == ["2026-10-01"]
     assert latest["workspace_type"] == ["group"] and latest["workspace_id"] == ["group-1"]

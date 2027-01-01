@@ -25,6 +25,7 @@ import logging
 from content_screening.contracts import ScreeningError
 from functions_analysis_access import AnalysisResultUnavailable, analysis_source_snapshot
 from functions_appinsights import log_event
+from functions_call_outcomes import value_for_reader
 from functions_image_proposals import IMAGE_PROPOSAL_PROMPT_MAX_LENGTH
 from functions_mixed_source_orchestration import AUTHORIZATION_STATUS_AUTHORIZED, MixedSourceCancellationError
 from functions_orchestration_checkpoints import orchestration_answer_message_id
@@ -209,7 +210,7 @@ def adapter_generate_image(step, context, *, settings, user_id, emit=None, cance
         reference_request, reference_document_ids = _reference_arguments(arguments, seeds)
         reference_lineage = _reference_lineage(context, reference_document_ids)
         prompt = build_image_prompt(arguments['prompt'], [
-            (name, read_complete_input(reader)) for name, reader in readers.items()
+            (name, value_for_reader(read_complete_input(reader))) for name, reader in readers.items()
         ])
         title = arguments['title'].strip()
         # Chat's output checks apply to this model-written prompt before anything is generated.

@@ -422,10 +422,20 @@ def test_a_check_entered_again_repeats_no_call_that_finished():
     done = Model()
     requirements, _record = _assess(done, saved=saved[-1])
     assert done.calls == [] and [item["status"] for item in requirements.values()] == ["satisfied"] * 3
-    # What was saved for another answer is not used for this one.
+    # What was saved for another answer is not resumed for this one. Its items were listed from the
+    # same request, deliverables and delivered outputs, so they are given, not listed again (check
+    # version 12, gap round speed); its labels and verdicts are not.
     other = Model(labels={"u1": ("general", ["i1"], [])})
-    _assess(other, saved=saved[-1], answer="Another answer.")
-    assert other.calls[0][0] == "completeness_claim_items"
+    _requirements, other_record = _assess(other, saved=saved[-1], answer="Another answer.")
+    assert other.calls[0][0] == "completeness_claim_labels"
+    assert other_record["counts"]["reused_item_count"] == len(saved[-1]["items"])
+    # Another request is another scope: its items are listed.
+    asked_otherwise = Model(labels={"u1": ("general", ["i1"], [])})
+    _assess(
+        asked_otherwise, saved=saved[-1], answer="Another answer.",
+        instruction={**INSTRUCTION, "approved_request": "When does the lease end?"},
+    )
+    assert asked_otherwise.calls[0][0] == "completeness_claim_items"
     # A record saved by an earlier version of the check is neither resumed nor carried.
     earlier = {**saved[-1], "version": 2}
     assert claims._prior_of(earlier) is None

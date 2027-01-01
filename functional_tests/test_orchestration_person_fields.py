@@ -2,7 +2,7 @@
 # test_orchestration_person_fields.py
 """
 Functional test for the fields of an email or invite that only a person gives, as a plan states them.
-Version: 1.0.269
+Version: 1.0.325
 Implemented in: 1.0.268
 
 This test ensures, through the real planner loop on the scrubbed turns of TRE-15 and OIG-10 in
@@ -10,7 +10,10 @@ run 25 (run25_person_fields.json), that the planner is told which fields a perso
 plan which names an email or an invite and does not say where its fields come from is returned
 with every one of them; that a plan which states ``ask`` is accepted; that no answer of the
 planner ends the turn, whatever it states; and that the values, forms and notes built from the
-statement are exact. The model is the only stub.
+statement are exact. Also, from 1.0.325, that an invite to others which goes out by itself has
+its times confirmed in the form, filled in with what the plan read; and that a local agent's
+operate step states the emails and invites it makes, held as ones nobody sees first. The model is
+the only stub.
 """
 
 import importlib
@@ -582,6 +585,140 @@ def test_steps_that_ask_run_after_the_others_and_keep_their_place():
     none_wait = fields.execution_order(steps, lambda step: False)
     assert [(index, step["step_id"]) for index, step in order] == [(0, "a"), (3, "d"), (1, "b"), (2, "c")]
     assert none_wait == list(enumerate(steps))
+
+
+# --- an invite's times, where nobody sees it first (from 1.0.325) -------------------------------
+
+START, END = "2026-12-18T10:00", "2026-12-18T10:30"
+WORDS = fields.PersonWords([f"Book a review with {BOB} on 2026-12-18 from 10:00 to 10:30."])
+
+
+def meeting(*people, flag=None):
+    entries = [
+        stated("create_calendar_invite", "start_datetime", "request", value=START),
+        stated("create_calendar_invite", "end_datetime", "request", value=END),
+    ]
+    if people:
+        entries.append(stated("create_calendar_invite", "attendee_emails", "request", value=list(people)))
+    if flag is not None:
+        entries.append(stated("create_calendar_invite", "include_group_members", "request", value=flag))
+    return entries
+
+
+def settled_times(entries, mode, answers=()):
+    plan = plan_for("TRE-15", {"mail": EVERY_ASK["mail"], "meeting": entries})
+    for step in plan["steps"]:
+        if "person_fields" in step:
+            step["person_fields"] = fields.normalize_person_fields(step["person_fields"])
+    fields.settle_person_fields(plan, offered(mode=mode), answers, words=WORDS)
+    step = next(step for step in plan["steps"] if step["step_id"] == "meeting")
+    return step, {
+        entry["field"]: entry for entry in step["person_fields"] if entry["field"] in ("start_datetime", "end_datetime")
+    }
+
+
+@pytest.mark.parametrize("mode", AUTOMATIC)
+@pytest.mark.parametrize("others", [[BOB], [], True], ids=["a person", "group only", "both"])
+def test_an_invite_to_others_that_goes_out_by_itself_has_its_times_confirmed(mode, others):
+    entries = meeting(*others) if isinstance(others, list) and others else meeting(
+        *([BOB] if others is True else []), flag=True,
+    )
+    step, times = settled_times(entries, mode)
+    assert {entry["origin"] for entry in times.values()} == {"ask"}
+    assert (times["start_datetime"]["proposed"], times["end_datetime"]["proposed"]) == (START, END)
+    question, _points = fields.form_question(fields.asked_points(step), modes={"create_calendar_invite": mode})
+    properties = {item["title"]: item for item in question["requested_schema"]["properties"].values()}
+    start = properties["When does the event start?"]
+    assert start["default"] == START and "Filled in with the time the plan read" in start["description"]
+
+
+@pytest.mark.parametrize("mode, entries", [
+    ("draft_manual", meeting(BOB)), ("auto_send", meeting()), ("auto_send", meeting(fields.SELF)),
+    ("auto_send", meeting(flag=False)),
+], ids=["a card", "own calendar", "only the person", "group not invited"])
+def test_an_invite_someone_sees_first_or_for_the_persons_own_calendar_keeps_its_times(mode, entries):
+    _step, times = settled_times(entries, mode)
+    assert [(entry["origin"], entry["value"]) for entry in times.values()] == [("request", START), ("request", END)]
+
+
+def test_a_confirmed_time_is_used_once_the_person_answered_for_that_invite():
+    answers = [
+        {"function": "create_calendar_invite", "field": "start_datetime", "item": 1, "value": "2026-12-18T11:00"},
+        {"function": "create_calendar_invite", "field": "end_datetime", "item": 1, "value": "2026-12-18T11:30"},
+    ]
+    _step, times = settled_times(meeting(BOB), "auto_send", answers)
+    assert [(entry["origin"], entry["value"]) for entry in times.values()] == [
+        ("answer", "2026-12-18T11:00"), ("answer", "2026-12-18T11:30"),
+    ]
+
+
+def test_a_planner_cannot_fill_in_the_form_itself():
+    entry = stated("create_calendar_invite", "start_datetime", "ask", proposed="2030-01-01T09:00")
+    assert fields.normalize_person_fields([entry])[0]["proposed"] == "2030-01-01T09:00"
+    plan = plan_for("TRE-15", {"mail": EVERY_ASK["mail"], "meeting": [
+        entry, stated("create_calendar_invite", "end_datetime", "ask"),
+    ]})
+    fields.settle_person_fields(plan, offered(mode="auto_send"))
+    assert all("proposed" not in entry for entry in entries_of(plan, "meeting"))
+
+
+@pytest.mark.parametrize("value, proposed", [
+    ("2026-12-18T10:00", "2026-12-18T10:00"), ("2026-12-18T10:00:00", "2026-12-18T10:00"),
+    ("2026-12-18T10:00:30", None), ("2026-12-18T10:00:00+00:00", None), ("tomorrow", None),
+])
+def test_only_a_time_the_form_shows_as_it_is_is_filled_in(value, proposed):
+    assert fields.form_moment(value) == proposed
+
+
+# --- an agent's step states what it sends (from 1.0.325) ----------------------------------------
+
+def agent_step(entries=None, intent="operate"):
+    step = {
+        "step_id": "agent", "capability_id": "agent_invoke", "title": "Agent",
+        "arguments": {"agent_name": "mail_agent", "task": "Send it.", "execution_intent": intent},
+    }
+    if entries is not None:
+        step["person_fields"] = entries
+    return step
+
+
+def test_an_agent_that_may_send_is_shown_its_fields_and_its_step_states_them():
+    registry = importlib.import_module("functions_orchestration_registry")
+    agents = [
+        {"name": "mail_agent", "agent_type": "local", "actions_to_load": ["mail"]},
+        {"name": "reader", "agent_type": "local", "actions_to_load": []},
+        {"name": "remote", "agent_type": "aifoundry", "actions_to_load": ["mail"]},
+    ]
+    projected = {agent["name"]: agent for agent in registry.build_agent_planner_projection(agents)}
+    assert set(projected["mail_agent"]["may_send"]) == {"send_mail", "create_calendar_invite"}
+    assert "may_send" not in projected["reader"] and "may_send" not in projected["remote"]
+    actions = fields.agent_send_entries(list(projected.values()))
+    assert set(fields.step_functions(agent_step([]), actions)) >= {"send_mail", "create_calendar_invite"}
+    assert fields.step_functions(agent_step([], "gather"), actions) == {}
+    schema = importlib.import_module("functions_orchestration_schema")
+    assert schema._person_fields({"person_fields": [stated("send_mail", "to_recipients")]}, "agent_invoke")
+
+
+def test_an_agents_emails_are_held_as_ones_nobody_sees_first():
+    actions = fields.agent_send_entries([{"name": "mail_agent", "may_send": fields.agent_may_send()}])
+    plan = {"steps": [agent_step([stated("send_mail", "to_recipients", "found", source="directory", value="Ada")])]}
+    assert fields.RULE_SOURCE_NOT_ALLOWED in fields.person_field_findings(plan, actions)
+
+
+def test_an_agents_own_actions_decide_its_modes_and_one_that_sends_by_itself_wins():
+    capabilities = [
+        {"function_name": "send_mail", "delivery_mode": "draft_manual"},
+        {"function_name": "send_mail", "delivery_mode": "auto_send"},
+        {"function_name": "create_calendar_invite", "delivery_mode": "draft_manual"},
+    ]
+    modes = fields.step_functions(agent_step([]), [fields.agent_send_entry("mail_agent", capabilities)])
+    assert (modes["send_mail"], modes["create_calendar_invite"]) == ("auto_send", "draft_manual")
+
+
+def test_a_remote_agents_step_is_said_to_be_unchecked():
+    assert fields.unchecked_note([{"step_id": "a"}]) == ""
+    note = fields.unchecked_note([{"step_id": "a", fields.REMOTE_UNCHECKED: True}])
+    assert note.startswith("Not checked:") and "people, dates and times" in note
 
 
 if __name__ == "__main__":

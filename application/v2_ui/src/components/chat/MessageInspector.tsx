@@ -8,12 +8,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import {
     Braces,
+    CircleCheck,
+    CircleX,
     Cloud,
     ExternalLink,
     FileText,
     Globe,
     Loader2,
     MessageSquare,
+    SearchX,
     Tags,
     TriangleAlert,
     X,
@@ -37,6 +40,7 @@ import type { ChatMessage, Json, SavedAnalysisDescriptor } from '../../lib/types
 import { analysisUnavailableMessage, readSavedAnalyses } from '../../lib/savedAnalysis';
 import { AnalysisResult } from './AnalysisResult';
 import { buildToolResultView, type RowMode } from '../../lib/agentCitationRows';
+import { toolCallOutcomeView, type ToolCallOutcomeView } from '../../lib/toolCallOutcome';
 import { GlassButton } from '../ui/primitives';
 import { M365KindIcon, M365OpenLink } from './M365CitationChip';
 import { normalizePersistedThought, ThoughtsList } from './ThoughtsList';
@@ -368,10 +372,7 @@ function ToolCallBody({ tool }: { tool: MessageSources['tools'][number] }) {
 
     return (
         <>
-            <p className={clsx('mt-1.5', tool.success === false ? 'text-warn' : 'text-text-3')}>
-                {tool.success === false ? 'Tool call failed'
-                    : tool.success === true ? 'Tool call succeeded' : 'Outcome not recorded'}
-            </p>
+            <ToolCallOutcomeLine view={toolCallOutcomeView(tool)} />
             {error && (
                 <div className="mt-1.5">
                     <span className="text-text-3">Error</span>
@@ -414,6 +415,24 @@ function ToolCallBody({ tool }: { tool: MessageSources['tools'][number] }) {
                 </div>
             )}
         </>
+    );
+}
+
+const OUTCOME_ICON = { returned: CircleCheck, not_found: SearchX, failed: CircleX, unrecorded: null };
+
+/** What the call came to: words beside a glyph, so the state is never carried by colour alone. */
+function ToolCallOutcomeLine({ view }: { view: ToolCallOutcomeView }) {
+    const Icon = OUTCOME_ICON[view.outcome];
+    return (
+        <div className="mt-1.5" data-testid="v2-tool-call-outcome" data-outcome={view.outcome}>
+            <p className={clsx('flex items-center gap-1', view.tone === 'warn' ? 'text-warn' : 'text-text-3')}>
+                {Icon && (
+                    <Icon size={12} aria-hidden="true" className={clsx('shrink-0', view.tone === 'ok' && 'text-ok')} />
+                )}
+                <span>{view.label}</span>
+            </p>
+            {view.description && <p className="mt-0.5 text-text-3">{view.description}</p>}
+        </div>
     );
 }
 
