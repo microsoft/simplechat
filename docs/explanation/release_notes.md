@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.430)**
+
+#### Bug Fixes
+
+*   **The Share Panel Browser Test No Longer Depends On Timing**
+    *   On a phone-sized screen, choosing **Share** in the navigation opens the participants panel, and the navigation then closes and hands the focus back to the button that opened it. The test focused the panel's search box and checked it, and failed whenever its focus came before that hand-back. It now waits for the hand-back first.
+    *   Only the test changed. The application behaves as it did in 1.0.428.
+    *   (Ref: `test_v2_orchestration_planning_retry.py`, `Sidebar.tsx`, `SHARE_PANEL_FOCUS_TEST_FIX.md`)
+
 ### **(v1.0.428)**
 
 #### Bug Fixes
