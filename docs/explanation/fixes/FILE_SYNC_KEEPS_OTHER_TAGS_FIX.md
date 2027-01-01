@@ -1,6 +1,6 @@
 # File Sync keeps tags it didn't add
 
-Fixed in version: 1.0.492
+Fixed in version: 1.0.496
 
 Related issue: microsoft/simplechat#2040
 

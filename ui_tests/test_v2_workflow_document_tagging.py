@@ -1,8 +1,8 @@
 # test_v2_workflow_document_tagging.py
 """
 UI tests for a workflow task that tags documents: setting it up, trying it, and reading what a run did.
-Version: 1.0.492
-Implemented in: 1.0.492
+Version: 1.0.498
+Implemented in: 1.0.498
 
 These tests drive the real V2 bundle against the closed workflow API fixture. No model or document is contacted,
 and the saved payloads are inspected. Build the V2 application first (npm run build in application/v2_ui).

@@ -5,8 +5,8 @@
 A workflow task can read documents and add the tags that fit, following rules its author writes. With a
 schedule and **Since the last successful run**, it sorts new documents as they arrive.
 
-**Implemented in version: 1.0.492**, in the React interface. [Create a workflow](../../guides/create-a-workflow.md)
-has the steps for authors.
+**Implemented in version: 1.0.497** (the server) and **1.0.498** (the editor and the result screen), in the React
+interface. [Create a workflow](../../guides/create-a-workflow.md) has the steps for authors.
 
 Dependencies: the task's document selection
 ([Per-task rolling document selection](WORKFLOW_DOCUMENT_SELECTION.md)), the shared tag save

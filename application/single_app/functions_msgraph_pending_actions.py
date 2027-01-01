@@ -528,6 +528,22 @@ def get_chat_pending_action_cards(
     ]
 
 
+def open_pending_action_ids(viewer_user_id, conversation_id, action_ids, *, request_id=None):
+    """Which of these actions still have a button on their card for this viewer, read now.
+
+    The buttons are the ones ``sanitize_msgraph_pending_action_for_client`` gives the card.
+    """
+    action_ids = list(action_ids or [])
+    return [
+        card["id"]
+        for offset in range(0, len(action_ids), 100)
+        for card in get_chat_pending_action_cards(
+            viewer_user_id, conversation_id, request_id=request_id, action_ids=action_ids[offset:offset + 100],
+        )
+        if card["can_approve"] or card["can_send_now"] or card["can_edit"] or card["can_cancel"]
+    ]
+
+
 def hydrate_m365_pending_action_cards(messages, viewer_user_id, conversation_id):
     """Resolve message references with current viewer access, never saved controls."""
     projected = []

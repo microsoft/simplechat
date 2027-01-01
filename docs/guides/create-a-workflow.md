@@ -953,7 +953,7 @@ Group workflow tasks can select only their own group workspace.
 
 ### Tag documents automatically
 
-From **1.0.492**, a task can add tags to documents for you, following rules you
+From **1.0.498**, a task can add tags to documents for you, following rules you
 write. Run it every day with **Since the last successful run**, and new documents
 are sorted as they arrive. Your administrator has to allow it first.
 

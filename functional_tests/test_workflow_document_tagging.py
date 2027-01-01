@@ -2,8 +2,8 @@
 # test_workflow_document_tagging.py
 """
 Functional test for the workflow task that tags documents.
-Version: 1.0.492
-Implemented in: 1.0.492
+Version: 1.0.497
+Implemented in: 1.0.497
 
 This test ensures that a tagging task adds only tags its author chose, that an answer the code can't use goes
 back to the model once and then counts as failed, that documents are worked through oldest first in batches

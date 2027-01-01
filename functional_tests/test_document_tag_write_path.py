@@ -2,8 +2,8 @@
 # test_document_tag_write_path.py
 """
 Functional tests for the one way tags are saved on documents, and for File Sync keeping other tags.
-Version: 1.0.492
-Implemented in: 1.0.492
+Version: 1.0.496
+Implemented in: 1.0.496
 
 This test ensures that a tag change that loses to another write is applied to the newer copy, in
 personal, group and public workspaces; that File Sync removes only tags it is recorded as having added

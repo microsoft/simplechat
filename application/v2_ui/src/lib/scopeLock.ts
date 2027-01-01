@@ -25,6 +25,7 @@
 // `stores/scopeLockStore.ts`, and the split is what lets the optimistic write and its rollback be
 // tested without a DOM or a server.
 
+import { scopeContextItem, type ContextItem } from './chatContext';
 import { scopeLockState, type ScopeLockState } from './conversationBadges';
 import { readContexts } from './conversationDetails';
 import { isCollaborative, type ConversationMetadata, type WorkspaceRef } from './types';
@@ -154,6 +155,21 @@ export function readScopeLockWorkspaces(
         workspaces.push({ kind, id, name: workspaceName(kind, id, named, directory) });
     }
     return workspaces;
+}
+
+/**
+ * The workspaces a locked conversation searches when it searches all documents, as sources to name in a
+ * planned message. Empty when it isn't locked.
+ *
+ * A planned message searches again at each step, so it has to say what it was held to. The server checks
+ * each name against the lock and the person's access.
+ */
+export function lockedSources(
+    metadata: ConversationMetadata | null | undefined,
+    directory?: WorkspaceDirectory,
+): ContextItem[] {
+    if (scopeLockState(metadata) !== 'locked') return [];
+    return readScopeLockWorkspaces(metadata, directory).map(({ kind, id, name }) => scopeContextItem({ kind, id: id || null, name }));
 }
 
 /**
