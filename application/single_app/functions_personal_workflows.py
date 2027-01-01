@@ -43,6 +43,7 @@ from functions_personal_agents import get_personal_agents
 from functions_m365_enterprise import normalize_m365_task_sources, require_m365_sources_enabled
 from functions_m365_workflow_binding import normalize_workflow_run_as
 from functions_settings import get_settings, get_user_settings, normalize_model_endpoints
+from functions_workflow_tagging_policy import TaggingContractError, tagging_tasks
 from functions_workflow_alerts import normalize_workflow_alert_settings
 from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_chat_delivery import delivery_log, merge_stored_run_fields, needs_guarded_run_save
@@ -389,10 +390,10 @@ def _require_changed_file_merge_trigger(action_payload, allow_empty_file_sync_ta
 
 
 def _normalize_merge_errors_for_save(normalize):
-    """Run a document action normalizer, showing a Merge action's reviewed reason as written."""
+    """Run a document action normalizer, showing a Merge or Tag action's reviewed reason as written."""
     try:
         return normalize()
-    except MergeActionError as exc:
+    except (MergeActionError, TaggingContractError) as exc:
         raise WorkflowPublicValidationError(str(exc)) from exc
 
 
@@ -418,7 +419,7 @@ def _normalize_document_action_config(workflow_data, existing_workflow=None, all
                     DOCUMENT_ACTION_CONTEXT_WORKFLOW,
                     settings=settings,
                 ),
-                allowed_action_types=get_enabled_document_action_types(settings=settings, include_merge=True),
+                allowed_action_types=get_enabled_document_action_types(settings=settings, include_merge=True, include_tag=True),
             )
             normalized_action['document_ids'] = []
             return normalized_action
@@ -431,7 +432,7 @@ def _normalize_document_action_config(workflow_data, existing_workflow=None, all
             DOCUMENT_ACTION_CONTEXT_WORKFLOW,
             settings=settings,
         ),
-        allowed_action_types=get_enabled_document_action_types(settings=settings, include_merge=True),
+        allowed_action_types=get_enabled_document_action_types(settings=settings, include_merge=True, include_tag=True),
     ))
 
 
@@ -445,7 +446,7 @@ def _normalize_task_document_action_config(action_payload, allow_empty_file_sync
         DOCUMENT_ACTION_CONTEXT_WORKFLOW,
         settings=source_settings,
     )
-    allowed_action_types = get_enabled_document_action_types(settings=source_settings, include_merge=True)
+    allowed_action_types = get_enabled_document_action_types(settings=source_settings, include_merge=True, include_tag=True)
     if action_payload.get('target_mode') == 'current_item':
         if (
             not allow_current_item or action_payload.get('type') != DOCUMENT_ACTION_TYPE_ANALYZE
@@ -1252,6 +1253,14 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
                 workflow_data.get(field, (existing_workflow or {}).get(field)), 'Deep research authorization',
             ) if workflow['deep_research_authorized'] else ''
     normalize_workflow_run_as(workflow, workflow_data, existing_workflow)
+    if tagging_tasks(workflow):
+        # Loads the document services, which no other workflow needs to be saved.
+        from functions_workflow_tagging_access import check_tagging_workflow
+
+        try:
+            check_tagging_workflow(workflow, actor_user_id=modifying_user_id, existing_workflow=existing_workflow)
+        except TaggingContractError as error:
+            raise WorkflowPublicValidationError(error.public_message) from error
     if workflow.get('definition_version') == 3:
         from functions_workflow_loop_runners import validate_workflow_loop_runners
 

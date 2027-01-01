@@ -32,6 +32,7 @@ from functions_group import assert_group_role, get_group_model_endpoints
 from functions_group_agents import get_group_agents
 # Defined in the pure policy module so the workspace context's workflow hint reads the same roles.
 from functions_group_workflow_policy import GROUP_WORKFLOW_MEMBER_ROLES
+from functions_workflow_tagging_policy import TaggingContractError, tagging_tasks
 from functions_m365_workflow_binding import normalize_workflow_run_as
 from functions_personal_workflows import (
     WORKFLOW_FILE_SYNC_CONTINUE_MODES,
@@ -782,6 +783,14 @@ def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_i
                 workflow_data.get(field, (existing_workflow or {}).get(field)), 'Deep research authorization',
             ) if workflow['deep_research_authorized'] else ''
     normalize_workflow_run_as(workflow, workflow_data, existing_workflow)
+    if tagging_tasks(workflow):
+        # Loads the document services, which no other workflow needs to be saved.
+        from functions_workflow_tagging_access import check_tagging_workflow
+
+        try:
+            check_tagging_workflow(workflow, actor_user_id=actor_user_id, existing_workflow=existing_workflow)
+        except TaggingContractError as error:
+            raise WorkflowPublicValidationError(error.public_message) from error
     if workflow.get('definition_version') == 3:
         from functions_workflow_loop_runners import validate_workflow_loop_runners
 

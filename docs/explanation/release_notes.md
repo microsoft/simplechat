@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.497)**
+
+#### New Features
+
+*   **Workflow Tasks That Tag Documents (Server)**
+    *   A workflow task can read documents and add the tags that fit, following rules its author writes. With a schedule and **Since the last successful run**, it sorts new documents as they arrive.
+    *   This version has the server part and its two settings. The workflow editor can't set up such a task yet; that comes in a later version.
+    *   The task works on its workflow's own workspace, personal or group. It uses tags that exist there and never removes one. Each tag it adds records the workflow, the run and the reason.
+    *   A group's workflow tags as the person saved on it, who has to be an Owner, Admin or Document Manager. If that person can no longer tag, the workflow stops, and the group's Owner and Admins get one notification.
+    *   Administrators turn it on with **Workflows May Tag Documents**, which is off by default. **Documents Tagged per Run** sets how many documents one task reads in a run, 200 by default. The rest wait for the next run.
+    *   (Ref: `functions_workflow_tagging.py`, `functions_workflow_tagging_policy.py`, `functions_workflow_tagging_access.py`, `functions_workflow_runner.py`, `background_tasks.py`, `WORKFLOW_DOCUMENT_TAGGING.md`, microsoft/simplechat#2040)
+
 ### **(v1.0.496)**
 
 #### Bug Fixes

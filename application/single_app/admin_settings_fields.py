@@ -5466,6 +5466,27 @@ ADMIN_SETTINGS_FIELDS = {
             "step": 1,
         },
         {
+            "key": "enable_workflow_tagging",
+            "type": "switch",
+            "label": "Workflows May Tag Documents",
+            "help": (
+                "Adds a workflow task that reads documents and adds the tags that fit, following rules its "
+                "author writes. It only adds tags that already exist in the workspace, and never removes one. "
+                "A group's workflow needs an Owner, Admin or Document Manager."
+            ),
+            "default": False,
+        },
+        {
+            "key": "workflow_tagging_max_documents_per_run",
+            "type": "number",
+            "label": "Documents Tagged per Run",
+            "help": "The most documents one tagging task reads in a run, starting with the oldest. The rest wait for the next run.",
+            "default": 200,
+            "min": 1,
+            "max": 2000,
+            "depends_on": {"key": "enable_workflow_tagging", "equals": True},
+        },
+        {
             "key": "workflow_max_loop_items",
             "type": "number",
             "label": "Workflow Loop Item Limit",
@@ -10111,6 +10132,8 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_workflow_tagging": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
+    "workflow_tagging_max_documents_per_run": "Added with the workflow task that tags documents, which the server-rendered pages do not have.",
     "enable_workspace_monitoring": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_most_frequent": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_tokens_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
