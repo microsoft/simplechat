@@ -842,7 +842,8 @@ def test_agent_unavailable_applies_the_existing_agent_rules_at_every_use(harness
         ("agent_unavailable", "/tasks/1/runner/agent_ref"),
     ]
 
-    # A global agent is selectable only where global agents merge into the user's workspace.
+    # With Workspace Mode on, a global agent is selectable only while the merge setting is on.
+    harness.settings.update({"per_user_semantic_kernel": True, "merge_global_semantic_kernel_with_workspace": False})
     global_agent = {"agents": {"mail_agent": {"id": "agent-global", "is_global": True}}}
     assert _codes(harness.dry_run(EMAIL_DIGEST, global_agent)) == [("agent_unavailable", "/tasks/0/runner/agent_ref")]
     harness.settings.update({"per_user_semantic_kernel": True, "merge_global_semantic_kernel_with_workspace": True})
@@ -850,7 +851,13 @@ def test_agent_unavailable_applies_the_existing_agent_rules_at_every_use(harness
     assert merged["ok"] is True, merged["errors"]
     assert merged["workflow"]["tasks"][0]["runner"]["selected_agent"]["is_global"] is True
 
+    # With Workspace Mode off it always is (from 1.0.426).
+    harness.settings.update({"per_user_semantic_kernel": False, "merge_global_semantic_kernel_with_workspace": False})
+    assert harness.dry_run(EMAIL_DIGEST, global_agent)["ok"] is True
+
+    # Turning people's own agents off hides those only.
     harness.settings["allow_user_agents"] = False
+    assert harness.dry_run(EMAIL_DIGEST, global_agent)["ok"] is True
     result = harness.dry_run(EMAIL_DIGEST, EMAIL_HANDLES)
     assert result["errors"] == [{
         "code": "agent_unavailable",

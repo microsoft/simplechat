@@ -350,7 +350,10 @@ def _readers(calls, **overrides):
             return reader(*args)
         return call
 
-    return {name: recorded(name, reader) for name, reader in implementations.items()}
+    readers = {name: recorded(name, reader) for name, reader in implementations.items()}
+    # The access check came in 1.0.426, after this golden; it is not a storage read the golden records.
+    readers["govern_agents"] = lambda user_id, agents: agents
+    return readers
 
 
 # Each case: settings changes, conversation, reader overrides.
