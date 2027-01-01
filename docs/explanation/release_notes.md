@@ -2,6 +2,29 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.428)**
+
+#### Bug Fixes
+
+*   **Four Tests No Longer Depend On When Or How Fast They Run**
+    *   A browser test of Activity Logs expected a time from 2026 to be shown without its year. The page leaves the year off only for the current year, so the test failed from 1 January 2027. It now sets the page's clock, and a second test checks that a time from another year shows its year.
+    *   A document transformation test compared two archives built a moment apart. Each entry carried the time it was written, so the test failed when a two-second boundary fell between the two. The archives the test builds now carry one fixed entry time.
+    *   Two browser tests of classic pages pressed a button in a confirmation dialog while the dialog was still opening. A close that arrives then is ignored, so the dialog stayed open and the test failed now and then. Both now wait until the dialog has finished opening, with the wait other classic tests already use.
+    *   Only tests changed. The application behaves as it did in 1.0.426.
+    *   (Ref: `test_v2_control_center_activity_logs.py`, `test_document_transform_core.py`, `test_content_screening_classic.py`, `test_admin_shared_ai_connections_classic.py`, `bootstrap_modal.py`, `TESTS_DEPENDING_ON_THE_CLOCK_FIX.md`)
+
+### **(v1.0.426)**
+
+#### Bug Fixes
+
+*   **Workflows Offer The Agents Your Administrator Published**
+    *   Personal and group workflows now list global agents while Workspace Mode is off, as chat does. With Workspace Mode on, they list them when **Add Global Agents and Actions to Workspaces** is on.
+    *   Turning off **Allow Personal Agents** or **Allow Group Agents** hides only a person's or a group's own agents. Global agents stay in the list.
+    *   A global agent chosen this way also runs, by hand and on a schedule, and workflows drafted in chat can use it.
+    *   Workflows now follow the same governance policies on agents as chat. A person who may not use an agent can't choose it, and a run stops if its agent is no longer allowed for the person it runs for.
+    *   When there are no agents to choose, the list is greyed out and a line under it says why and what to do next. Unavailable capabilities are explained in a sentence too.
+    *   (Ref: `functions_agent_scope.py`, `functions_personal_workflows.py`, `functions_group_workflows.py`, `functions_workflow_editor.py`, `functions_orchestration_workflow_context.py`, `functions_workflow_runner.py`, `semantic_kernel_loader.py`, `workflowUnavailable.ts`, `WorkflowTaskFields.tsx`, `test_workflow_agent_list_rule.py`, `WORKFLOW_AGENT_LIST_FIX.md`)
+
 ### **(v1.0.425)**
 
 #### Bug Fixes

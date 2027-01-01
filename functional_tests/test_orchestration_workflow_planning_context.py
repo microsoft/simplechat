@@ -204,6 +204,7 @@ def _readers(calls, **overrides):
         "global_agents": _global_agents,
         "actions": _actions,
         "govern": _govern,
+        "govern_agents": lambda user_id, agents: agents,
         "sources": _sources,
         "workflows": _workflows,
         "quota_count": lambda user_id: 2,
@@ -552,17 +553,36 @@ def test_a_mail_action_that_cannot_send_is_disclosed_as_read_only(wf):
 
 
 def test_agents_follow_the_agent_and_action_settings(wf):
-    for changes in ({"enable_semantic_kernel": False}, {"allow_user_agents": False}):
-        calls = []
-        context = _build(wf, calls, {**AGENT_SETTINGS, **changes})
-        assert context["catalog"]["agents"] == [] and context["handles"]["agents"] == {}
-        assert not {"personal_agents", "global_agents", "actions", "govern"}.intersection(calls)
+    calls = []
+    context = _build(wf, calls, {**AGENT_SETTINGS, "enable_semantic_kernel": False})
+    assert context["catalog"]["agents"] == [] and context["handles"]["agents"] == {}
+    assert not {"personal_agents", "global_agents", "actions", "govern"}.intersection(calls)
 
-    for changes in ({"per_user_semantic_kernel": False}, {"merge_global_semantic_kernel_with_workspace": False}):
-        calls = []
-        context = _build(wf, calls, {**AGENT_SETTINGS, **changes})
-        assert [entry["name"] for entry in context["catalog"]["agents"]] == ["Mail helper"]
-        assert "global_agents" not in calls
+    # The setting for people's own agents hides those only; the global ones an administrator
+    # published stay (from 1.0.426).
+    calls = []
+    context = _build(wf, calls, {**AGENT_SETTINGS, "allow_user_agents": False})
+    assert [entry["name"] for entry in context["catalog"]["agents"]] == ["Researcher"]
+    assert "personal_agents" not in calls
+
+    calls = []
+    context = _build(wf, calls, {**AGENT_SETTINGS, "merge_global_semantic_kernel_with_workspace": False})
+    assert [entry["name"] for entry in context["catalog"]["agents"]] == ["Mail helper"]
+    assert "global_agents" not in calls
+
+    # Workspace Mode off offers the global agents whatever the merge setting says (from 1.0.426).
+    for merge in (True, False):
+        context = _build(wf, [], {
+            **AGENT_SETTINGS, "per_user_semantic_kernel": False,
+            "merge_global_semantic_kernel_with_workspace": merge,
+        })
+        assert [entry["name"] for entry in context["catalog"]["agents"]] == ["Mail helper", "Researcher"]
+
+    # An agent the user's governance policies block is not offered, as the save would refuse it.
+    context = _build(wf, [], govern_agents=lambda user_id, agents: [
+        agent for agent in agents if user_id == OWNER and not agent["is_global"]
+    ])
+    assert [entry["name"] for entry in context["catalog"]["agents"]] == ["Mail helper"]
 
     # Run as stays conservative: it counts every action a run could load, even ones this user
     # cannot use, while the planner is offered none of them.

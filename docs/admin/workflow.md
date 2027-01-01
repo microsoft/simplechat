@@ -333,6 +333,7 @@ permissions.
 | --- | --- | --- |
 | A user cannot open personal workflows | Personal workflows are off, or Require WorkflowUser App Role is on and the user does not hold the role. | Check Enable Personal Workflows, then confirm the `WorkflowUser` role assignment in the Enterprise App. |
 | A group has no Workflows section | Group workflows are off, or assignment is required and the group is not assigned. | Check Enable Group Workflows, then add the group under Assigned Groups. |
+| The agent list in a workflow is empty | Agents are off, nobody has created or published an agent yet, or Workspace Mode is on without **Add Global Agents and Actions to Workspaces**. A governance policy can also hide agents from one person. | Read the line under the list, then check [Agent Runtime]({{ '/admin/agents-actions/' | relative_url }}#agents-config). |
 | A workflow run stops before its last task | The run hit the agent action limit. | Raise Workflow Agent Action Limit, and review capacity before going above 100. |
 | A workflow rejects a new task | The workflow already holds the maximum number of tasks. | Raise Workflow Task Limit, or split the work across two workflows. |
 | A saved Repeat workflow cannot start a new run | Its explicit block maximum exceeds the current Repeat ceiling. | Deliberately reduce the authored maximum or adjust Workflow Repeat Iteration Limit; the app does not silently clamp it. |

@@ -75,9 +75,10 @@ import {
     type WorkflowReferenceInput,
     type WorkflowPublication,
 } from '../../lib/workflowEditor';
+import { workflowNoAgentsText } from '../../lib/workflowUnavailable';
 import { isRecord } from '../../lib/workspaceAuthoring';
 
-const inputClass = 'w-full rounded-lg border border-edge bg-surface-1 px-3 py-2 text-sm text-text-1 placeholder:text-text-3 focus:border-accent focus:outline-none';
+const inputClass = 'w-full rounded-lg border border-edge bg-surface-1 px-3 py-2 text-sm text-text-1 placeholder:text-text-3 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
 const textareaClass = `${inputClass} min-h-24`;
 const outputOptions: WorkflowInputOutput[] = ['authoritative', 'text', 'records', 'json', 'documents'];
 
@@ -125,15 +126,19 @@ export function WorkflowAgentPicker({
 }) {
     const id = useId();
     const selectedKey = workflowAgentKey(value);
+    const empty = options.agents.length === 0;
+    const helpId = `${id}-help`;
     const select = (
         <select
             id={variant === 'field' ? id : undefined}
             className={variant === 'field' ? workflowFieldInputClass : `${inputClass} mt-1`}
             aria-label={label}
-            value={selectedKey}
+            aria-describedby={empty ? helpId : undefined}
+            value={empty ? '' : selectedKey}
+            disabled={empty}
             onChange={(event) => onChange(findWorkflowAgent(options, event.target.value))}
         >
-            <option value="">Select an agent</option>
+            <option value="">{empty ? 'No agents available' : 'Select an agent'}</option>
             {options.agents.map((agent) => (
                 <option key={workflowAgentKey(agent)} value={workflowAgentKey(agent)} disabled={localOnly && agent.loop_eligible !== true}>
                     {agent.display_name || agent.name}
@@ -143,14 +148,20 @@ export function WorkflowAgentPicker({
             ))}
         </select>
     );
+    const help = empty ? (
+        <p id={helpId} className="mt-1.5 text-xs text-text-3">{workflowNoAgentsText(options)}</p>
+    ) : null;
     if (variant === 'field') {
-        return <WorkflowField label={label} htmlFor={id} width="standard">{select}</WorkflowField>;
+        return <WorkflowField label={label} htmlFor={id} width="standard">{select}{help}</WorkflowField>;
     }
     return (
-        <label className="text-sm text-text-2">
-            {label}
-            {select}
-        </label>
+        <div>
+            <label className="text-sm text-text-2">
+                {label}
+                {select}
+            </label>
+            {help}
+        </div>
     );
 }
 

@@ -119,6 +119,7 @@ def _readers(calls, **overrides):
         "global_agents": lambda: [],
         "actions": lambda scope_type, scope_id: [],
         "govern": lambda user_id, scope_type, actions: actions,
+        "govern_agents": lambda user_id, agents: agents,
         "sources": lambda user_id, settings, user_info: [],
         "workflows": _workflows,
         "quota_count": lambda user_id: 2,

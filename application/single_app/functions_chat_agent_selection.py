@@ -1,6 +1,7 @@
 # functions_chat_agent_selection.py
 """Resolve the agent a person selected in chat to one they may use."""
 
+from functions_agent_scope import are_global_agents_available
 from functions_global_agents import get_global_agents
 from functions_group import find_group_by_id, get_user_role_in_group, require_active_group
 from functions_group_agents import get_group_agents
@@ -20,15 +21,7 @@ def _build_user_accessible_chat_agents(user_id, settings, requested_agent=None):
         candidate['group_name'] = None
         candidates.append(candidate)
 
-    include_global_agents = (
-        bool(requested_agent.get('is_global'))
-        or not settings.get('per_user_semantic_kernel', False)
-        or (
-            settings.get('per_user_semantic_kernel', False)
-            and settings.get('merge_global_semantic_kernel_with_workspace', False)
-        )
-    )
-    if include_global_agents:
+    if requested_agent.get('is_global') or are_global_agents_available(settings):
         for agent in get_global_agents():
             candidate = dict(agent)
             candidate['is_global'] = True

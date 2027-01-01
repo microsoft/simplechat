@@ -87,6 +87,27 @@ def workflow_result_recipient_choices(user_id, *, group_id="", instruction=""):
     return list(choices.values())[:100]
 
 
+def workflow_agents_unavailable_reason(user_id, settings, *, group_id=""):
+    """Why a workflow has no agents to choose from, as a code the editor turns into a sentence.
+
+    ``no_workspace_agents`` means the user, or the group, may create agents and simply has none yet.
+    ``no_published_agents`` means only an administrator can add one.
+    """
+    from functions_governance import is_governance_access_allowed
+    from functions_group_agent_policy import group_agents_available
+
+    if not settings.get('enable_semantic_kernel'):
+        return 'agents_disabled'
+    if group_id:
+        can_create = group_agents_available(user_id, settings)[0]
+    else:
+        can_create = bool(
+            settings.get('per_user_semantic_kernel') and settings.get('allow_user_agents')
+            and is_governance_access_allowed('governance_user_agents', user_id)
+        )
+    return 'no_workspace_agents' if can_create else 'no_published_agents'
+
+
 def build_workflow_configuration_options(settings, *, user_id="", group_id="", user_roles=(),
                                          agents=(), recipient_choices=()):
     """Whitelist display-only registry metadata; never return a descriptor or raw settings."""
@@ -284,15 +305,15 @@ def get_workflow_editor_options(user_id, settings, *, group_id=""):
     if group_id:
         role = assert_group_role(user_id, group_id, allowed_roles=GROUP_WORKFLOW_MEMBER_ROLES)
         agents = (
-            get_group_workflow_agent_options(group_id, settings=settings)
-            if settings.get("enable_semantic_kernel") and settings.get("allow_group_agents") else []
+            get_group_workflow_agent_options(user_id, group_id, settings=settings)
+            if settings.get("enable_semantic_kernel") else []
         )
         endpoints = group_endpoints(group_id, settings)
         can_manage = role in get_group_workflow_management_roles(settings)
     else:
         agents = (
             _build_selectable_agents(user_id, settings)
-            if settings.get("enable_semantic_kernel") and settings.get("allow_user_agents") else []
+            if settings.get("enable_semantic_kernel") else []
         )
         endpoints = personal_endpoints(user_id, settings)
         can_manage = True
@@ -310,6 +331,10 @@ def get_workflow_editor_options(user_id, settings, *, group_id=""):
             ),
         },
     )
+    if not options['agents']:
+        options['agents_unavailable_reason'] = workflow_agents_unavailable_reason(
+            user_id, settings, group_id=group_id,
+        )
     workspaces = [{'scope_type': 'personal', 'name': 'My workspace'}]
     if group_id:
         workspaces = [{'scope_type': 'group', 'scope_id': group_id, 'name': 'This group'}]
@@ -335,7 +360,7 @@ def get_workflow_editor_options(user_id, settings, *, group_id=""):
     ]
     user_roles = (session.get('user') or {}).get('roles', []) if has_request_context() else []
     options.update(build_workflow_configuration_options(
-        settings, user_id=user_id, group_id=group_id, user_roles=user_roles, agents=agents,
+        settings, user_id=user_id, group_id=group_id, user_roles=user_roles, agents=options['agents'],
         recipient_choices=(
             workflow_result_recipient_choices(user_id, group_id=group_id)
             if can_manage and settings.get('enable_collaborative_conversations') is True else []

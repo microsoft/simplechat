@@ -87,6 +87,10 @@ def workflow_environment():
                 "get_plugin_logger": Mock(),
                 "Kernel": lambda: SimpleNamespace(services={}),
                 "get_workflow_kernel_settings": lambda settings: settings,
+                "get_agent_governance_check": importlib.import_module(
+                    "functions_agent_scope"
+                ).get_agent_governance_check,
+                "ensure_governance_access": Mock(),
                 "load_user_semantic_kernel": Mock(
                     return_value=(SimpleNamespace(services={}), {"primary": SimpleNamespace(name="primary")}),
                 ),
@@ -191,6 +195,21 @@ def test_creator_authorization_cannot_grant_a_member_access_to_a_global_target(
         with namespace["_workflow_delegation_scope"](identity):
             with pytest.raises(PermissionError, match="Member denied"):
                 namespace[entry_name](workflow_record(action), {}, conversation_id="conversation", run_id="run")
+
+
+@pytest.mark.parametrize("entry_name,action", ENTRY_POINTS)
+def test_the_chosen_agent_is_checked_for_the_member_who_runs_it(workflow_environment, entry_name, action):
+    # Access can be removed after a workflow was saved; the run then stops before loading the agent.
+    namespace, contexts, _, _, app = workflow_environment
+    namespace["ensure_governance_access"].side_effect = PermissionError("Member denied.")
+    with app.test_request_context("/api/group/workflows/workflow/run"):
+        session["user"] = {"oid": "member", "roles": ["User"]}
+        identity = contexts.capture_execution_identity("member")
+        with namespace["_workflow_delegation_scope"](identity):
+            with pytest.raises(PermissionError, match="Member denied"):
+                namespace[entry_name](workflow_record(action), {}, conversation_id="conversation", run_id="run")
+    assert namespace["ensure_governance_access"].call_args.args[1] == "member"
+    namespace["load_user_semantic_kernel"].assert_not_called()
 
 
 def test_public_group_dispatch_captures_trusted_actor_and_preserves_storage_owner(workflow_environment):

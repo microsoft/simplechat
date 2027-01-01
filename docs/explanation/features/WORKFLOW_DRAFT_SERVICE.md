@@ -262,9 +262,9 @@ step that fails:
    - the schedule must be valid and meet the minimum for workflows created from
      chat;
    - each agent must be one the user could pick for a workflow task in the
-     editor: agents and user agents are enabled, and the agent is one of the
-     user's enabled personal agents or a global agent merged into their
-     workspace;
+     editor: agents are enabled, and the agent is an enabled personal agent of
+     the user's or a global agent available to workflows, that the governance
+     policies let the user use;
    - each document must be one the user can read now;
    - each source must exist, be one the user can use, and have File Sync enabled
      for its workspace.
