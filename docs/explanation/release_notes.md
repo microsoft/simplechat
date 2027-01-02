@@ -2,6 +2,14 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.431)**
+
+#### Bug Fixes
+
+*   **Fewer Store Reads When Preparing a Workspace Agent**
+    *   Workspace Mode now uses the agent selection it already checked and skips fetching action lists that were discarded. The agent still loads its actions with the applicable permissions.
+    *   (Ref: `semantic_kernel_loader.py`, #2466)
+
 ### **(v1.0.430)**
 
 #### Bug Fixes
