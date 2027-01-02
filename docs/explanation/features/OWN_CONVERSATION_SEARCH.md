@@ -8,7 +8,7 @@ A question in chat can be answered from the other conversations the person is in
 
 The server side is complete. The chat page has no control for it yet, so people won't see it until that is added.
 
-**Version implemented: 1.0.495**
+**Version implemented: 1.0.504** (searching from chat and Orchestrate, on the server)
 
 **Dependencies:** Azure AI Search, an embedding model, Azure Cosmos DB, shared conversations ([COLLABORATIVE_CONVERSATIONS_FOUNDATION.md](COLLABORATIVE_CONVERSATIONS_FOUNDATION.md)).
 

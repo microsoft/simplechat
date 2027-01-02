@@ -2,8 +2,8 @@
 # test_own_chat_search.py
 """
 Functional test for searching the chats a person is in.
-Version: 1.0.494
-Implemented in: 1.0.495
+Version: 1.0.504
+Implemented in: 1.0.504
 
 This test ensures that a search returns only what the person could read by opening the chat at that moment,
 whatever the index holds: a chat of their own, a shared chat they joined and haven't left, or a chat open to a

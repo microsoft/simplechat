@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the list of Azure AI Search indexes the application manages.
-Version: 1.0.494
-Implemented in: 1.0.495
+Version: 1.0.504
+Implemented in: 1.0.504
 
 This test ensures that an index on the list is known everywhere one has to be: the startup clients, the
 checks made before the embedding model is changed, the definition files of the application and of every

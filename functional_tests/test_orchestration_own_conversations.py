@@ -2,8 +2,8 @@
 # test_orchestration_own_conversations.py
 """
 Functional test for searching a person's own chats as a step of a plan.
-Version: 1.0.494
-Implemented in: 1.0.495
+Version: 1.0.504
+Implemented in: 1.0.504
 
 This test ensures that a plan is offered the search only when the person chose chats for the request; that the
 choice survives planning, retries and regeneration; that only the answer may read what was found; that no saved

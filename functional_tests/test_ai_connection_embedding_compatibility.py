@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_compatibility.py
 """
 Functional coverage for embedding vector-space activation and persistence guards.
-Version: 0.261.125
+Version: 1.0.504
 Implemented in: 0.261.106
 Idempotent admin schema observations and conditional revisions: 0.261.125
 

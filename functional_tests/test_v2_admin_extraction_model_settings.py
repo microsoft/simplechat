@@ -2,7 +2,7 @@
 # test_v2_admin_extraction_model_settings.py
 """
 Functional test for V2 Admin Settings metadata extraction and vision model saves.
-Version: 0.261.517
+Version: 1.0.504
 Implemented in: 0.261.393
 
 This test ensures that selecting a deployed model (such as gpt-5.6-terra) for

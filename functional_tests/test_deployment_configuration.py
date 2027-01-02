@@ -1,7 +1,7 @@
 # test_deployment_configuration.py
 """Postconfig environment, cache publication and create-only Search regressions.
 
-Version: 0.261.504
+Version: 1.0.504
 Implemented in: 0.261.028
 Video Indexer settings preservation and region coverage added in: 0.261.264
 Speech endpoint and managed-identity configuration coverage added in: 0.261.504

@@ -1,7 +1,7 @@
 # orchestration_harness_execution.py
 """Initialized headless harness fixtures; only external storage/model I/O is doubled.
 
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 0.261.127
 Completion-marker test responses added in: 0.261.445
 Assistant messages read back with their stored-apart tool citations in: 1.0.78

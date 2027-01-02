@@ -2,8 +2,8 @@
 # test_own_chat_answers.py
 """
 Functional test for answering a question in chat from the other chats the person asking is in.
-Version: 1.0.494
-Implemented in: 1.0.495
+Version: 1.0.504
+Implemented in: 1.0.504
 
 This test ensures that a person's chats are searched only from a chat that is theirs alone; that the saved
 answer says where a passage came from and never what it said; and that what other people wrote in a shared chat

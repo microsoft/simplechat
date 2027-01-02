@@ -2,7 +2,7 @@
 # test_request_coverage_absence_rule.py
 """
 Functional test for what was checked: the coverage record, the absence rule and the reply's lines.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 1.0.414
 
 This test ensures that each search, page read and call states what it came to in one record

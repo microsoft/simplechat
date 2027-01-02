@@ -1,7 +1,7 @@
 # test_workflow_configuration.py
 """
 Functional tests for workflow execution selection and scoped results configuration.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 0.261.343
 
 Real configuration, definition, compiler, editor mirror and storage modules are

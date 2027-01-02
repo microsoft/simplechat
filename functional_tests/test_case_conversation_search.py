@@ -2,7 +2,7 @@
 # test_case_conversation_search.py
 """
 Functional test for searching the conversations of a legal workspace.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 1.0.492
 
 This test ensures that a search returns only what the same person would see by opening the conversation at

@@ -1,7 +1,7 @@
 # test_orchestration_single_contract_parity.py
 """Gather/Reason/Render parity with the answer features the earlier orchestration had.
 
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 0.261.134
 Single orchestration contract updated in: 0.261.139
 

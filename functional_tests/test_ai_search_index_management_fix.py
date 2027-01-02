@@ -2,7 +2,7 @@
 # test_ai_search_index_management_fix.py
 """
 Functional test for AI Search index management and agent settings fixes.
-Version: 0.261.518
+Version: 1.0.504
 Implemented in: 0.227.010
 
 This test ensures that:

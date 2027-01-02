@@ -1,7 +1,7 @@
 # test_admin_settings_diagnostics_routes.py
 """
 Real-module regression coverage for administrator diagnostics and save revisions.
-Version: 0.261.401
+Version: 1.0.504
 Implemented in: 0.261.125
 Image result contracts and Key Vault cleanup reporting added in: 0.261.400
 Cold-process timeout evidence preserved in: 0.261.401
