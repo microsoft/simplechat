@@ -120,7 +120,7 @@ Deploy the necessary Azure services. For a quick estimate of monthly costs based
 
     *   You will initialize indexes later ([Initializing indexes]({{ '/deploy/manual/application-specific-configuration/#initializing-indexes-in-azure-ai-search' | relative_url }})).
 
-    *   If using **Managed Identity**, grant the App Service's Managed Identity the `Search Index Data Contributor` role on this resource.
+    *   If using **Managed Identity**, grant the App Service's Managed Identity the `Search Index Data Contributor` role on this resource. Also grant `Search Service Contributor` if SimpleChat should create indexes itself, which it does when you turn on searching conversations.
 
 5.  **Deploy Azure Cosmos DB**:
 
