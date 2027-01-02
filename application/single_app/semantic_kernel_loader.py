@@ -3482,27 +3482,11 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
         level=logging.INFO)
     # Ensure migration is complete (will migrate any remaining legacy data)
     ensure_actions_migration_complete(user_id)
-    plugin_manifests = _get_governed_personal_plugin_manifests(user_id, return_type=SecretReturnType.NAME)
-        
-    # PATCH: Merge global plugins if enabled
-    if merge_global:
-        global_plugins = _get_governed_global_plugin_manifests(user_id, return_type=SecretReturnType.NAME)
-        # User plugins take precedence
-        all_plugins = {p.get('name'): p for p in plugin_manifests}
-        all_plugins.update({p.get('name'): p for p in global_plugins})
-        plugin_manifests = list(all_plugins.values())
-        log_event("[SK_LOADER] Merged global plugins into per-user plugins", extra={"plugin_count": len(plugin_manifests)}, level=logging.INFO)
-    
-    # DON'T load all user plugins globally - only load core plugins for per-user mode
-    # Agent-specific plugins will be loaded by the agent itself based on actions_to_load
-    # Only load core Semantic Kernel plugins here
+
+    # Action manifests are resolved for the selected agent during construction.
     load_agent_core_plugins(kernel, settings, construction_profile="per-user")
 
-    # Get selected agent from user settings (this still needs to be in user settings for UI state)
-    user_settings = get_user_settings(user_id).get('settings', {})
-    selected_agent = user_settings.get('selected_agent')
-    if request_agent_info:
-        selected_agent = request_agent_info if isinstance(request_agent_info, dict) else {"name": request_agent_info}
+    # Use the same selection that passed the scope checks, including request overrides.
     debug_print(f"[SK_LOADER] User settings selected_agent: {selected_agent}")
     debug_print(f"[SK_LOADER] Type of selected_agent: {type(selected_agent)}")
     if isinstance(selected_agent, dict):
