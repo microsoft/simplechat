@@ -24,6 +24,7 @@ This module is pure: it reads only the values it is given.
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from functions_case_answer_policy import CASE_CITATIONS, CASE_SEARCH_USE, searched_cases
 from functions_case_record_policy import case_records_enabled, keeps_case_record, parse_time
 
 CASE_READING_ENABLED_SETTING = "enable_legal_case_conversation_reading"
@@ -39,8 +40,8 @@ _PUBLIC = ("public", "")
 
 # --- what a message may carry without having used anything private ----------
 _PLAIN_FIELDS = frozenset((
-    "id", "conversation_id", "role", "content", "timestamp", "created_at", "updated_at", "metadata", "message_kind",
-    "reply_to_message_id", "augmented", "hybridsearch_query", "model_deployment_name", "model_icon",
+    "id", "conversation_id", "user_id", "role", "content", "timestamp", "created_at", "updated_at", "metadata",
+    "message_kind", "reply_to_message_id", "augmented", "hybridsearch_query", "model_deployment_name", "model_icon",
     "reasoning_effort", "requested_reasoning_effort", "reasoning_mode", "reasoning_adjustments",
     "citation_tracking_version", "web_search_citations", "cited_web_search_citations", "generated_artifacts",
     "filename", "file_content", "is_table", "extracted_text", "vision_analysis",
@@ -57,14 +58,15 @@ _PLAIN_METADATA = frozenset((
     "incomplete", "complete", "canceled", "cancel_reason", "stream_status", "stop_reason", "error", "error_message",
     "stopped_user_message_id", "content_moderation", "chat_content_checks",
     "masked", "masked_ranges", "masked_by_user_id", "masked_by_display_name", "masked_timestamp",
+    "turn_end",  # A reply that says the turn failed: its state and a code.
     "explicit_ai_invocation", "last_message_preview", "mentioned_participants", "mentioned_user_ids",
     "source_message_id", "source_conversation_id", "source_thought_user_id", "source_role", "legacy_filename",
     "is_user_upload", "orchestration_turn_id", "orchestration_clarification_answers", "_orchestration_planning",
 ))
 # Read by the functions below, which decide what each one means.
-_CHECKED_FIELDS = frozenset(("hybrid_citations", "cited_hybrid_citations", "agent_citations"))
+_CHECKED_FIELDS = frozenset(("hybrid_citations", "cited_hybrid_citations", "agent_citations", CASE_CITATIONS))
 _CHECKED_METADATA = frozenset((
-    "workspace_search", "analyze", "compare", "document_action", "orchestration", "screening_sources",
+    "workspace_search", "analyze", "compare", "document_action", "orchestration", "screening_sources", CASE_SEARCH_USE,
 ))
 _SAFE_STEPS = frozenset(("compose", "web_search", "url_fetch", "deep_research", "generate_image", "render_file"))
 _DOCUMENT_STEPS = frozenset((
@@ -262,7 +264,8 @@ def message_sources(message, sources, owner_user_id):
     noted = {name for name, value in metadata.items() if value}
     if used - _PLAIN_FIELDS - _CHECKED_FIELDS or noted - _PLAIN_METADATA - _CHECKED_METADATA:
         return None
-    if sources is None:
+    cases = searched_cases(message)
+    if sources is None or cases is None:
         return None
     cited = [
         citation for name in ("hybrid_citations", "cited_hybrid_citations") for citation in _as_list(message.get(name))
@@ -270,6 +273,7 @@ def message_sources(message, sources, owner_user_id):
     if cited and not sources:
         return None
     named = {
+        *(("group", case_id) for case_id in cases),
         *(_citation_scope(citation, owner_user_id) for citation in cited),
         *(
             _recorded_scope(_mapping(source).get("screening_provenance"))
@@ -288,7 +292,9 @@ def message_sources(message, sources, owner_user_id):
     planned = _mapping(metadata.get("orchestration"))
     if planned and message.get("role") != "user":
         steps = _mapping(planned.get("plan_summary")).get("capabilities_used")
-        if not isinstance(steps, list) or set(steps) - _SAFE_STEPS - _DOCUMENT_STEPS:
+        if not isinstance(steps, list) or set(steps) - _SAFE_STEPS - _DOCUMENT_STEPS - {CASE_SEARCH_USE}:
+            return None
+        if CASE_SEARCH_USE in steps and not cases:
             return None
         if set(steps) & _DOCUMENT_STEPS and not sources:
             return None

@@ -208,9 +208,13 @@ def resolve_seeds(request_data):
         if document_id and label:
             document_labels[document_id] = label
 
+    from functions_case_answer_policy import CASE_SEARCH_USE, requested_cases
     from functions_conversation_references import normalize_conversation_references
 
+    case_group_ids = requested_cases(request_data.get(CASE_SEARCH_USE))
     return {
+        # Only when chosen, so that every other request keeps the fingerprint it had.
+        **({'case_group_ids': case_group_ids} if case_group_ids else {}),
         'conversation_references': normalize_conversation_references(request_data.get('conversation_references')),
         **({'model_routing': 'auto'} if routing == 'auto' else {}),
         **({'document_source_selection': request_data['document_source_selection']}
@@ -2909,12 +2913,18 @@ def conversation_user_urls(user_message, snapshot=None, message_ids=None, answer
     return _string_list(urls, limit=8)
 
 
+def case_search_option(seeds):
+    """``{'case_group_ids': [...]}`` when the person chose case conversations to search, else ``{}``."""
+    group_ids = (seeds or {}).get('case_group_ids')
+    return {'case_group_ids': list(group_ids)} if group_ids else {}
+
+
 def build_capability_request_context(
     user_id, identity, user_message, agent_catalog, action_catalog=None, *, allowed_user_urls=None,
     native_bridge_for_step=None, rendering_service=None,
     external_source_admission=None, external_source_authorizer=None, external_source_preflight=None,
     capture_external_source_configuration=None, workflow_planning=None,
-    document_transform_source_reader=None, document_transform_source_resolver=None,
+    document_transform_source_reader=None, document_transform_source_resolver=None, case_group_ids=None,
 ):
     """Apply the same caller-specific capability gates to planning, revisions, and execution.
 
@@ -2975,6 +2985,8 @@ def build_capability_request_context(
         context.update(transform_bindings)
     if workflow_planning is not None:
         context['workflow_planning'] = deepcopy(workflow_planning)
+    if case_group_ids:
+        context['case_group_ids'] = list(case_group_ids)
     return context
 
 
@@ -3109,6 +3121,7 @@ def build_planner_context(
             'agent': (seeds.get('agent') or {}).get('name') if seeds.get('agent') else None,
             'prompt': _selected_prompt(seeds),
             **({'web_search': True} if seeds.get('web_search') is True else {}),
+            **({'case_conversations': True} if seeds.get('case_group_ids') else {}),
         },
         'memory': {
             'status': (memory_context or {}).get('status', 'disabled'),

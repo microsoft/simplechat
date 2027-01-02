@@ -1,7 +1,7 @@
 # test_orchestration_single_contract_parity.py
 """Gather/Reason/Render parity with the answer features the earlier orchestration had.
 
-Version: 0.261.139
+Version: 1.0.502
 Implemented in: 0.261.134
 Single orchestration contract updated in: 0.261.139
 
@@ -843,7 +843,9 @@ def test_new_plans_use_the_dependency_contract_under_auto_routing():
 def test_retry_flag_marks_only_read_only_gather_capabilities(harness):
     registry = importlib.import_module("functions_orchestration_registry")
     flagged = {capability["id"] for capability in registry.CAPABILITY_REGISTRY if capability.get("retry_on_transient")}
-    assert flagged == {"document_search", "web_search", "url_fetch", "deep_research", "workflow_results"}
+    assert flagged == {
+        "document_search", "web_search", "url_fetch", "deep_research", "workflow_results", "case_conversation_search",
+    }
     dependency = {
         capability["id"]: capability for capability in registry.capabilities_for_contract(2)
     }

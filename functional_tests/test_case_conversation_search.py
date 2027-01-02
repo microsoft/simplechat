@@ -2,7 +2,7 @@
 # test_case_conversation_search.py
 """
 Functional test for searching the conversations of a legal workspace.
-Version: 1.0.492
+Version: 1.0.502
 Implemented in: 1.0.492
 
 This test ensures that a search returns only what the same person would see by opening the conversation at
@@ -119,10 +119,11 @@ def searches(world):  # noqa: F811
 def test_a_search_returns_the_turn_as_the_viewer_shows_it(indexed):
     body = find(indexed, "a2")
     assert body["refused"] == [] and body["incomplete"] is False
-    assert body["coverage"] == [{"group_id": "case", "conversations": 1, "not_searchable_yet": 0}]
+    assert body["coverage"] == [{"group_id": "case", "group_name": "Case 12", "conversations": 1, "not_searchable_yet": 0}]
     assert body["results"] == [{
         "group_id": "case", "group_name": "Case 12", "conversation_id": "c1", "message_id": "q2", "title": "Invoices",
         "text": "text of q2\n\ntext of a2", "asked_at": "2026-12-21T11:00:00+00:00", "author_id": "dana",
+        "author_name": "Dana",
     }]
 
 
@@ -388,7 +389,7 @@ def test_a_failed_write_stays_visible_and_is_made_good(searching):
         index_all(searching)
     assert searching.entries.count_waiting("case", "g1") == (1, 1)
     searching.index.error = None
-    assert find(searching)["coverage"] == [{"group_id": "case", "conversations": 1, "not_searchable_yet": 1}]
+    assert find(searching)["coverage"] == [{"group_id": "case", "group_name": "Case 12", "conversations": 1, "not_searchable_yet": 1}]
     index_all(searching)
     assert searching.entries.count_waiting("case", "g1") == (1, 0)
     assert turns_found(searching) == ["q1", "q2"]

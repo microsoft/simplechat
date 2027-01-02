@@ -1,7 +1,7 @@
 # test_conversation_references.py
 """Runtime tests for private conversation evidence.
 
-Version: 0.261.381
+Version: 1.0.502
 Implemented in: 0.261.381
 
 Validate real service boundaries with SDK-shaped storage, without cloud bootstrap.
@@ -48,6 +48,8 @@ class ReferenceContainer(CosmosContainer):
             rows = [row for row in rows if row.get("user_id") == values["@user_id"]]
         if "@id" in values:
             rows = [row for row in rows if row.get("conversation_id") == values["@id"]]
+        if "IS_DEFINED(c.metadata.case_conversation_search)" in query:
+            rows = [row for row in rows if "case_conversation_search" in (row.get("metadata") or {})]
         if "@query" in values:
             rows = [row for row in rows if values["@query"] in row.get("title", "").lower()]
         if "@message_ids" in values:
@@ -181,7 +183,8 @@ def test_bounded_scan_and_prompt_report_partial_coverage(setup):
     assert result["partial"]
     assert len(result["prompt"].encode("utf-8")) <= 4000
     assert 0 < len(result["excerpts"]) < 200
-    assert all("TOP 201" in query for query, _, _ in messages.queries)
+    # Every read is bounded: the messages, and one look for a search of case conversations.
+    assert all("TOP 201" in query or "TOP 1 c.id" in query for query, _, _ in messages.queries)
 
 
 def test_authorized_search_is_paged_and_parameterized(setup):
@@ -303,6 +306,23 @@ def test_http_routes_search_and_resolve_with_no_store_headers(setup):
         )
         assert self_res.status_code == 400
 
+
+
+def test_a_chat_that_searched_case_conversations_cannot_be_used_in_another(setup):
+    service, _, messages = setup
+    messages.create_item({
+        "id": "asked", "conversation_id": "source", "role": "user", "timestamp": "2026-02-01", "content": "zebra",
+        "metadata": {"case_conversation_search": {"group_ids": ["case"]}},
+    })
+    with pytest.raises(ConversationReferenceError) as caught:
+        service.resolve("owner", refs())
+    assert (caught.value.code, caught.value.status_code) == ("case_answers_stay", 409)
+    # Naming an earlier message doesn't help, and its text can't be found. Its title still can.
+    with pytest.raises(ConversationReferenceError):
+        service.resolve("owner", refs(message_ids=["asked"]))
+    assert service.search("owner", "zebra", search_content=True)["conversations"] == []
+    found = service.search("owner", "source", search_content=True)["conversations"]
+    assert [(entry["id"], "snippet" in entry) for entry in found] == [("source", False)]
 
 
 if __name__ == "__main__":

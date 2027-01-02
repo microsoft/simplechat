@@ -44,6 +44,7 @@ from functions_activity_logging import (
     log_conversation_deletion,
 )
 from functions_appinsights import log_event
+from functions_case_answer_policy import assert_may_be_shared
 from functions_chat_content_checks import strip_private_chat_checks
 from functions_citation_tracking import (
     initialize_conversation_used_document_tracking,
@@ -1015,6 +1016,8 @@ def ensure_personal_collaboration_for_legacy_conversation(source_conversation_id
     publication = prepare_m365_history_publication(
         owner_user_id, source_conversation_id, "personal", invited_participants,
     )
+    # The messages that would be copied. They were read once, so none can be added in between.
+    assert_may_be_shared(publication.messages)
     collaboration_conversation_doc, user_state_docs = create_personal_collaboration_conversation_record(
         title=source_conversation_doc.get('title') or '',
         creator_user=owner_summary,
@@ -1242,6 +1245,7 @@ def ensure_group_collaboration_for_legacy_conversation(source_conversation_id, o
         "group" if source_link_field == "legacy_source_conversation_id" else "personal",
         invited_participants,
     )
+    assert_may_be_shared(publication.messages)
     collaboration_conversation_doc, user_states = create_group_collaboration_conversation_record(
         title=source_conversation_doc.get('title') or '',
         creator_user=owner_summary,

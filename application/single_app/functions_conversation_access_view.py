@@ -20,6 +20,7 @@ import re
 
 from collaboration_models import is_shared_conversation_backing
 from functions_call_outcomes import recorded_outcome
+from functions_case_answer_policy import CASE_CITATIONS, searched_cases
 from functions_chat_retry import order_retry_messages
 from functions_citation_tracking import (
     get_message_reference_citation_buckets,
@@ -38,6 +39,7 @@ CONTENT_SCOPE_WORKSPACE_TURNS = 'workspace_turns'
 MAX_MESSAGES_PER_VIEW = 5000
 OTHER_WORKSPACE_LABEL = 'A document from another workspace'
 M365_LABEL = 'A Microsoft 365 item'
+CASE_CONVERSATION_LABEL = 'A conversation in this workspace'
 BLOCKED_MESSAGE = 'This message was blocked by content safety.'
 UNAVAILABLE_MESSAGE = 'This message is not available.'
 # Stands where masked text was. v2_ui/src/lib/conversationAccess.ts draws it.
@@ -264,6 +266,11 @@ def _public_citations(message, documents):
             'success': entry.get('success') if isinstance(entry.get('success'), bool) else None,
         })
     citations.extend({'type': 'm365', 'title': M365_LABEL} for _entry in message.get('m365_citations') or [])
+    # Counted, not opened from here: each one has rules of its own for who may read it.
+    citations.extend(
+        {'type': 'case_conversation', 'title': CASE_CONVERSATION_LABEL}
+        for entry in message.get(CASE_CITATIONS) or [] if _mapping(entry).get('cited') is True
+    )
     return citations
 
 
@@ -330,6 +337,21 @@ def content_scope(settings):
     return CONTENT_SCOPE_WHOLE if value == CONTENT_SCOPE_WHOLE else CONTENT_SCOPE_WORKSPACE_TURNS
 
 
+def _without_other_cases(messages, usage):
+    """Withhold what repeats the conversations of another workspace: only its own team may read those.
+
+    That is every answer from the first search of one on, because a later answer can repeat an earlier one.
+    """
+    own = frozenset((_text(usage.get('scope_id')),)) if usage.get('scope_type') == 'group' else frozenset()
+    shown, repeats_others = [], False
+    for message in messages:
+        cases = searched_cases(message)
+        repeats_others = repeats_others or cases is None or not cases <= own
+        withheld = repeats_others and message.get('role') != 'user'
+        shown.append({**message, 'access_unavailable': True} if withheld else message)
+    return shown
+
+
 def read_granted_conversation(access):
     """Return the conversation that ``resolve_conversation_content_access`` allowed."""
     usage = access['usage']
@@ -348,6 +370,7 @@ def read_granted_conversation(access):
         kept = [turn for turn in turns if _used_workspace(turn, documents)]
         hidden_turns = len(turns) - len(kept)
         messages = [message for turn in kept for message in turn]
+    messages = _without_other_cases(messages, usage)
     owner_name = _text(usage.get('user_display_name'))
     grant = access['grant']
     return {

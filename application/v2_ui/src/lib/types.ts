@@ -1064,6 +1064,8 @@ export interface WorkspaceRef {
     keeps_case_record?: boolean;
     /** Its Owner and Admins can read that copy. */
     case_team_reads?: boolean;
+    /** This person can search what was said in its conversations. The server checks again on each search. */
+    can_search_conversations?: boolean;
 }
 
 /** How the AI notice may be dismissed. Mirrors `AI_NOTICE_FREQUENCIES`. */

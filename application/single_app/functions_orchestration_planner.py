@@ -266,7 +266,7 @@ CONVERSATION_RETRIEVAL_CAPABILITIES = frozenset({
     'document_search', 'document_analyze', 'tabular_analyze', 'web_search', 'url_fetch', 'deep_research',
 })
 # Selections the user made with a control. They are structured input, not wording.
-RETRIEVAL_SELECTION_KEYS = ('document_ids', 'elicitation_references', 'public_workspace_selection', 'tags')
+RETRIEVAL_SELECTION_KEYS = ('document_ids', 'elicitation_references', 'public_workspace_selection', 'tags', 'case_group_ids')
 
 
 def _retrieval_selected(seeds=None):

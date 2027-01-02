@@ -6,7 +6,7 @@ A legal workspace can keep its own copy of the conversations that use its docume
 
 The copy alone changes who can delete, not who can read. A second setting lets the workspace's Owner and Admins read the copy (see [Reading](#reading)). An archive package of the workspace includes it.
 
-**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources), **1.0.492** (the search index, and searches of all documents in a conversation locked to the case), **1.0.494** (the same for messages that Orchestrate plans)
+**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation and the copy in an archive package), **1.0.479** (reading), **1.0.484** (asking before a case is combined with other sources), **1.0.492** (the search index, and searches of all documents in a conversation locked to the case), **1.0.494** (the same for messages that Orchestrate plans), **1.0.502** (searching from chat and Orchestrate, on the server)
 
 **Dependencies:** legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)), legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -152,7 +152,7 @@ It also says so when a message searches all documents and nothing stored will sh
 
 ### Searching
 
-`enable_case_conversation_search`, off by default, builds the search index and allows searching it. **Turning it on today only gets the conversations indexed.** No chat, agent or workflow searches them yet, so nobody sees a difference. The rest of this section describes the index and the function that later versions will search with.
+`enable_case_conversation_search`, off by default, builds the search index and allows searching it. Chat requests and Orchestrate plans can search it. The chat page has no switch for it yet, so people see no difference until that screen is added. Agents and workflows can't search it.
 
 `search_case_conversations` takes the id of a person and needs no signed-in session, so a scheduled run can search as the person it runs for. The Owner and Admins who can read a case can search it. Every other workspace in the request is refused with a reason:
 
@@ -167,6 +167,34 @@ It also says so when a message searches all documents and nothing stored will sh
 The index only suggests. For each suggestion the conversation's copy is brought up to date and its open turns are worked out again by the function the reader uses. An entry is returned only when it still reads exactly as it was indexed, and its text is the one just built. Losing a role, turning a setting off, a new mask or a withdrawn answer therefore counts in the next search, even while the index is behind.
 
 An index entry is a piece of one open turn, without its masked passages. Closed turns and the conversation's title are never in it. The index lets nobody read its text back: a query returns only ids and versions. `coverage` says how many conversations the index doesn't have in full yet. `incomplete` says that a conversation couldn't be checked and was left out. A result that was left out because it is no longer open is not mentioned, since that could tell the person what the hidden text says.
+
+#### Asking in chat
+
+A chat request names the workspaces in `case_conversation_search.group_ids`, up to five. `POST /api/chat/stream` and the Orchestrate plan route accept it. The other chat, document action and analysis routes refuse it instead of leaving it out. It can't be combined with an agent, an image, a document action or a saved result.
+
+1. Who may search is checked first, so a refusal comes before anything is saved.
+2. The question is saved with the workspaces it names. Only then is anything searched.
+3. The passages go to the model as quoted source data with a citation id each. The model is told to say so when nothing was found.
+4. The answer is saved with `case_conversation_citations`: the workspace, the conversation, the message, who asked and when. It never holds the passage or the conversation's title.
+
+A search that fails, or that can't search any of the workspaces, ends the turn with a saved reply that says why. Chat doesn't answer without it.
+
+A source is opened by reading its conversation through the case reader, with every check of that moment. Someone who has lost the role keeps the answer in their own chat and can't open its sources.
+
+**In Orchestrate** the search is a step, `case_conversation_search`. A plan is offered it only when the person named workspaces, and the plan can't choose others. Only the step that writes the answer may read what was found, so a plan can't put it in a file or give it to an agent or an action. The saved step holds the words searched and the citations. After a restart or a retry it searches again.
+
+#### Who can read the answer
+
+The chat stays with the person who asked:
+
+- Only a chat that is theirs alone can search. A shared conversation can't. What the chat was about doesn't matter, so one that began with a public workspace can search too.
+- From the question on, the chat can't be shared (`case_answers_stay`), and another chat, a handoff or a workflow can't read it.
+- Later answers in the chat carry a note of the cases, so deleting the first question and answer changes nothing.
+- No memory is made or suggested in it, and feedback sent to admins keeps none of its text.
+
+The chat becomes part of the record of each case it searched, and that case's Owner and Admins can read it there. When an answer drew on two cases, or on a case and something else, the rule for [combining a case with other sources](#combining-a-case-with-other-sources) applies to each. Someone who was approved to read the chat for another workspace sees no answer from the first search on.
+
+An answer that searched, and every later answer in that chat, is left out of the index. Otherwise a search would find its own earlier answers.
 
 #### The index
 
@@ -189,6 +217,8 @@ Each search writes a `case_conversations_searched` activity record for each work
 | --- | --- |
 | `GET /api/v2/bootstrap` | A group in `scope.groups` has `keeps_case_record: true` when it keeps records |
 | `GET /api/v2/bootstrap` | The same group has `case_team_reads: true` while its Owner and Admins can read the record |
+| `GET /api/v2/bootstrap` | The same group has `can_search_conversations: true` when the caller is its Owner or an Admin and its conversations can be searched. The agreement is checked when they search |
+| `POST /api/chat/stream`, `POST /api/v2/orchestration/plan` | Accept `case_conversation_search: {"group_ids": [...]}` |
 | `GET /api/v2/workspaces/group/<group_id>` | `workspace.keeps_case_record`, `workspace.case_team_reads`, and `sections.conversations` while the record can be read |
 | `GET /api/workspaces/group/<group_id>/conversation-access/conversations/<conversation_id>` | Without a grant, the open turns of the case record. `access.basis` is `case_record`, and `{"closed_turns": n}` stands where turns are closed |
 | `GET /api/workspaces/group/<group_id>/conversation-usage` | Open to the Owner and Admins while the record can be read. With the group conversation list off, it has no titles or counts of other workspaces, and `titles_shown` is `false` |
@@ -215,6 +245,9 @@ Turning off `enable_legal_case_records` stops copying and keeps the records. Con
 - `functions_case_sources.py`, `route_backend_case_sources.py`: what a member answers before combining a case with other sources
 - `functions_case_search_entries.py`: what of a conversation can be found, and which of it the index was given
 - `functions_case_conversation_search.py`: the only way to search
+- `functions_case_answer_policy.py`: what a chat that searched says about itself, and where it can't be used
+- `functions_case_chat_search.py`: a search for one question in chat, and what is saved with its answer
+- `functions_orchestration_case_conversations.py`: the same search as a step of a plan
 - `functions_case_search_index.py`, `static/json/ai_search-index-case-conversations.json`: the index and the background pass that fills it
 - `functions_conversation_access.py`: who gets in, by grant or by running the legal workspace
 - `functions_legal_hold.py`: `assert_conversation_removable`
@@ -242,6 +275,8 @@ Turning off `enable_legal_case_records` stops copying and keeps the records. Con
 - `functional_tests/test_v2_case_sources_logic.mjs`: when the question is asked, which answers settle it, and what it names
 - `ui_tests/test_v2_case_sources_question.py`: the dialog, what is stored before what is sent, and leaving the chat, light and dark, desktop and phone
 - `functional_tests/test_case_conversation_search.py`: who can search, an index that is behind or wrong, what the index is given, and the record of each search
+- `functional_tests/test_case_chat_search.py`: a question in chat, what is saved, where the chat is refused, and who can read the answer
+- `functional_tests/test_orchestration_case_conversations.py`: when a plan is offered the search, what may read it, what is saved, and a restart
 - `functional_tests/test_case_search_index.py`: creating the index, its filters and write lock, filling it, and the copies of its definition
 - `ui_tests/test_v2_case_conversations.py`: the list and reader, light and dark, desktop and phone
 - `functional_tests/test_case_record_removal.py`: when a conversation can be removed
@@ -267,4 +302,5 @@ With the setting on, a chat turn that belongs to no case costs one point read. A
 - In a conversation that is locked to the case, a search of all documents that is retried or edited in regular chat stays closed, because what it was held to isn't stored. The same goes for a regular message in a conversation that is locked to the case and a public workspace.
 - A planned message that is sent before the page has loaded the conversation's lock asks for everything. The server still holds it to the lock, but the message stays closed.
 - The server-rendered pages don't show the line in chat or ask the question. Mixed turns sent there stay closed.
+- The person who asked can still export or copy their own chat, publish a file from it, or use an agent in it later, which reads the chat's history. That is their own act, as it is with documents.
 - Masked or withdrawn text can stay in the index for about a day. A search never returns it.

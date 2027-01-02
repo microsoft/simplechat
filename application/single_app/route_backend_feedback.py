@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from flask import jsonify, request, session
 from functions_appinsights import log_event
 from functions_authentication import *
+from functions_case_answer_policy import NOT_KEPT, first_case_answer
 from functions_notifications import create_notification
 from functions_review_assist import FEEDBACK_THEMES, ReviewAssistError, present_suggestion, review_record_fingerprint
 from functions_review_assist_runtime import (
@@ -840,6 +841,11 @@ def register_route_backend_feedback(bp):
         except Exception as e:
             print(f"Error querying messages for conversation {conversationId}: {e}")
             return jsonify({"error": "Failed to load feedback target"}), 500
+
+        # Feedback is read by other people. What was said in a case isn't for them, only that there was feedback.
+        first_answer = first_case_answer(all_messages)
+        if first_answer is not None and first_answer <= ai_msg_index:
+            ai_message_text = user_prompt_text = NOT_KEPT
 
         # Set default text if messages weren't found
         if ai_message_text is None:

@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.502)**
+
+#### New Features
+
+*   **Answer A Question From A Case's Conversations (Server)**
+    *   The Owner and Admins of a legal workspace can have a question in chat answered from the conversations they can read there. This version has the server part, for regular chat and for Orchestrate. The chat page gets its control in a later version, so people see nothing new yet.
+    *   It needs **Owner and Admins can search case conversations**, which is off by default.
+    *   Each result is checked again at that moment, so it is only what the person could read by opening the conversation. The answer names the conversations it used and doesn't keep their text as a source.
+    *   Only a chat that is the person's own can search. From that question on it can't be shared or read by another chat or a workflow, no memory is made from it, and feedback sent to administrators keeps none of its text.
+    *   The chat becomes part of the case's record, where that case's Owner and Admins can read it. Each search is recorded in Activity Logs, and a search that can't be recorded is refused.
+    *   In Orchestrate, only the step that writes the answer can read what was found. Agents, actions and files never get it.
+    *   (Ref: `functions_case_chat_search.py`, `functions_case_answer_policy.py`, `functions_orchestration_case_conversations.py`, `route_backend_chats.py`, `route_backend_orchestration.py`, `LEGAL_CASE_RECORDS.md`)
+
 ### **(v1.0.500)**
 
 #### New Features

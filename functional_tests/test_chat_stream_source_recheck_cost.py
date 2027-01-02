@@ -2,7 +2,7 @@
 # test_chat_stream_source_recheck_cost.py
 """
 Functional test for the chat stream source re-check slowdown fix.
-Version: 1.0.164
+Version: 1.0.502
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 1.0.38
 
@@ -193,6 +193,7 @@ class QuarantineStopTests(ScreeningAccessFixture):
         namespace = {
             FENCE: access.assert_current_request_sources_available,
             "current_request_source_provenance": access.current_request_source_provenance,
+            "g": {}, "note_case_conversations": lambda message, *_noted: message,
             "prepare_checked_reply": lambda *_args, **_kwargs: None,
             "persist_chat_reply": persist_chat_reply,
             "cosmos_messages_container": messages,

@@ -91,6 +91,7 @@ class UsageCollector:
         # When the first document was used, which is inside the turn. The items are written after it.
         self.first_used_at = ''
         self._documents = {}
+        self._searched_cases = []
         self._lock = threading.Lock()
 
     def add(self, entry):
@@ -108,7 +109,20 @@ class UsageCollector:
                 if group_id not in known['reached_group_candidates']:
                     known['reached_group_candidates'].append(group_id)
 
+    def add_searched_case(self, group_id):
+        """Note a case whose conversations were searched. That uses the case without using a document."""
+        with self._lock:
+            self.first_used_at = self.first_used_at or _utc_now_iso()
+            if group_id not in self._searched_cases:
+                self._searched_cases.append(group_id)
+
+    def searched_cases(self):
+        with self._lock:
+            return list(self._searched_cases)
+
     def absorb(self, other):
+        for group_id in other.searched_cases():
+            self.add_searched_case(group_id)
         for entry in other.documents():
             self.add(dict(entry, reached_group_candidates=list(entry['reached_group_candidates'])))
 
@@ -231,6 +245,16 @@ def note_document_use(items, user_id, *, active_group_ids=None):
         _log_usage_failure('collect', error)
 
 
+def note_case_conversation_use(group_ids, user_id):
+    """Collect the cases whose conversations were searched for this turn. Never raises."""
+    try:
+        collector = _current_collector(user_id)
+        for group_id in (group_ids or []) if collector is not None else []:
+            collector.add_searched_case(group_id)
+    except Exception as error:
+        _log_usage_failure('collect', error)
+
+
 def note_document_context_use(document_context, user_id):
     """Collect one document whose content was read directly. Never raises."""
     if not isinstance(document_context, dict) or document_context.get('scope') not in USAGE_SCOPE_TYPES:
@@ -257,7 +281,7 @@ def flush_workspace_usage(collector):
         return 0
     try:
         documents = collector.documents()
-        if not documents or not (collector.conversation_id or collector.run_id):
+        if not (documents or collector.searched_cases()) or not (collector.conversation_id or collector.run_id):
             return 0
         from functions_settings import get_settings
         if get_settings().get(USAGE_INDEX_ENABLED_SETTING) is not True:
@@ -382,6 +406,9 @@ def _group_use_by_workspace(documents):
 
 def _write_collected_usage(collector, documents):
     workspaces = _group_use_by_workspace(documents)
+    searched_cases = {('group', group_id) for group_id in collector.searched_cases()}
+    for scope in searched_cases:
+        workspaces.setdefault(scope, [])
     identity = _read_conversation_identity(collector)
     written = 0
     for scope, rows in workspaces.items():
@@ -389,7 +416,7 @@ def _write_collected_usage(collector, documents):
             {'scope_type': other[0], 'scope_id': other[1]} for other in workspaces if other != scope
         ]
         try:
-            _upsert_usage_item(scope, rows, others, identity, collector)
+            _upsert_usage_item(scope, rows, others, identity, collector, scope in searched_cases)
             written += 1
             if scope[0] == 'group':
                 collector.group_ids.append(scope[1])
@@ -402,7 +429,7 @@ def _write_collected_usage(collector, documents):
 
 
 def merge_usage_item(existing, scope, rows, others, identity, *, actor_user_id, source, now,
-                     run_id='', workflow_id='', first_used_at=''):
+                     run_id='', workflow_id='', first_used_at='', searched_conversations=False):
     """Return the item after one more turn that used ``rows``."""
     scope_type, scope_id = scope
     item = dict(existing or {})
@@ -435,6 +462,8 @@ def merge_usage_item(existing, scope, rows, others, identity, *, actor_user_id, 
         item['workflow_id'] = workflow_id
     if run_id:
         item['last_run_id'] = run_id
+    if searched_conversations:
+        item['searched_conversations'] = True
 
     if source not in item['sources']:
         item['sources'] = [*item['sources'], source]
@@ -467,7 +496,7 @@ def merge_usage_item(existing, scope, rows, others, identity, *, actor_user_id, 
     return item
 
 
-def _upsert_usage_item(scope, rows, others, identity, collector):
+def _upsert_usage_item(scope, rows, others, identity, collector, searched_conversations=False):
     """Merge with an ETag guard: parallel runs can record for one conversation at once."""
     from azure.core import MatchConditions
     from azure.cosmos.exceptions import (
@@ -486,6 +515,7 @@ def _upsert_usage_item(scope, rows, others, identity, collector):
             existing, scope, rows, others, identity,
             actor_user_id=collector.user_id, source=collector.source, now=_utc_now_iso(),
             run_id=collector.run_id, workflow_id=collector.workflow_id, first_used_at=collector.first_used_at,
+            searched_conversations=searched_conversations,
         )
         try:
             if existing is None:

@@ -100,6 +100,7 @@ from functions_orchestration_registry import (
 from functions_orchestration_capability_allowlist import (
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_CASE_CONVERSATION_SEARCH,
     CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
 )
@@ -1805,14 +1806,15 @@ def _reject_workflow_run_consumers(steps, final_response, waits=None):
         )
 
 
-def _reject_workflow_results_consumers(steps, final_response):
-    """A stored workflow result reaches the answer only, so only answer steps may read it.
+def _reject_answer_only_consumers(steps, final_response, capability_id, code):
+    """What this capability reads reaches the answer only, so only answer steps may read it.
 
-    The result's text is masked wherever the answer is read. Any step that names a results
-    step, or names a step that does, is tainted; only ``compose`` may name a tainted step, so
-    no file export, analysis, agent or action can copy the text out of that masking.
+    A stored workflow result is masked wherever the answer is read, and what was said in a case
+    stays with the person who asked. Any step that names such a step, or names a step that does,
+    is tainted; only ``compose`` may name a tainted step, so no file export, analysis, agent or
+    action can copy the text out.
     """
-    producers = {step['step_id'] for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_RESULTS}
+    producers = {step['step_id'] for step in steps if step['capability_id'] == capability_id}
     if not producers:
         return
     named = {}
@@ -1831,15 +1833,15 @@ def _reject_workflow_results_consumers(steps, final_response):
     for step in steps:
         if step['capability_id'] != CAPABILITY_COMPOSE and named[step['step_id']] & tainted:
             raise PlanValidationError(
-                'A workflow_results step is read only by the answer. Bind its output to a compose '
+                f'A {capability_id} step is read only by the answer. Bind its output to a compose '
                 'step, and remove every other step that depends on it or on a step that reads it.',
-                code=WORKFLOW_RESULTS_INVALID_CODE, rule='workflow_results_consumed',
+                code=code, rule=f'{capability_id}_consumed',
             )
     if isinstance(final_response, dict) and final_response.get('step_id') in producers:
         raise PlanValidationError(
-            'A workflow_results step gathers notes for the answer. Bind the final response to the '
+            f'A {capability_id} step gathers notes for the answer. Bind the final response to the '
             'compose step that reads it instead.',
-            code=WORKFLOW_RESULTS_INVALID_CODE, rule='workflow_results_consumed',
+            code=code, rule=f'{capability_id}_consumed',
         )
 
 
@@ -2470,7 +2472,11 @@ def validate_dependency_plan(
         else:
             waits = stored_workflow_run_waits(plan.get('workflow_run_waits'), accepted, plan.get('final_response'))
         _reject_workflow_run_consumers(accepted, plan.get('final_response'), waits=waits)
-        _reject_workflow_results_consumers(accepted, plan.get('final_response'))
+        for capability_id, code in (
+            (CAPABILITY_WORKFLOW_RESULTS, WORKFLOW_RESULTS_INVALID_CODE),
+            (CAPABILITY_CASE_CONVERSATION_SEARCH, 'plan_invalid'),
+        ):
+            _reject_answer_only_consumers(accepted, plan.get('final_response'), capability_id, code)
         _reject_workflow_handoff_consumers(accepted, plan.get('final_response'))
         bindings = [step_result_bindings(step) for step in accepted]
         dependencies = validate_input_bindings(bindings, existing_results=existing_results, max_steps=max_steps)

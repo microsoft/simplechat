@@ -228,6 +228,9 @@ def build_replay_request(source, overrides, *, document_context, models, agents,
         ]
         if replay_references:
             request_body['conversation_references'] = replay_references
+    case_search = _mapping(metadata.get('case_conversation_search'))
+    if case_search:
+        request_body['case_conversation_search'] = {'group_ids': deepcopy(case_search.get('group_ids'))}
     return request_body
 
 
@@ -238,7 +241,7 @@ def build_replay_metadata(source_metadata, request_body):
         key: deepcopy(source_metadata[key])
         for key in (
             'user_info', 'prompt_selection', 'image_references', 'image_generation',
-            'time_zone', 'conversation_references', 'conversation_reference_revision',
+            'time_zone', 'conversation_references', 'conversation_reference_revision', 'case_conversation_search',
         )
         if key in source_metadata
     }

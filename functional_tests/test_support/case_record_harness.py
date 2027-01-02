@@ -128,6 +128,8 @@ class Container:
             row for (partition, _id), row in self.items.items()
             if partition_key in (None, partition) and all(tests[name](row, value) for name, value in given.items())
         ]
+        if "IS_DEFINED(c.metadata.case_conversation_search)" in query:
+            rows = [row for row in rows if "case_conversation_search" in (row.get("metadata") or {})]
         if "workspace_type = 'legal'" in query:
             rows = [row for row in rows if row.get("workspace_type") == "legal"]
         if "lifecycle.hold.active = true" in query:

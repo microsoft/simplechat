@@ -45,6 +45,7 @@ from functions_orchestration_capability_allowlist import (
     _allowed_ids,
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_CASE_CONVERSATION_SEARCH,
     CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
     CapabilityResolutionError,
@@ -248,6 +249,8 @@ def required_capability_ids(seeds):
     required = [value.strip() for value in values if isinstance(value, str) and value.strip()]
     if seeds.get('web_search') is True:
         required.append(CAPABILITY_WEB_SEARCH)
+    if seeds.get('case_group_ids'):
+        required.append(CAPABILITY_CASE_CONVERSATION_SEARCH)
     if isinstance(seeds.get('agent'), dict) and seeds['agent'].get('name'):
         required.append(CAPABILITY_AGENT_INVOKE)
     return list(dict.fromkeys(required))
@@ -461,6 +464,18 @@ def _workflow_handoff_request_gate(settings, context):
             extra={'reason': 'workflow_context_unavailable', 'error_type': type(exc).__name__},
         )
         return False
+
+
+def _case_conversation_gate(settings):
+    # The case rules load only when a deployment turned the search on.
+    from functions_case_reading_policy import case_search_enabled
+
+    return case_search_enabled(settings)
+
+
+def _case_conversation_request_gate(settings, context):
+    """Whether the person chose workspaces whose conversations to search. The search checks each one."""
+    return bool(context.get('case_group_ids'))
 
 
 def resolve_admitted_export_catalog(export_catalog=None):
@@ -2040,6 +2055,42 @@ CAPABILITY_REGISTRY = (
         'approval_floor': APPROVAL_FLOOR_MANUAL,
         # No external_effects: the step only checks the blueprint and stores the card. The
         # workflow is created and queued later by the accept route, which is idempotent.
+    },
+    {
+        'id': CAPABILITY_CASE_CONVERSATION_SEARCH,
+        'label': 'Search case conversations',
+        'role': ROLE_GATHER,
+        'result_contract_version': 'case-conversation-search-v1',
+        'summary': "Search what was said in the conversations of the legal workspaces the user chose.",
+        'when_to_use': (
+            'Plan at least one step: the user chose these workspaces for this request. The server knows which '
+            'ones they are, so give only a query, in the words the conversations would use. Plan another step '
+            'for each separate thing to find. Only a compose step may bind its output or depend on it: no '
+            'file, agent, action or other step may read it, and neither may a step that reads the compose step.'
+        ),
+        'settings_gates': (),
+        'settings_gates_any': (),
+        'gate': _case_conversation_gate,
+        'request_gate': _case_conversation_request_gate,
+        'requires_scope': (),
+        # Without a choice in the request there is nothing to offer and nothing to explain.
+        'dormant_unless_setting': 'enable_case_conversation_search',
+        'silent_when_unavailable': True,
+        'inputs': {
+            'type': 'object',
+            'additionalProperties': False,
+            'properties': {'query': {'type': 'string', 'minLength': 1, 'maxLength': 1000}},
+            'required': ['query'],
+        },
+        'result_input_kinds': {},
+        'partial_inputs_supported': False,
+        'result_outputs': {'result': 'structured-v1'},
+        'produces': (PRODUCES_RETAINED_RESULTS,),
+        'cost_class': COST_CLASS_LOW,
+        # Bounded by the plan's step budget and run time, like the other searches.
+        'max_per_plan': None,
+        'adapter': CAPABILITY_CASE_CONVERSATION_SEARCH,
+        'retry_on_transient': True,
     },
     {
         'id': CAPABILITY_CONVERSATION_SEARCH,

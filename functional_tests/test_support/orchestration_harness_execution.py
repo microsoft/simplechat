@@ -1,7 +1,7 @@
 # orchestration_harness_execution.py
 """Initialized headless harness fixtures; only external storage/model I/O is doubled.
 
-Version: 0.261.445
+Version: 1.0.502
 Implemented in: 0.261.127
 Completion-marker test responses added in: 0.261.445
 Assistant messages read back with their stored-apart tool citations in: 1.0.78
@@ -303,7 +303,7 @@ class HarnessEnvironment:
             available_capability_ids=[
                 "compose", "render_file", "tabular_analyze", "document_search", "web_search", "url_fetch",
                 "document_analyze", "document_compare",
-                "document_inspect", "document_create_from_reference", "document_refresh",
+                "document_inspect", "document_create_from_reference", "document_refresh", "case_conversation_search",
             ],
             composition_profiles=self.service_bindings.composition_profiles(),
             seeds=turn_updates.get("seeds"),

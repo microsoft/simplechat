@@ -7,6 +7,10 @@ of everything an entry says: a search compares it with the entry built again at 
 what differs. The conversation's title is not in it: a title is shown only while every turn is open, so an
 index that is behind could otherwise still be matched on one that no longer is.
 
+An answer made from a search of case conversations repeats them, and so may everything after it. None of
+that becomes an entry: a passage masked since could be found again through it. The search finds what was
+said first instead.
+
 The index itself is reached through ``CaseSearchIndex``. ``index_case_conversation`` keeps a note of what
 it was given beside the case's record, so what is no longer open can be taken out again.
 """
@@ -49,6 +53,7 @@ class CaseSearchEntry:
     # The same without the markers. This is what is searched.
     content: str
     content_version: str
+    author_name: str = ""
 
 
 class CaseSearchIndex(Protocol):
@@ -116,9 +121,10 @@ def case_search_entries(group_id, conversation_id, view):
     """Every entry of a conversation as it is open now. ``view`` is what the reader's function returned."""
     entries = []
     for turn in (view.turns if view is not None else []):
-        if not turn.messages:
+        if not turn.messages or turn.repeats_cases:
             continue
         turn_id = str(turn.messages[0].get("id") or "")
+        author_name = next((message["author"] for message in turn.messages if message.get("role") == "user"), "")
         for sequence, text in enumerate(_pieces(_turn_text(turn))):
             content = _without_masks(text)
             if not content:
@@ -127,7 +133,7 @@ def case_search_entries(group_id, conversation_id, view):
                 id=_digest(group_id, conversation_id, turn_id, sequence), group_id=group_id,
                 conversation_id=conversation_id, turn_message_id=turn_id, sequence=sequence, turn_at=turn.started_at,
                 author_id=turn.author_id, text=text, content=content,
-                content_version=_digest(text, turn.author_id, turn.started_at.isoformat()),
+                content_version=_digest(text, turn.author_id, turn.started_at.isoformat()), author_name=author_name,
             ))
     return entries
 

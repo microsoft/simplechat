@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for group conversation source storage.
-Version: 1.0.461
+Version: 1.0.502
 Implemented in: 0.261.024
 Ported to the React branch in: 0.261.106
 Soft-delete helper seeded in the harness in: 0.261.257
@@ -47,6 +47,7 @@ if str(APP_ROOT) not in sys.path:
 import functions_m365_history  # noqa: E402
 from functions_orchestration_backing_deletion import delete_orchestration_backing  # noqa: E402
 from functions_m365_action_cards import strip_pending_action_references  # noqa: E402
+from functions_case_answer_policy import assert_may_be_shared  # noqa: E402
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError, material_fingerprint  # noqa: E402
 from functions_workspace_conversation_usage import deleted_conversation_state  # noqa: E402
 from functions_workflow_result_masking import (  # noqa: E402
@@ -379,6 +380,7 @@ class ConversionHarness:
             'mark_conversation_usage_state': lambda conversation_id, state: None,
             'sync_chat_upload_workspace_document_sharing_for_collaboration': lambda item: None,
             'strip_pending_action_references': strip_pending_action_references,
+            'assert_may_be_shared': assert_may_be_shared,
             'message_uses_workflow_result': message_uses_workflow_result,
             'withhold_workflow_result_message': withhold_workflow_result_message,
             'cancel_m365_conversation_deliveries': lambda conversation_id: (
@@ -966,6 +968,26 @@ class GroupCollaborationSourceStorageTests(unittest.TestCase):
         self.assertEqual(harness.containers['collaboration_messages'].items, copied_before)
         self.assertFalse(harness.other_source.calls)
         self.assertFalse(harness.other_messages.calls)
+
+    def test_a_chat_that_searched_case_conversations_is_not_shared(self):
+        for name, personal in (
+            ('ensure_personal_collaboration_for_legacy_conversation', True),
+            ('ensure_group_collaboration_for_legacy_conversation', False),
+        ):
+            with self.subTest(name=name):
+                harness = ConversionHarness()
+                if personal:
+                    source = harness.source.items[SOURCE_ID]
+                    source['chat_type'] = 'personal_single_user'
+                    source['context'] = [{'type': 'primary', 'scope': 'personal', 'id': OWNER['user_id']}]
+                message = next(
+                    item for item in harness.messages.items.values() if item.get('conversation_id') == SOURCE_ID
+                )
+                message.setdefault('metadata', {})['case_conversation_search'] = {'group_ids': ['case']}
+                before = harness.snapshot()
+                with self.assertRaisesRegex(PermissionError, "it can't be shared"):
+                    harness.namespace[name](SOURCE_ID, OWNER, invited_participants=[INVITEE])
+                self.assertEqual(harness.snapshot(), before)
 
     def test_v1_route_preserves_rejection_statuses_without_mutation(self):
         cases = {

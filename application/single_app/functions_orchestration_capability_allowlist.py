@@ -13,6 +13,9 @@ from functions_appinsights import log_event
 CAPABILITY_WORKFLOW_PROPOSE = 'workflow_propose'
 CAPABILITY_WORKFLOW_RUN = 'workflow_run'
 CAPABILITY_WORKFLOW_RESULTS = 'workflow_results'
+CAPABILITY_CASE_CONVERSATION_SEARCH = 'case_conversation_search'
+# What these read may go only into the answer, never into a file, another tool or a later plan.
+ANSWER_ONLY_CAPABILITIES = (CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_CASE_CONVERSATION_SEARCH)
 CAPABILITY_WORKFLOW_HANDOFF = 'workflow_handoff'
 
 # The settings key that must be exactly True before workflow proposals exist in a deployment.

@@ -30,6 +30,7 @@ from agent_execution_context import capture_execution_identity, current_workflow
 from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_appinsights import log_event, workflow_log_context
 from functions_authentication import get_current_user_info
+from functions_case_answer_policy import case_search_use
 from functions_chat_content_checks import check_chat_content, CHECK_METADATA, orchestration_input_text
 from functions_chat_content_review import (
     checked_history_messages, patch_chat_message_metadata, record_blocked_chat_attempt,
@@ -43,6 +44,7 @@ from functions_orchestration_checkpoints import fingerprint
 from functions_orchestration_confirmation import Confirmation
 from functions_orchestration_context import (
     authorize_conversation_source_access, build_capability_request_context as _capability_request_context,
+    case_search_option,
     build_conversation_snapshot, build_elicitation_user_request, build_run_ledger, CatalogResolutionError,
     collect_answered_questions, ConversationContextError, effective_source_scopes, ElicitationContextError,
     HISTORY_MAX_MESSAGES, history_message_limit, HISTORY_SCAN_LIMIT, message_source_scope,
@@ -733,8 +735,14 @@ def _save_turn_message(
         normalized = validate(stored)
         saved_scope = message_source_scope(stored)
         replace_scope = source_scope is not None and source_scope != saved_scope
-        if content_check or image_references or replace_scope:
+        # A question that is planned again keeps what it says about the cases to search.
+        searched = {
+            name: value for name, value in case_search_use(((previous or {}).get('seeds') or {}).get('case_group_ids')).items()
+            if name not in (stored.get('metadata') or {})
+        }
+        if content_check or image_references or replace_scope or searched:
             metadata = stored.setdefault("metadata", {})
+            metadata.update(searched)
             if content_check:
                 metadata[CHECK_METADATA] = deepcopy(content_check)
             if image_references:
@@ -744,7 +752,7 @@ def _save_turn_message(
                 saved_scope = source_scope
             patch_chat_message_metadata(
                 config.cosmos_messages_container, stored,
-                fields=(CHECK_METADATA, 'image_references', 'workspace_search'),
+                fields=(CHECK_METADATA, 'image_references', 'workspace_search', *searched),
             )
         return message_id, normalized['fingerprint'], saved_scope
     # The flat turn id is what ties a reloaded thread back to its run: the live card stamps
@@ -758,6 +766,8 @@ def _save_turn_message(
             'public_workspace_selection': (current_public_chat_scope(user_id) or {}).get('selection'),
             'public_source_policy': current_public_source_policy(user_id),
         }, source_scope or source_scope_record('none')),
+        # Saved before anything is planned or searched (functions_case_chat_search).
+        **case_search_use(((previous or {}).get('seeds') or {}).get('case_group_ids')),
     }
     if prompt_selection:
         metadata['prompt_selection'] = prompt_selection
@@ -872,6 +882,7 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
         request_context=_capability_request_context(
             user_id, identity, record.get('user_message'), agents, actions, allowed_user_urls=allowed_urls,
             **workflow_planning_option(workflow_planning),
+            **case_search_option(seeds),
             **services.capability_request_bindings(),
         ),
         contract_version=contract_version, export_catalog=services.export_catalog(),
@@ -1238,6 +1249,7 @@ def _admit_attempt(data, user_id, settings):
                 user_id, identity, user_message, agent_catalog, action_catalog,
                 allowed_user_urls=allowed_user_urls,
                 **workflow_planning_option(workflow_planning),
+                **case_search_option(seeds),
                 **services.capability_request_bindings(),
             ),
             contract_version=contract_version, export_catalog=services.export_catalog(),

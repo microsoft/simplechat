@@ -2,7 +2,7 @@
 # test_case_search_index.py
 """
 Functional test for the search index of legal workspaces' conversations.
-Version: 1.0.492
+Version: 1.0.502
 Implemented in: 1.0.492
 
 This test ensures that the index is created when an admin turns searching on and the setting stays off when
@@ -295,7 +295,7 @@ def test_the_setting_needs_reading_only_to_be_turned_on():
 def test_a_search_goes_through_the_index_to_the_record(filled):
     body = find(filled, "a2")
     assert [result["text"] for result in body["results"]] == ["text of q2\n\ntext of a2"]
-    assert body["coverage"] == [{"group_id": "case", "conversations": 1, "not_searchable_yet": 0}]
+    assert body["coverage"] == [{"group_id": "case", "group_name": "Case 12", "conversations": 1, "not_searchable_yet": 0}]
     query = filled.service.queries[-1]
     assert query["select"] == ["id", "group_id", "conversation_id", "content_version"]
     assert query["filter"] == f"(group_id eq 'case') and embedding_profile_id eq '{filled.profile.profile_id}'"

@@ -35,7 +35,8 @@ export type GrantedCitation =
     }
     | { type: 'web'; title: string; url: string }
     | { type: 'tool'; title: string; outcome: string | null; success: boolean | null }
-    | { type: 'm365'; title: string };
+    | { type: 'm365'; title: string }
+    | { type: 'case_conversation'; title: string };
 
 export interface GrantedMessage {
     id: string;
@@ -218,16 +219,19 @@ export function shortDate(value: string | number | null | undefined, now: number
 }
 
 export interface CitationSummary {
-    citations: Exclude<GrantedCitation, { in_workspace: false } | { type: 'm365' }>[];
+    citations: Exclude<GrantedCitation, { in_workspace: false } | { type: 'm365' | 'case_conversation' }>[];
     otherWorkspaceDocuments: number;
     m365Items: number;
+    /** Other conversations of the same workspace. Each has its own rules for who may read it. */
+    caseConversations: number;
 }
 
 /** The sources to list by name, and how many of the ones that can't be named. */
 export function summarizeCitations(citations: readonly GrantedCitation[] = []): CitationSummary {
-    const summary: CitationSummary = { citations: [], otherWorkspaceDocuments: 0, m365Items: 0 };
+    const summary: CitationSummary = { citations: [], otherWorkspaceDocuments: 0, m365Items: 0, caseConversations: 0 };
     citations.forEach((citation) => {
         if (citation.type === 'm365') summary.m365Items += 1;
+        else if (citation.type === 'case_conversation') summary.caseConversations += 1;
         else if (citation.type === 'document' && !citation.in_workspace) summary.otherWorkspaceDocuments += 1;
         else summary.citations.push(citation);
     });

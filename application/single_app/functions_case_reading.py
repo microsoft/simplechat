@@ -13,6 +13,7 @@ what was said, is left out unless the whole conversation is open.
 from dataclasses import dataclass
 from datetime import datetime
 
+from functions_case_answer_policy import searched_cases
 from functions_case_reading_policy import readable_turns, writers_of
 from functions_case_record_policy import parse_time
 from functions_case_records import load_case_conversation
@@ -59,6 +60,8 @@ class CaseTurn:
     author_id: str
     started_at: datetime
     messages: list = None
+    # Whether it may repeat other conversations of a case, because one was searched by then.
+    repeats_cases: bool = False
 
 
 @dataclass(frozen=True)
@@ -110,6 +113,10 @@ def open_case_conversation(group, usage):
         message['id']: message for name, messages in record.stores.items() if name != record.shown_store
         for message in messages
     }
+    first_search = next((
+        index for index, (turn, _open) in enumerate(decided)
+        if any(searched_cases(message) != frozenset() for message in turn.messages)
+    ), len(decided))
     documents = WorkspaceDocuments(usage)
     owner_name = str(usage.get('user_display_name') or '')
     turns = []
@@ -120,7 +127,7 @@ def open_case_conversation(group, usage):
                 {**message, 'access_unavailable': True} if _is_removed(message, originals) else message,
                 owner_name, documents,
             ) for message in by_turn[index]
-        ] if is_open else None))
+        ] if is_open else None, repeats_cases=index >= first_search))
     began = parse_time(earlier.get('started_at'))
     is_whole = bool(
         turns and all(turn.messages is not None for turn in turns)

@@ -2,7 +2,7 @@
 # test_feedback_submission_authorization.py
 """
 Functional test for feedback submission authorization hardening.
-Version: 0.261.499
+Version: 1.0.502
 Implemented in: 0.241.013; 0.241.022
 
 This test ensures feedback submission only accepts assistant messages from
@@ -241,6 +241,30 @@ def test_owner_feedback_submission_saves_authorized_content():
 
     print('✅ Owner feedback submission saved the authorized conversation content')
     return True
+
+
+def test_feedback_keeps_no_text_from_a_chat_that_searched_case_conversations():
+    """The people who read feedback aren't the ones who may read the case."""
+    def message(message_id, role, content, second, **metadata):
+        return {
+            'id': message_id, 'conversation_id': 'mine', 'role': role, 'content': content, 'metadata': metadata,
+            'timestamp': f'2026-05-05T12:00:0{second}Z',
+        }
+
+    create_client, _messages, feedback = build_test_app('user-owner', [{'id': 'mine', 'user_id': 'user-owner'}], [
+        message('q1', 'user', 'Plain question', 0), message('a1', 'assistant', 'Plain answer', 1),
+        message('q2', 'user', 'What did Dana say?', 2, case_conversation_search={'group_ids': ['case']}),
+        message('a2', 'assistant', 'Dana paid', 3), message('a3', 'assistant', 'As I said', 4),
+    ])
+    client = create_client()
+    for message_id in ('a1', 'a2', 'a3'):
+        assert client.post('/feedback/submit', json={
+            'messageId': message_id, 'conversationId': 'mine', 'feedbackType': 'negative',
+        }).status_code == 200
+    saved = {row['messageId']: (row['prompt'], row['aiResponse']) for row in feedback.items.values()}
+    assert saved['a1'] == ('Plain question', 'Plain answer')
+    kept_out = "Not kept, because this chat has answers made from a legal workspace's conversations."
+    assert saved['a2'] == saved['a3'] == (kept_out, kept_out)
 
 
 def test_foreign_feedback_submission_returns_forbidden_before_query():
