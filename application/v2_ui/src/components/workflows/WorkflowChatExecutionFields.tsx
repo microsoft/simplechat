@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import type { WorkflowChatExecution, WorkflowDefinition, WorkflowEditorOptions } from '../../lib/workflowEditor';
 import { WORKFLOW_CHAT_MODE_LABELS, workflowChatExecutionSummary } from '../../lib/workflowChatExecution';
+import { workflowCapabilityUnavailableText, workflowModeUnavailableText } from '../../lib/workflowUnavailable';
 import { WorkflowField, WorkflowFieldList, workflowFieldInputClass } from './WorkflowField';
 
 export function WorkflowChatExecutionFields({
@@ -60,11 +61,17 @@ export function WorkflowChatExecutionFields({
                     {workflowChatExecutionSummary(effective, workflow.chat_capabilities_enabled, options)}
                 </p>
                 {unavailableMode ? <p role="alert" className="mt-2 text-xs text-danger">
-                    {catalog?.modes.find((mode) => mode.id === effective.mode)?.reason || 'This mode is unavailable. Choose an available mode before saving.'}
+                    {workflowModeUnavailableText(
+                        catalog?.modes.find((mode) => mode.id === effective.mode)?.reason,
+                        'This mode is unavailable. Choose an available mode before saving.',
+                    )}
                 </p> : null}
                 {!catalog?.modes.find((mode) => mode.id === 'orchestration')?.available ? (
                     <p className="mt-2 text-xs text-text-3">
-                        {catalog?.modes.find((mode) => mode.id === 'orchestration')?.reason || 'Orchestration is not available in this workspace.'}
+                        {workflowModeUnavailableText(
+                            catalog?.modes.find((mode) => mode.id === 'orchestration')?.reason,
+                            'Orchestration is not available in this workspace.',
+                        )}
                     </p>
                 ) : null}
             </WorkflowField>
@@ -84,7 +91,7 @@ export function WorkflowChatExecutionFields({
                                         : { ...value, required_capabilities: next });
                                 }} />
                             <span className="min-w-0 break-words">{choice.label}
-                                {!choice.available ? <span className="mt-0.5 block text-xs text-warn">{choice.reason || 'Unavailable in this workspace'}</span> : null}
+                                {!choice.available ? <span className="mt-0.5 block text-xs text-warn">{workflowCapabilityUnavailableText(choice.reason, options)}</span> : null}
                             </span>
                         </label>;
                     })}

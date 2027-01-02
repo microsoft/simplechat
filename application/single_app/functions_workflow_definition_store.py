@@ -18,7 +18,7 @@ WORKFLOW_RUNTIME_FIELDS = frozenset({
     "status", "last_run_started_at", "last_run_at", "last_run_status", "last_run_error",
     "last_run_response_preview", "last_run_trigger_source", "run_count", "active_run_id",
     "cancellation_requested_at", "cancellation_requested_by", "next_run_at", "conversation_id", "last_run_id",
-    "active_runtime_version", "runtime_not_before", "deleting", "one_time_status", "selection_watermarks",
+    "active_runtime_version", "runtime_not_before", "deleting", "one_time_status", "selection_watermarks", "tagging_blocked",
 })
 
 
@@ -80,6 +80,35 @@ def save_workflow_definition_record(container, partition_key, workflow, existing
             if exc.status_code != 412:
                 raise
     raise WorkflowDefinitionConflict("This workflow is being updated. Reload it before saving.")
+
+
+def replace_workflow_person(container, partition_key, workflow_id, user_id, changed_at):
+    """Make a group's workflow run as another person. Refused while it runs, or when it changed meanwhile.
+
+    Its conversation belongs to the person before, so the next run starts a new one.
+    """
+    try:
+        current = container.read_item(item=workflow_id, partition_key=partition_key)
+    except CosmosResourceNotFoundError as exc:
+        raise LookupError("Workflow not found.") from exc
+    if current.get("deleting"):
+        raise WorkflowDefinitionConflict("This workflow is being deleted.")
+    if current.get("active_run_id"):
+        raise WorkflowDefinitionConflict("This workflow is running. Wait until it has finished, then try again.")
+    body = {
+        **{key: value for key, value in current.items() if not key.startswith("_")},
+        "user_id": user_id, "conversation_id": "", "tagging_blocked": "",
+        "modified_by": user_id, "modified_at": changed_at, "updated_at": changed_at,
+    }
+    try:
+        saved = container.replace_item(
+            item=workflow_id, body=body, etag=current["_etag"], match_condition=MatchConditions.IfNotModified,
+        )
+    except CosmosHttpResponseError as exc:
+        if exc.status_code == 412:
+            raise WorkflowDefinitionConflict("This workflow changed. Reload it and try again.") from exc
+        raise
+    return workflow_definition_for_editor(saved)
 
 
 def create_workflow_definition_record_if_absent(container, partition_key, workflow):

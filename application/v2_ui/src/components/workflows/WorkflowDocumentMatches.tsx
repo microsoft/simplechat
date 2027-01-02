@@ -34,6 +34,8 @@ export function useDocumentMatches({ scope, action, selection, minutes, workflow
     const body = {
         type: action.type, recent_window_minutes: minutes, document_selection: selection,
         ...(action.type === 'merge' ? { merge_kind: action.merge_kind } : {}),
+        // Which documents the task has already read depends on whether it was asked to read them again.
+        ...(action.type === 'tag' ? { tagging: action.tagging } : {}),
         ...(workflowId ? { workflow_id: workflowId, ...(taskId ? { task_id: taskId } : {}) } : {}),
     };
     const key = JSON.stringify({ scope, body });
@@ -93,7 +95,11 @@ export function DocumentMatchesStatus({ matches }: { matches: DocumentMatches })
     </div>;
 }
 
-export function DocumentMatchesList({ matches, tags }: { matches: DocumentMatches; tags: WorkspaceTag[] }) {
+export function DocumentMatchesList({ matches, tags, oldestFirst = false }: {
+    matches: DocumentMatches; tags: WorkspaceTag[];
+    /** The task goes through its documents in the order they were added, over as many runs as it needs. */
+    oldestFirst?: boolean;
+}) {
     const { preview, loading } = matches;
     const [all, setAll] = useState(false);
     const items = preview?.items ?? [];
@@ -102,7 +108,7 @@ export function DocumentMatchesList({ matches, tags }: { matches: DocumentMatche
     return <div className="min-w-0">
         <DocumentMatchesStatus matches={matches} />
         {preview ? <p className="mt-0.5 text-xs leading-relaxed text-text-3">
-            {window?.kind === 'since_last_run'
+            {window?.kind === 'since_last_run' || oldestFirst
                 ? `Each run reads up to ${preview.limit} documents, starting with the oldest. Any others are read in the next run.`
                 : `Each run can read up to ${preview.limit} documents.`}
         </p> : null}

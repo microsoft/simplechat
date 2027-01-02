@@ -17,6 +17,7 @@ from config import (
     cosmos_group_workflow_runs_container,
     cosmos_group_workflows_container,
 )
+from functions_agent_scope import are_global_agents_available, filter_agents_by_governance
 from functions_appinsights import log_event
 from functions_ai_connections import require_model_capability
 from functions_debug import debug_print
@@ -28,10 +29,12 @@ from functions_file_sync import (
     sanitize_file_sync_source,
 )
 from functions_global_agents import get_global_agents
+from functions_governance import is_governance_access_allowed
 from functions_group import assert_group_role, get_group_model_endpoints
 from functions_group_agents import get_group_agents
 # Defined in the pure policy module so the workspace context's workflow hint reads the same roles.
 from functions_group_workflow_policy import GROUP_WORKFLOW_MEMBER_ROLES
+from functions_workflow_tagging_policy import TaggingContractError, tagging_tasks
 from functions_m365_workflow_binding import normalize_workflow_run_as
 from functions_personal_workflows import (
     WORKFLOW_FILE_SYNC_CONTINUE_MODES,
@@ -65,6 +68,7 @@ from functions_workflow_definition_store import (
     WORKFLOW_RUNTIME_FIELDS,
     create_workflow_definition_record_if_absent,
     refuse_save_of_deleted_workflow,
+    replace_workflow_person,
     save_workflow_definition_record,
     update_workflow_runtime_record,
 )
@@ -210,22 +214,23 @@ def _normalize_file_sync_config(actor_user_id, group_id, workflow_data, existing
     }
 
 
-def _build_selectable_agents(group_id, settings, requested_agent=None):
-    requested_agent = requested_agent if isinstance(requested_agent, dict) else {}
+def _build_selectable_agents(actor_user_id, group_id, settings):
+    """The agents ``actor_user_id`` may choose in this group's workflows, under chat's rules.
+
+    ``allow_group_agents`` covers the group's own agents only. The global agents an administrator
+    published follow the rule chat uses, and the governance policies apply to every agent.
+    """
     candidates = []
 
-    for agent in get_group_agents(group_id):
-        candidate = dict(agent)
-        candidate['is_global'] = False
-        candidate['is_group'] = True
-        candidate['group_id'] = group_id
-        candidates.append(candidate)
+    if settings.get('allow_group_agents', False):
+        for agent in get_group_agents(group_id):
+            candidate = dict(agent)
+            candidate['is_global'] = False
+            candidate['is_group'] = True
+            candidate['group_id'] = group_id
+            candidates.append(candidate)
 
-    merge_global = (
-        settings.get('per_user_semantic_kernel', False)
-        and settings.get('merge_global_semantic_kernel_with_workspace', False)
-    )
-    if merge_global or requested_agent.get('is_global'):
+    if are_global_agents_available(settings):
         for agent in get_global_agents():
             candidate = dict(agent)
             candidate['is_global'] = True
@@ -233,11 +238,14 @@ def _build_selectable_agents(group_id, settings, requested_agent=None):
             candidate['group_id'] = None
             candidates.append(candidate)
 
-    return candidates
+    return filter_agents_by_governance(actor_user_id, candidates, is_governance_access_allowed)
 
 
-def get_group_workflow_agent_options(group_id, settings=None):
-    return _build_selectable_agents(group_id, settings or get_settings())
+def get_group_workflow_agent_options(actor_user_id, group_id, settings=None):
+    settings = settings or get_settings()
+    if not settings.get('enable_semantic_kernel', False):
+        return []
+    return _build_selectable_agents(actor_user_id, group_id, settings)
 
 
 def _find_matching_agent(candidates, requested_agent, group_id):
@@ -268,17 +276,13 @@ def _find_matching_agent(candidates, requested_agent, group_id):
     return None
 
 
-def _normalize_selected_agent(group_id, settings, requested_agent, strict_permissions=False):
-    candidates = _build_selectable_agents(
-        group_id,
-        settings,
-        requested_agent=None if strict_permissions else requested_agent,
-    )
+def _normalize_selected_agent(actor_user_id, group_id, settings, requested_agent, strict_permissions=False):
+    candidates = _build_selectable_agents(actor_user_id, group_id, settings)
     if strict_permissions:
         candidates = [candidate for candidate in candidates if candidate.get('is_enabled', True)]
     matched_agent = _find_matching_agent(candidates, requested_agent, group_id)
     if not matched_agent:
-        raise ValueError('Select a valid group or merged global agent.')
+        raise ValueError("Select an agent you can use in this group's workflows.")
 
     is_global = bool(matched_agent.get('is_global', False))
     return {
@@ -395,9 +399,8 @@ def normalize_group_workflow_task_runner(actor_user_id, group_id, requested_runn
     if runner_type == 'agent':
         if not settings.get('enable_semantic_kernel', False):
             raise ValueError('Agents must be enabled before selecting a task agent.')
-        if not settings.get('allow_group_agents', False):
-            raise ValueError('Group agents must be enabled before selecting a task agent.')
         selected_agent = _normalize_selected_agent(
+            actor_user_id,
             group_id,
             settings,
             requested_runner.get('selected_agent'),
@@ -669,9 +672,9 @@ def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_i
     if runner_type == 'agent':
         if not settings.get('enable_semantic_kernel', False):
             raise ValueError('Agents must be enabled before creating agent-based workflows.')
-        if not settings.get('allow_group_agents', False):
-            raise ValueError('Group agents must be enabled before creating agent-based group workflows.')
-        selected_agent = _normalize_selected_agent(group_id, settings, workflow_data.get('selected_agent'))
+        selected_agent = _normalize_selected_agent(
+            actor_user_id, group_id, settings, workflow_data.get('selected_agent'),
+        )
     else:
         model_candidates = _build_model_endpoint_candidates(group_id, settings)
         model_endpoint_id = _normalize_text(workflow_data.get('model_endpoint_id'), 'Model endpoint')
@@ -782,6 +785,14 @@ def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_i
                 workflow_data.get(field, (existing_workflow or {}).get(field)), 'Deep research authorization',
             ) if workflow['deep_research_authorized'] else ''
     normalize_workflow_run_as(workflow, workflow_data, existing_workflow)
+    if tagging_tasks(workflow):
+        # Loads the document services, which no other workflow needs to be saved.
+        from functions_workflow_tagging_access import check_tagging_workflow
+
+        try:
+            check_tagging_workflow(workflow, actor_user_id=actor_user_id, existing_workflow=existing_workflow)
+        except TaggingContractError as error:
+            raise WorkflowPublicValidationError(error.public_message) from error
     if workflow.get('definition_version') == 3:
         from functions_workflow_loop_runners import validate_workflow_loop_runners
 
@@ -802,6 +813,31 @@ def save_group_workflow(group_id, workflow_data, actor_user_id, user_info=None):
     cleaned_result = _strip_cosmos_metadata(result)
     debug_print(f"[GROUP_WORKFLOW_STORE] Saved workflow {cleaned_result.get('id')} for group {group_id}")
     return cleaned_result
+
+
+def take_over_tagging_workflow(group_id, workflow_id, actor_user_id):
+    """Make a workflow that tags documents run as ``actor_user_id``, who has to be able to tag here."""
+    from functions_workflow_tagging_access import check_tagging_workflow
+
+    workflow = get_group_workflow(group_id, workflow_id)
+    if not workflow or not tagging_tasks(workflow):
+        raise LookupError('Workflow not found.')
+    if workflow.get('conversation_reference_inputs'):
+        raise WorkflowPublicValidationError(
+            'This workflow reads private conversations of the person it runs as. Remove them before you run it as yourself.')
+    candidate = {**workflow, 'user_id': actor_user_id}
+    try:
+        check_tagging_workflow(candidate, actor_user_id=actor_user_id, existing_workflow=workflow)
+        for reference in workflow.get('reference_inputs') or []:
+            authorize_workflow_reference(candidate, reference, actor_user_id=actor_user_id)
+    except TaggingContractError as error:
+        raise WorkflowPublicValidationError(error.public_message) from error
+    except (ValueError, LookupError, PermissionError) as error:
+        raise WorkflowPublicValidationError(
+            'This workflow uses a reference document you can\'t open. Ask for access to it, or remove it first.') from error
+    return _strip_cosmos_metadata(replace_workflow_person(
+        cosmos_group_workflows_container, group_id, workflow_id, actor_user_id, datetime.now(timezone.utc).isoformat(),
+    ))
 
 
 def create_group_workflow_if_absent(group_id, workflow_data, actor_user_id, user_info=None, *, workflow_id, origin,

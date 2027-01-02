@@ -1,7 +1,7 @@
 # test_analyze_backend_saved_integration.py
 """
 Behavioral integration tests for Analyze presentation and saved-data chat reuse.
-Version: 1.0.236
+Version: 1.0.502
 Implemented in: 0.261.109
 Container-only saved-result access covered in: 0.261.232
 Message family constants added to the chat harness in: 0.261.234

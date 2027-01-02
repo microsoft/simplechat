@@ -253,6 +253,7 @@ def test_workflow_planning_ranks_named_agents_and_sources_before_25_item_cap():
         "global_agents": lambda: [],
         "actions": lambda _scope, _id: [],
         "govern": lambda _user_id, _scope, items: items,
+        "govern_agents": lambda user_id, agents: agents,
         "sources": lambda _user_id, _settings, _info: deepcopy(sources),
         "workflows": lambda _user_id: [],
         "wait_workflows": lambda _user_id, _ids: [],

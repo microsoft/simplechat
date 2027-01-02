@@ -442,6 +442,7 @@ NOT_ASKED = {
         "content_screening/permissions.py", "functions_group.py", "functions_notifications.py",
         "functions_workspace_context.py", "route_backend_groups.py", "route_backend_legal_hold.py",
         "route_backend_workspace_archive.py", "route_backend_workspace_conversation_usage.py", "route_frontend_chats.py", "route_frontend_group_workspaces.py",
+        "functions_workflow_tag_creation.py",
     },
     "Leaving, declining, cancelling, or a status or name without content": {
         "functions_artifact_publication.py", "functions_artifact_publication_access.py", "functions_collaboration.py",
@@ -462,7 +463,7 @@ NOT_ASKED_FUNCTIONS = {
     },
     "route_backend_chats.py": {"get_streaming_model_endpoint_candidates"},
     "route_backend_group_documents.py": {"api_cancel_group_generated_artifact", "api_deny_group_generated_artifact"},
-    "route_backend_workflows.py": {"_workflow_runtime_response", "assist_group_workflow", "m365_workflow_run_as_users"},
+    "route_backend_workflows.py": {"_workflow_runtime_response", "_workflow_tag_creation_response", "assist_group_workflow", "m365_workflow_run_as_users"},
     "route_frontend_chats.py": {"_resolve_workflow_activity_group_id"},
 }
 

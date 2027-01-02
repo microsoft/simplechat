@@ -17,10 +17,12 @@ import {
     FileType,
     FileVideo,
     Loader2,
+    Sparkles,
     type LucideIcon,
 } from 'lucide-react';
 import type { WorkspaceDocument } from '../../lib/types';
 import { documentStatus } from '../../lib/documentExplorer';
+import { workflowTags } from '../../lib/documentProvenance';
 import { relativeLuminance } from '../../lib/visualPalettes';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 
@@ -149,37 +151,43 @@ export function readableTextColor(background: string | undefined): string {
 export function TagChip({
     name,
     color,
+    byWorkflow = false,
     onRemove,
     onClick,
 }: {
     name: string;
     color?: string;
+    /** Marks a tag that a workflow added. */
+    byWorkflow?: boolean;
     onRemove?: () => void;
     onClick?: () => void;
 }) {
     const style = color
         ? { backgroundColor: color, color: readableTextColor(color) }
         : undefined;
+    const mark = byWorkflow ? <span className="sr-only"> (added by a workflow)</span> : null;
 
     return (
         <span
+            title={byWorkflow ? `${name} was added by a workflow` : undefined}
             className={clsx(
-                'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5',
+                'relative inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5',
                 'text-[11px] leading-none font-medium',
                 !color && 'bg-surface-2 text-text-2',
             )}
             style={style}
         >
+            {byWorkflow ? <Sparkles size={11} aria-hidden="true" className="shrink-0" /> : null}
             {onClick ? (
                 <button
                     type="button"
                     onClick={onClick}
                     className="max-w-[10rem] truncate hover:underline"
                 >
-                    {name}
+                    {name}{mark}
                 </button>
             ) : (
-                <span className="max-w-[10rem] truncate">{name}</span>
+                <span className="max-w-[10rem] truncate">{name}{mark}</span>
             )}
             {onRemove ? (
                 <button
@@ -200,11 +208,14 @@ export function TagChipList({
     tags,
     colors,
     limit,
+    byWorkflow = [],
     onSelectTag,
 }: {
     tags: string[];
     colors?: Record<string, string | undefined>;
     limit?: number;
+    /** The tags among these that a workflow added. */
+    byWorkflow?: string[];
     onSelectTag?: (tag: string) => void;
 }) {
     if (tags.length === 0) {
@@ -221,6 +232,7 @@ export function TagChipList({
                     key={tag}
                     name={tag}
                     color={colors?.[tag]}
+                    byWorkflow={byWorkflow.includes(tag)}
                     onClick={onSelectTag ? () => onSelectTag(tag) : undefined}
                 />
             ))}
@@ -230,6 +242,17 @@ export function TagChipList({
                 </span>
             ) : null}
         </span>
+    );
+}
+
+/** Says what the mark on a tag means, for everyone who can't point at it. Shown only when a mark is. */
+export function WorkflowTagKey({ documents }: { documents: WorkspaceDocument[] }) {
+    if (!documents.some((document) => workflowTags(document).length)) return null;
+    return (
+        <p className="flex items-start gap-1.5 px-2 py-2 text-xs text-text-3">
+            <Sparkles size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>A workflow added the tags with this mark. Open a document’s details to see which workflow and when.</span>
+        </p>
     );
 }
 

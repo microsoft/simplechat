@@ -2077,6 +2077,11 @@ def get_settings(use_cosmos=False, include_source=False):
         # Lets workflow alert rules play one-shot or repeating browser sounds.
         'enable_workflow_alert_sounds': True,
         'workflow_max_tasks': 50,
+        # Lets a workflow task add tags to the documents it reads, and the most it reads in one run.
+        'enable_workflow_tagging': False,
+        'workflow_tagging_max_documents_per_run': 200,
+        # Lets those tasks create tags too, in the workspaces that allow it.
+        'enable_workflow_tag_creation': False,
         'workflow_max_loop_items': WORKFLOW_LOOP_ITEMS_DEFAULT,
         'workflow_max_repeat_iterations': WORKFLOW_REPEAT_ITERATIONS_DEFAULT,
         'workflow_min_schedule_interval_seconds': WORKFLOW_MIN_SCHEDULE_INTERVAL_DEFAULT,

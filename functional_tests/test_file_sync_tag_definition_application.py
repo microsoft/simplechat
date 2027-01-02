@@ -59,13 +59,9 @@ def test_tag_reconciliation_updates_existing_document_metadata():
     )
 
     required_snippets = [
-        "tags = _derive_tags_for_remote_file(source, remote_file)",
-        "_ensure_sync_tag_definitions(user_id, scope_type, group_id, public_workspace_id, tags)",
-        "document_metadata = get_document_metadata(",
-        "current_tags = document_metadata.get(\"tags\") or []",
-        "if current_tags == tags:",
-        "update_document(",
-        "tags=tags",
+        "save_document_tags(",
+        "file_sync_tags(source[\"id\"], _derive_tags_for_remote_file(source, remote_file))",
+        "define_tags=True",
     ]
     missing = [snippet for snippet in required_snippets if snippet not in helper_source]
     assert not missing, f"Missing tag reconciliation snippets: {missing}"
@@ -77,19 +73,14 @@ def test_new_and_existing_paths_share_tag_definition_creation():
         "application/single_app/functions_file_sync.py",
         "_create_document_from_remote_file",
     )
-    definition_source = get_function_source(
-        "application/single_app/functions_file_sync.py",
-        "_ensure_sync_tag_definitions",
-    )
-    workspace_type_source = get_function_source(
-        "application/single_app/functions_file_sync.py",
-        "_tag_definition_workspace_type",
+    save_source = get_function_source(
+        "application/single_app/functions_document_tagging.py",
+        "save_document_tags",
     )
 
-    assert "_ensure_sync_tag_definitions(user_id, scope_type, group_id, public_workspace_id, tags)" in create_source
-    assert "get_or_create_tag_definition(" in definition_source
-    assert "workspace_type=_tag_definition_workspace_type(scope_type)" in definition_source
-    assert "FILE_SYNC_SCOPE_PUBLIC" in workspace_type_source
+    # What the two do with a document's tags is tested in test_document_tag_write_path.py.
+    assert "save_document_tags(" in create_source and "define_tags=True" in create_source
+    assert "get_or_create_tag_definition(" in save_source
 
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ from datetime import datetime, timezone
 
 from functions_action_catalog import _eligible_record, _private_values, _safe_text, _stored_actions
 from functions_action_manifest import resolve_action_type
+from functions_agent_scope import are_global_agents_available, filter_agents_by_governance
 from functions_appinsights import log_event, workflow_log_context
 from functions_m365_enterprise import (
     M365_SOURCE_ORDER,
@@ -297,6 +298,11 @@ def _govern_actions(user_id, scope_type, actions):
     )
 
 
+def _govern_agents(user_id, agents):
+    import functions_governance
+    return filter_agents_by_governance(user_id, agents, functions_governance.is_governance_access_allowed)
+
+
 def _read_organization_m365(user_id, policy):
     """The global action behind each Enterprise Connection switch that is on and this user may use."""
     if not any(policy.get(source) for source in M365_SOURCE_ORDER):
@@ -451,6 +457,7 @@ _DEFAULT_READERS = {
     'global_agents': _read_global_agents,
     'actions': _read_actions,
     'govern': _govern_actions,
+    'govern_agents': _govern_agents,
     'organization_m365': _read_organization_m365,
     'sources': _read_sources,
     'workflows': _read_workflows,
@@ -642,12 +649,14 @@ def _m365_model_capabilities(user_id, readers):
 
 
 def _agent_entries(user_id, settings, readers, taken, *, request_text=None):
-    if not (settings.get('enable_semantic_kernel') and settings.get('allow_user_agents')):
+    if not settings.get('enable_semantic_kernel'):
         return []
     merge_global = bool(settings.get('merge_global_semantic_kernel_with_workspace'))
-    personal_agents = [agent for agent in readers['personal_agents'](user_id) or () if isinstance(agent, dict)]
+    personal_agents = []
+    if settings.get('allow_user_agents'):
+        personal_agents = [agent for agent in readers['personal_agents'](user_id) or () if isinstance(agent, dict)]
     global_agents = []
-    if settings.get('per_user_semantic_kernel') and merge_global:
+    if are_global_agents_available(settings):
         global_agents = [agent for agent in readers['global_agents']() or () if isinstance(agent, dict)]
     candidates = [(agent, False) for agent in personal_agents] + [(agent, True) for agent in global_agents]
     candidates = [
@@ -656,6 +665,15 @@ def _agent_entries(user_id, settings, readers, taken, *, request_text=None):
         and _record_id(agent.get('id'))
         and len(str(agent.get('name') or '').strip()) <= RECORD_ID_MAX_LENGTH
         and (is_global or agent.get('user_id') in (None, user_id))
+    ]
+    # The save refuses an agent the user's governance policies block, so it is not offered here.
+    allowed = readers['govern_agents'](user_id, [
+        {**agent, 'is_global': is_global, 'is_group': False} for agent, is_global in candidates
+    ]) if candidates else ()
+    allowed_keys = {(_record_id(agent.get('id')), agent['is_global']) for agent in allowed}
+    candidates = [
+        (agent, is_global) for agent, is_global in candidates
+        if (_record_id(agent.get('id')), is_global) in allowed_keys
     ]
     if not candidates:
         return []

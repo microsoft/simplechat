@@ -2,6 +2,85 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.502)**
+
+#### New Features
+
+*   **Answer A Question From A Case's Conversations (Server)**
+    *   The Owner and Admins of a legal workspace can have a question in chat answered from the conversations they can read there. This version has the server part, for regular chat and for Orchestrate. The chat page gets its control in a later version, so people see nothing new yet.
+    *   It needs **Owner and Admins can search case conversations**, which is off by default.
+    *   Each result is checked again at that moment, so it is only what the person could read by opening the conversation. The answer names the conversations it used and doesn't keep their text as a source.
+    *   Only a chat that is the person's own can search. From that question on it can't be shared or read by another chat or a workflow, no memory is made from it, and feedback sent to administrators keeps none of its text.
+    *   The chat becomes part of the case's record, where that case's Owner and Admins can read it. Each search is recorded in Activity Logs, and a search that can't be recorded is refused.
+    *   In Orchestrate, only the step that writes the answer can read what was found. Agents, actions and files never get it.
+    *   (Ref: `functions_case_chat_search.py`, `functions_case_answer_policy.py`, `functions_orchestration_case_conversations.py`, `route_backend_chats.py`, `route_backend_orchestration.py`, `LEGAL_CASE_RECORDS.md`)
+
+### **(v1.0.500)**
+
+#### New Features
+
+*   **Workflows Can Create Tags**
+    *   A workflow task that tags documents can now make a new tag when its rules ask for one the workspace doesn't have, such as the name of the city a report covers.
+    *   Three switches have to be on, and each is off by default: **Workflows May Create Tags** for the administrator, **Workflows can create tags** for the workspace, and **Let this task create new tags** in the task. The task starts with a limit of 5 new tags for each run.
+    *   **Try it** shows the tags the task would create without creating them. A run lists each tag it created, why, and how many documents got it. Later runs of the task use those tags again.
+    *   If a person deletes a tag a task created, a later run can create it again while the rules still ask for it.
+    *   (Ref: `functions_workflow_tag_creation.py`, `functions_workflow_tagging.py`, `WorkflowTaggingDialog.tsx`, `WorkflowTagCreationSwitch.tsx`, `WORKFLOW_DOCUMENT_TAGGING.md`, microsoft/simplechat#2040)
+
+#### User Interface Enhancements
+
+*   **See Which Tags A Workflow Added**
+    *   Document lists and details show a small mark on each tag that a workflow added.
+    *   A document's details say who added each tag and when. The workflow's name, its reason and a link to its run are shown only to people who can open that workflow.
+    *   Tags that were added before version 1.0.496 have no record of who added them, so they show without this.
+    *   (Ref: `functions_document_provenance.py`, `documentPresentation.tsx`, `DocumentDetailsPane.tsx`, microsoft/simplechat#2040)
+
+### **(v1.0.498)**
+
+#### New Features
+
+*   **Set Up A Workflow That Tags Documents**
+    *   In the workflow editor, a task's **Document action** can now be **Tag documents**. You write rules that say when each tag applies, pick tags the workspace already has, and choose how many each document can get.
+    *   **Try it** shows the tags the task would add to up to five documents, and why. It doesn't change them.
+    *   A run shows how many documents were tagged, got no tags, were skipped or failed, with the documents behind each number. After three failed runs a document is left out until you choose **Try it again**.
+    *   If you change the rules or tags later, the editor asks whether to read the earlier documents again.
+    *   A group's workflow shows who it tags as, and why it can't run if that person can no longer tag. An Owner or Admin can choose **Run as me** to carry on.
+    *   An administrator has to turn on **Workflows May Tag Documents** first. It is off by default.
+    *   (Ref: `WorkflowTaggingDialog.tsx`, `WorkflowTaggingFields.tsx`, `WorkflowTaggingResult.tsx`, `WorkflowTaggingRunAs.tsx`, `workflowTagging.ts`, `route_backend_workflows.py`, `WORKFLOW_DOCUMENT_TAGGING.md`, microsoft/simplechat#2040)
+
+### **(v1.0.497)**
+
+#### New Features
+
+*   **Workflow Tasks That Tag Documents (Server)**
+    *   A workflow task can read documents and add the tags that fit, following rules its author writes. With a schedule and **Since the last successful run**, it sorts new documents as they arrive.
+    *   This version has the server part and its two settings. The workflow editor can't set up such a task yet; that comes in a later version.
+    *   The task works on its workflow's own workspace, personal or group. It uses tags that exist there and never removes one. Each tag it adds records the workflow, the run and the reason.
+    *   A group's workflow tags as the person saved on it, who has to be an Owner, Admin or Document Manager. If that person can no longer tag, the workflow stops, and the group's Owner and Admins get one notification.
+    *   Administrators turn it on with **Workflows May Tag Documents**, which is off by default. **Documents Tagged per Run** sets how many documents one task reads in a run, 200 by default. The rest wait for the next run.
+    *   (Ref: `functions_workflow_tagging.py`, `functions_workflow_tagging_policy.py`, `functions_workflow_tagging_access.py`, `functions_workflow_runner.py`, `background_tasks.py`, `WORKFLOW_DOCUMENT_TAGGING.md`, microsoft/simplechat#2040)
+
+### **(v1.0.496)**
+
+#### Bug Fixes
+
+*   **File Sync Keeps Tags It Didn't Add**
+    *   A sync used to set a document's tags to exactly the tags of its source, so tags that people had added were lost. Now it only adds and removes the source's own tags.
+    *   If you remove one of the source's tags from a document, later syncs leave it off.
+    *   For documents that were synced before this version, nothing says who added their tags. The first sync after the upgrade keeps every tag they have and adds any of the source's tags that are missing.
+    *   Two people who change a document's tags at the same moment no longer undo each other, in personal, group and public workspaces.
+    *   (Ref: `functions_document_tagging.py`, `functions_document_tag_sources.py`, `functions_file_sync.py`, `FILE_SYNC_KEEPS_OTHER_TAGS_FIX.md`, microsoft/simplechat#2040)
+
+### **(v1.0.494)**
+
+#### Bug Fixes
+
+*   **Orchestrate In A Locked Chat Records Its Workspaces**
+    *   In a chat that is locked to its workspaces, a message sent with Orchestrate that searches all documents now names those workspaces. It finds the same documents as before.
+    *   For a chat locked to a legal workspace, the Owner and Admins can now read these messages, as they can in regular chat. When the chat is also locked to the person's own documents, another group or another case, chat asks first.
+    *   People see the locked workspaces as the message's sources. A message that continues from it stays within them, even after the chat is unlocked.
+    *   This applies to every locked chat. Messages sent before this version keep the access they had.
+    *   (Ref: `Composer.tsx`, `scopeLock.ts`, `caseRecord.ts`, `functions_document_source_discovery.py`, `LEGAL_CASE_RECORDS.md`, `V2_CONVERSATION_SCOPE_LOCK.md`)
+
 ### **(v1.0.492)**
 
 #### New Features
@@ -256,6 +335,38 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Creating a legal workspace lists what the choice means before the workspace is made.
     *   (Ref: `LegalWorkspace.tsx`, `CreateGroupDialog.tsx`, `GroupWorkspacePage.tsx`)
 
+### **(v1.0.430)**
+
+#### Bug Fixes
+
+*   **The Share Panel Browser Test No Longer Depends On Timing**
+    *   On a phone-sized screen, choosing **Share** in the navigation opens the participants panel, and the navigation then closes and hands the focus back to the button that opened it. The test focused the panel's search box and checked it, and failed whenever its focus came before that hand-back. It now waits for the hand-back first.
+    *   Only the test changed. The application behaves as it did in 1.0.428.
+    *   (Ref: `test_v2_orchestration_planning_retry.py`, `Sidebar.tsx`, `SHARE_PANEL_FOCUS_TEST_FIX.md`)
+
+### **(v1.0.428)**
+
+#### Bug Fixes
+
+*   **Four Tests No Longer Depend On When Or How Fast They Run**
+    *   A browser test of Activity Logs expected a time from 2026 to be shown without its year. The page leaves the year off only for the current year, so the test failed from 1 January 2027. It now sets the page's clock, and a second test checks that a time from another year shows its year.
+    *   A document transformation test compared two archives built a moment apart. Each entry carried the time it was written, so the test failed when a two-second boundary fell between the two. The archives the test builds now carry one fixed entry time.
+    *   Two browser tests of classic pages pressed a button in a confirmation dialog while the dialog was still opening. A close that arrives then is ignored, so the dialog stayed open and the test failed now and then. Both now wait until the dialog has finished opening, with the wait other classic tests already use.
+    *   Only tests changed. The application behaves as it did in 1.0.426.
+    *   (Ref: `test_v2_control_center_activity_logs.py`, `test_document_transform_core.py`, `test_content_screening_classic.py`, `test_admin_shared_ai_connections_classic.py`, `bootstrap_modal.py`, `TESTS_DEPENDING_ON_THE_CLOCK_FIX.md`)
+
+### **(v1.0.426)**
+
+#### Bug Fixes
+
+*   **Workflows Offer The Agents Your Administrator Published**
+    *   Personal and group workflows now list global agents while Workspace Mode is off, as chat does. With Workspace Mode on, they list them when **Add Global Agents and Actions to Workspaces** is on.
+    *   Turning off **Allow Personal Agents** or **Allow Group Agents** hides only a person's or a group's own agents. Global agents stay in the list.
+    *   A global agent chosen this way also runs, by hand and on a schedule, and workflows drafted in chat can use it.
+    *   Workflows now follow the same governance policies on agents as chat. A person who may not use an agent can't choose it, and a run stops if its agent is no longer allowed for the person it runs for.
+    *   When there are no agents to choose, the list is greyed out and a line under it says why and what to do next. Unavailable capabilities are explained in a sentence too.
+    *   (Ref: `functions_agent_scope.py`, `functions_personal_workflows.py`, `functions_group_workflows.py`, `functions_workflow_editor.py`, `functions_orchestration_workflow_context.py`, `functions_workflow_runner.py`, `semantic_kernel_loader.py`, `workflowUnavailable.ts`, `WorkflowTaskFields.tsx`, `test_workflow_agent_list_rule.py`, `WORKFLOW_AGENT_LIST_FIX.md`)
+
 ### **(v1.0.425)**
 
 #### New Features
@@ -267,6 +378,27 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Existing legal workspaces get their copies in the background after the setting is turned on. A copy that fails doesn't affect the answer and is tried again. Turning the setting off stops new copies and keeps the ones that exist.
     *   The copies are in a new Azure Cosmos DB container, `case_conversation_records`, which the Bicep and Terraform deployments create. They add writes for each turn in a legal workspace.
     *   (Ref: `functions_case_records.py`, `functions_case_record_policy.py`, `functions_workspace_conversation_usage.py`, `CaseRecordNotice.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+#### Bug Fixes
+
+*   **A Memory Offered Under An Answer Is Saved Only When You Choose Save**
+    *   The step that runs after an answer could save ordinary task wording as a standing memory, without asking. It now only offers a memory change under the answer, and makes it when you choose **Save** or **Forget**.
+    *   "Please remember that..." gives you the same offer, so it now takes one press.
+    *   With **Suggest Memories** off, no memory change is offered under answers. You can still add and change memories in your settings, and suggested questions can still draw on them.
+    *   A memory saved earlier still shows **Undo** under its answer. Agents that have the Fact Memory action still save memories themselves, as before.
+    *   (Ref: `functions_turn_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `MemoryChangeLines.tsx`, `test_turn_follow_through.py`, `MEMORY_SAVED_WITHOUT_BEING_ASKED_FIX.md`)
+
+*   **Suggested Questions Know What The Answer Contains**
+    *   Suggested questions could ask for the rest of an answer that was complete, for a file that was already attached, or for an approval that a card already offered. The step that writes them is now told when it sees only part of an answer, which files the answer has, and which cards still have a button.
+    *   (Ref: `functions_turn_follow_through.py`, `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflow_handoff_decisions.py`, `functions_msgraph_pending_actions.py`, `test_orchestration_follow_through_once.py`)
+
+#### User Interface Enhancements
+
+*   **Memory Offers Are Cards**
+    *   An offer to save, update or forget a memory is now a card under the answer, like the card for a proposed workflow. It shows the memory on its own line, and for an update the saved text next to the new one.
+    *   When a memory is for a whole group, the card says that every member who chats with the group's documents can use it.
+    *   After you save a memory on a phone, the tick stays beside the text.
+    *   (Ref: `MemoryChangeLines.tsx`, `ChatCard.tsx`, `test_v2_memory_offer.py`, `test_v2_memory_offer_card.py`)
 
 ### **(v1.0.424)**
 

@@ -2,7 +2,7 @@
 # test_feedback_submission_authorization.py
 """
 Functional test for feedback submission authorization hardening.
-Version: 0.261.499
+Version: 1.0.502
 Implemented in: 0.241.013; 0.241.022
 
 This test ensures feedback submission only accepts assistant messages from

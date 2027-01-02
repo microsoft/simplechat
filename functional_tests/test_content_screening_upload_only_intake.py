@@ -241,6 +241,7 @@ def intake(screening_on):
         "_upsert_document_and_sync_access_index": lambda container, document, operation: container.upsert(document),
         "_get_blob_container_name": lambda **kwargs: "documents",
         "apply_document_provenance": document_origin.apply_document_provenance,
+        "TAG_SOURCES_FIELD": "tag_sources", "carried_tag_sources": __import__("functions_document_tag_sources").carried_tag_sources,
         "validate_origin": provenance.validate_origin,
         "initial_document_marker": service.initial_document_marker,
         "_new_version_receipt_fields": lambda *args, **kwargs: {},

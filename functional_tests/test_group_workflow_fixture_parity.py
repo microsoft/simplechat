@@ -74,6 +74,7 @@ ROLE_USERS = {
 ROUTE_HELPERS = (
     "_normalize_identifier",
     "_workflow_definition_response",
+    "_group_workflow_response",
     "_m365_admission_refusal",
     "_queue_workflow_response",
     "_request_workflow_run_cancellation",
@@ -385,6 +386,8 @@ class RealWorkflowRoutes:
             return {"run": copy.deepcopy(run), "workflow": copy.deepcopy(current)}
 
         namespace = {
+            "tagging_tasks": __import__("functions_workflow_tagging_policy").tagging_tasks,
+            "is_tagging_action": __import__("functions_workflow_tagging_policy").is_tagging_action,
             "request": request,
             "jsonify": jsonify,
             "session": session,

@@ -34,6 +34,10 @@ export interface WorkflowRunStepRow {
     /** What a waiting step waits for, from its own state: approval, output, recovery or pause. */
     gate_kind?: string | null;
     points_to_confirm: number;
+    /** What a step that tags documents counted. */
+    tagging?: import('./workflowTagging').TaggingNumbers;
+    /** The task a step that tags documents ran. */
+    task_id?: string | null;
     yes: number;
     no: number;
     skipped_ahead: number;

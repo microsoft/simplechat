@@ -21,11 +21,13 @@ import {
     type SelectionIntent,
     type SelectionState,
 } from '../../lib/documentExplorer';
+import { workflowTags } from '../../lib/documentProvenance';
 import {
     ClassificationBadge,
     DocumentIcon,
     DocumentStatusBadge,
     TagChipList,
+    WorkflowTagKey,
 } from './documentPresentation';
 
 export function DocumentTiles({
@@ -59,6 +61,7 @@ export function DocumentTiles({
 
     const kept = useKeptItems();
     return (
+        <>
         <ul className="grid grid-cols-1 gap-2 p-1 sm:grid-cols-2 xl:grid-cols-3">
             {documents.map((document) => {
                 const id = documentId(document);
@@ -157,7 +160,7 @@ export function DocumentTiles({
                                 ) : null}
                             </div>
 
-                            <TagChipList tags={tags} colors={tagColors} limit={4} />
+                            <TagChipList tags={tags} colors={tagColors} limit={4} byWorkflow={workflowTags(document)} />
 
                             <p className="mt-auto text-[11px] text-text-3">
                                 {formatRelativeDate(documentDate(document))}
@@ -170,5 +173,7 @@ export function DocumentTiles({
                 );
             })}
         </ul>
+        <WorkflowTagKey documents={documents} />
+        </>
     );
 }

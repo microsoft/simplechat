@@ -74,7 +74,7 @@ def test_workflow_access_control_wiring():
     # runtime decisions, assist); check each personal route instead of a fixed count.
     personal_routes = [
         route for route in route_functions("route_backend_workflows.py")
-        if any(path.startswith("/api/user/workflows") for path in route["paths"])
+        if any(path.startswith(("/api/user/workflows", "/api/user/workflow-tag-creation")) for path in route["paths"])
     ]
     assert len(personal_routes) >= 14, "Expected the backend personal workflow API routes."
     ungated = [route["name"] for route in personal_routes if "enabled_required('allow_user_workflows')" not in route["decorators"]]

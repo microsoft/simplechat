@@ -25,13 +25,13 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
-import type { DocumentOriginSummary, WorkspaceDocument } from '../../lib/types';
+import type { DocumentTagOrigin, WorkspaceDocument } from '../../lib/types';
 import { isScreeningAvailable } from '../../lib/contentScreening';
 import {
     documentSelectionReason, groupDocumentOrigin, type DocumentReadAdapter,
 } from '../../lib/documentReadAdapter';
 import {
-    isDocumentOriginKind, originFallbackLabel, originSummaryText,
+    formatTagAddedDate, isDocumentOriginKind, originFallbackLabel, originSummaryText, workflowTags, type DocumentOrigins,
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
@@ -359,61 +359,102 @@ function DocumentVersions({
     );
 }
 
+interface LoadedOrigins {
+    origins: DocumentOrigins | null;
+    loading: boolean;
+    failed: boolean;
+    retry: () => void;
+}
+
 /**
- * Where the document came from: a workflow run or a chat.
+ * Where the document and its tags came from.
  *
- * The list only says which kind. The name, the run time and the link come from a detail read
- * the server resolves for this reader, so a member who cannot open the creator's workflow or
- * chat sees only "Created by a workflow" or "Created in a chat".
+ * The list only says which kind of origin a document has and which tags a workflow added. The names,
+ * times, links and reasons come from a detail read the server resolves for this reader, so a member
+ * who cannot open the creator's workflow or chat sees only "Created by a workflow", "Created in a
+ * chat" or "Added by a workflow".
  */
-function DocumentProvenance({
-    document, reader, enabled,
-}: {
-    document: WorkspaceDocument;
-    reader: DocumentReadAdapter;
-    enabled: boolean;
-}) {
-    const kind = isDocumentOriginKind(document.origin_kind) ? document.origin_kind : null;
-    const id = documentId(document);
-    const [summary, setSummary] = useState<DocumentOriginSummary | null>(null);
+function useDocumentOrigins(document: WorkspaceDocument | null, reader: DocumentReadAdapter, enabled: boolean): LoadedOrigins {
+    const id = document ? documentId(document) : '';
+    const wanted = Boolean(document && (isDocumentOriginKind(document.origin_kind) || workflowTags(document).length));
+    // A tag that was added or removed changes what there is to say.
+    const tags = document ? normalizeTags(document.tags).join('\n') : '';
+    const [origins, setOrigins] = useState<DocumentOrigins | null>(null);
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
-    const [retry, setRetry] = useState(0);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
-        setSummary(null);
+        setOrigins(null);
         setFailed(false);
         setLoading(false);
-        if (!kind || !id || !enabled) return;
+        if (!wanted || !id || !enabled) return undefined;
         const controller = new AbortController();
         setLoading(true);
-        void reader.originSummary(id, controller.signal).then((result) => {
-            if (!controller.signal.aborted) setSummary(result?.kind === kind ? result : null);
+        void reader.origins(id, controller.signal).then((result) => {
+            if (!controller.signal.aborted) setOrigins(result);
         }).catch(() => {
             if (!controller.signal.aborted) setFailed(true);
         }).finally(() => {
             if (!controller.signal.aborted) setLoading(false);
         });
         return () => controller.abort();
-    }, [id, kind, reader, enabled, retry]);
+    }, [id, wanted, tags, reader, enabled, attempt]);
+    return { origins, loading, failed, retry: () => setAttempt((value) => value + 1) };
+}
 
+function DocumentProvenance({ document, loaded, enabled }: { document: WorkspaceDocument; loaded: LoadedOrigins; enabled: boolean }) {
+    const kind = isDocumentOriginKind(document.origin_kind) ? document.origin_kind : null;
     if (!kind) return null;
+    const summary = loaded.origins?.summary?.kind === kind ? loaded.origins.summary : null;
     const text = summary ? originSummaryText(summary) : originFallbackLabel(kind);
     return (
         <Section title="Origin">
-            {loading ? <p role="status" className="text-xs text-text-3">Checking where this document came from...</p>
+            {loaded.loading ? <p role="status" className="text-xs text-text-3">Checking where this document came from...</p>
                 : summary?.href ? (
                     // xss-check: ignore reviewed: every reader passes origin_summary through readDocumentOriginSummary and its strict same-origin route allowlist.
                     <Link to={summary.href} className="text-xs font-medium break-words text-accent underline underline-offset-2">
                         {text}
                     </Link>
                 ) : <p className="text-xs break-words text-text-2">{text}</p>}
-            {failed ? <div role="alert" className="mt-2 space-y-2 text-xs text-danger">
+            {loaded.failed ? <div role="alert" className="mt-2 space-y-2 text-xs text-danger">
                 <p>Could not load where this document came from.</p>
-                <GlassButton size="sm" disabled={!enabled} onClick={() => setRetry((value) => value + 1)}>Retry origin</GlassButton>
+                <GlassButton size="sm" disabled={!enabled} onClick={loaded.retry}>Retry origin</GlassButton>
             </div> : null}
         </Section>
     );
+}
+
+/** Who added each tag, in sentences, when a workflow added at least one of them. */
+function TagOrigins({ document, tags, loaded, enabled }: {
+    document: WorkspaceDocument; tags: string[]; loaded: LoadedOrigins; enabled: boolean;
+}) {
+    const marked = workflowTags(document);
+    if (!marked.length) return null;
+    const known = loaded.origins?.tags ?? [];
+    const rows = tags.flatMap((tag) => {
+        const origin = known.find((item) => item.tag === tag);
+        return origin ? [origin] : marked.includes(tag) ? [{ tag, kind: 'workflow' as const, label: 'Added by a workflow' }] : [];
+    }) as DocumentTagOrigin[];
+    return <>
+        <ul aria-label="Who added each tag" className="mt-2 space-y-1.5 text-xs break-words text-text-2">
+            {rows.map((origin) => {
+                const date = formatTagAddedDate(origin.at);
+                return <li key={origin.tag}>
+                    <span className="font-medium text-text-1">{origin.tag}</span>{': '}
+                    {origin.href ? (
+                        // xss-check: ignore reviewed: tag_origins pass through readDocumentTagOrigins and the same strict same-origin route allowlist.
+                        <Link to={origin.href} className="text-accent underline underline-offset-2">{origin.label}</Link>
+                    ) : origin.label}
+                    {date ? ` on ${date}` : ''}{origin.why ? `. The reason it gave: “${origin.why}”` : '.'}
+                </li>;
+            })}
+        </ul>
+        {loaded.failed && !isDocumentOriginKind(document.origin_kind) ? <div role="alert" className="mt-2 space-y-2 text-xs text-danger">
+            <p>Could not load who added these tags.</p>
+            <GlassButton size="sm" disabled={!enabled} onClick={loaded.retry}>Try again</GlassButton>
+        </div> : null}
+    </>;
 }
 
 export function DocumentDetailsPane({
@@ -449,6 +490,7 @@ export function DocumentDetailsPane({
     interactionDisabled: boolean;
     compact?: boolean;
 }) {
+    const loaded = useDocumentOrigins(!error && documents.length === 1 ? documents[0] : null, reader, !interactionDisabled);
     const paneClassName = clsx('flex h-full shrink-0 flex-col overflow-hidden rounded-xl border border-edge bg-surface-1', compact ? 'w-full' : 'w-80');
     const header = (
         <div className="flex items-center justify-between gap-2 px-3 py-2">
@@ -621,6 +663,7 @@ export function DocumentDetailsPane({
                                     key={tag}
                                     name={tag}
                                     color={tagColors[tag]}
+                                    byWorkflow={workflowTags(document).includes(tag)}
                                     onClick={() => actions.onSelectTag(tag)}
                                     onRemove={available && availability.allows('tag_documents', [document]) ? () => actions.onRemoveTag([document], tag) : undefined}
                                 />
@@ -629,6 +672,7 @@ export function DocumentDetailsPane({
                     ) : (
                         <p className="text-xs text-text-3">Not tagged.</p>
                     )}
+                    <TagOrigins document={document} tags={tags} loaded={loaded} enabled={!interactionDisabled} />
                 </Section>
 
                 <Section title="File">
@@ -688,8 +732,7 @@ export function DocumentDetailsPane({
                     </Section>
                 ) : null}
 
-                <DocumentProvenance key={`origin:${documentId(document)}`} document={document} reader={reader}
-                    enabled={!interactionDisabled} />
+                <DocumentProvenance document={document} loaded={loaded} enabled={!interactionDisabled} />
 
                 {!isDocumentOriginKind(document.origin_kind) && document.created_from_chat_upload && document.conversation_id ? (
                     <Section title="Source">

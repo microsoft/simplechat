@@ -39,7 +39,7 @@ export function WorkflowDocumentSelection(props: SelectionProps) {
     return <DocumentSelectionCard {...props} selection={selection ?? defaultDocumentSelection(ownScope(props.scope))} />;
 }
 
-function useWorkspaceTags(scopes: DocumentScope[]): { tags: WorkspaceTag[]; tagError: string } {
+export function useWorkspaceTags(scopes: DocumentScope[]): { tags: WorkspaceTag[]; tagError: string } {
     const [tags, setTags] = useState<WorkspaceTag[]>([]);
     const [tagError, setTagError] = useState('');
     const key = JSON.stringify(scopes);
@@ -67,8 +67,11 @@ function DocumentSelectionCard({ scope, action, options, selection, workflowId, 
 }) {
     const [open, setOpen] = useState(false);
     const minutes = action.recent_window_minutes ?? 60;
-    const workspaces: SelectionWorkspace[] = options.document_workspaces
+    const own = documentScopeKey(ownScope(scope));
+    const offered: SelectionWorkspace[] = options.document_workspaces
         ?? [{ ...ownScope(scope), name: scope.type === 'group' ? 'This group' : 'My workspace' }];
+    // A workflow can tag only the documents of the workspace it belongs to.
+    const workspaces = action.type === 'tag' ? offered.filter((workspace) => documentScopeKey(workspace) === own) : offered;
     const workspaceName = (item: DocumentScope) => workspaces.find(
         (workspace) => documentScopeKey(workspace) === documentScopeKey(item))?.name ?? 'a workspace you can’t open';
     const unavailable = selection.scopes.some((item) => !workspaces.some((workspace) => documentScopeKey(workspace) === documentScopeKey(item)));

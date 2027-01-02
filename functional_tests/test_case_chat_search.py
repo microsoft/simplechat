@@ -2,8 +2,8 @@
 # test_case_chat_search.py
 """
 Functional test for answering a question in chat from the conversations of a legal workspace.
-Version: 1.0.492
-Implemented in: 1.0.493
+Version: 1.0.502
+Implemented in: 1.0.502
 
 This test ensures that case conversations are searched only in a chat that is the person's own and only once
 the saved question says so; that what is saved with the answer never repeats what was said; that such a chat

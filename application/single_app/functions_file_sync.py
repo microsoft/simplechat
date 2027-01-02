@@ -48,6 +48,8 @@ from functions_azure_endpoint_validation import (
     validate_azure_file_endpoint,
 )
 from functions_debug import debug_print
+from functions_document_tag_sources import file_sync_tags
+from functions_document_tagging import save_document_tags
 from functions_document_version_receipt import ARRIVAL_FILE_SYNC
 from functions_document_intake import process_document_upload_background
 from functions_documents import (
@@ -55,8 +57,6 @@ from functions_documents import (
     create_document,
     delete_document_revision,
     get_document_metadata,
-    get_or_create_tag_definition,
-    update_document,
     validate_tags,
 )
 from functions_group import assert_group_role, require_group_run_agreement
@@ -4009,62 +4009,31 @@ def _document_context_for_source(source: Dict[str, Any]) -> Tuple[str, Optional[
     return user_id, group_id, public_workspace_id
 
 
-def _tag_definition_workspace_type(scope_type: str) -> str:
-    return FILE_SYNC_SCOPE_PUBLIC if scope_type == FILE_SYNC_SCOPE_PUBLIC else scope_type
-
-
-def _ensure_sync_tag_definitions(
-    user_id: str,
-    scope_type: str,
-    group_id: Optional[str],
-    public_workspace_id: Optional[str],
-    tags: List[str],
-) -> None:
-    for tag in tags:
-        get_or_create_tag_definition(
-            user_id=user_id,
-            tag_name=tag,
-            workspace_type=_tag_definition_workspace_type(scope_type),
-            group_id=group_id,
-            public_workspace_id=public_workspace_id,
-        )
-
-
 def _apply_sync_tags_to_existing_document(
     source: Dict[str, Any],
     existing_item: Optional[Dict[str, Any]],
     remote_file: Dict[str, Any],
 ) -> bool:
+    """Bring an unchanged file's document in line with its source's tags.
+
+    Only tags this source is recorded as having added are removed. Tags from people, workflows and
+    before that record existed stay, and a tag a person removed isn't put back.
+    """
     document_id = str((existing_item or {}).get("document_id") or "").strip()
     if not document_id:
         return False
 
     try:
-        scope_type = source["scope_type"]
-        tags = _derive_tags_for_remote_file(source, remote_file)
         user_id, group_id, public_workspace_id = _document_context_for_source(source)
-        _ensure_sync_tag_definitions(user_id, scope_type, group_id, public_workspace_id, tags)
-        document_metadata = get_document_metadata(
+        result = save_document_tags(
+            file_sync_tags(source["id"], _derive_tags_for_remote_file(source, remote_file)),
             document_id=document_id,
             user_id=user_id,
             group_id=group_id,
             public_workspace_id=public_workspace_id,
+            define_tags=True,
         )
-        if not document_metadata:
-            return False
-
-        current_tags = document_metadata.get("tags") or []
-        if current_tags == tags:
-            return False
-
-        update_document(
-            document_id=document_id,
-            user_id=user_id,
-            group_id=group_id,
-            public_workspace_id=public_workspace_id,
-            tags=tags,
-        )
-        return True
+        return bool(result and result["changed"])
     except Exception as error:
         log_event(
             "[FILE_SYNC] Unable to apply sync tags to existing document", extra={"document_id": document_id, "error": str(error)},
@@ -4093,15 +4062,16 @@ def _create_document_from_remote_file(source: Dict[str, Any], remote_file: Dict[
         source_file_path=temp_file_path,
         arrival=ARRIVAL_FILE_SYNC,
     )
-    _ensure_sync_tag_definitions(user_id, scope_type, group_id, public_workspace_id, tags)
 
-    update_document(
+    # A new version starts with the tags of the one before it, so they are merged here too.
+    saved = save_document_tags(
+        file_sync_tags(source["id"], tags),
         document_id=document_id,
         user_id=user_id,
         group_id=group_id,
         public_workspace_id=public_workspace_id,
-        tags=tags,
-        file_sync={
+        define_tags=True,
+        other_changes={"file_sync": {
             "source_id": source["id"],
             "source_name": source.get("name"),
             "source_type": source.get("source_type", FILE_SYNC_SOURCE_TYPE_SMB),
@@ -4115,8 +4085,10 @@ def _create_document_from_remote_file(source: Dict[str, Any], remote_file: Dict[
             "content_hash": remote_file.get("content_hash"),
             "synced_at": _now_iso(),
             "remote_delete_policy": source.get("remote_delete_policy", "ignore"),
-        },
+        }},
     )
+    if saved is None:
+        raise LookupError("The synced document could not be read after it was created.")
     _queue_document_processing(document_id, user_id, temp_file_path, remote_file["file_name"], group_id, public_workspace_id)
     return document_id
 

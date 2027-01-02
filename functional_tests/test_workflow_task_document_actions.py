@@ -127,6 +127,7 @@ def load_store_helpers(document_action_error_types=()):
             "DOCUMENT_ACTION_TYPE_MERGE": "merge",
             "MERGE_TARGET_MODE_CHANGED": "changed",
             "MergeActionError": type("MergeActionError", (ValueError,), {}),
+            "TaggingContractError": type("TaggingContractError", (ValueError,), {}),
             "WorkflowPublicValidationError": WorkflowPublicValidationError,
             "DOCUMENT_ACTION_CONTEXT_WORKFLOW": "workflow",
             "get_settings": lambda: {},

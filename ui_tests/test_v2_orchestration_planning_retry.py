@@ -6,6 +6,8 @@ Implemented in: 0.261.115
 Leaving a planning turn for a new chat also releases its Thinking state and Stop: 0.261.226
 The navigation's state is read once the mounted chat has rendered, and the file card's bounds
 once the navigation has closed: 1.0.336
+The participants panel's search box is focused once the closing navigation has handed the
+focus back to its button: 1.0.430
 
 The production controller, stores, SSE reader, message actions, and composer run
 with production CSS. Only HTTP responses are deterministic. No live model,
@@ -467,7 +469,12 @@ def test_mobile_share_dialog_does_not_remain_inside_inert_chat(planning_ui):
     page.get_by_role("button", name="Share", exact=True).click()
     panel = page.get_by_role("dialog", name="Conversation participants")
     expect(panel).to_be_visible()
-    expect(page.get_by_role("button", name="Open navigation", exact=True)).to_be_visible()
+    opener = page.get_by_role("button", name="Open navigation", exact=True)
+    expect(opener).to_be_visible()
+    # The navigation closes a render after the panel appears and hands the focus back to the
+    # button that opened it. A search box focused before that loses the focus to the button,
+    # so wait for the hand-back first.
+    expect(opener).to_be_focused()
     search = panel.get_by_role("searchbox", name="Search for people to add")
     search.focus()
     expect(search).to_be_focused()

@@ -7,7 +7,7 @@
 // module only checks the shape, keeps links inside the app, and formats the run time in the
 // reader's locale.
 
-import type { DocumentOriginKind, DocumentOriginSummary } from './types';
+import type { DocumentOriginKind, DocumentOriginSummary, DocumentTagOrigin, WorkspaceDocument } from './types';
 
 const ORIGIN_KINDS: readonly string[] = ['workflow', 'chat'];
 const MAX_LABEL_LENGTH = 300;
@@ -58,6 +58,44 @@ export function readDocumentOriginSummary(value: unknown): DocumentOriginSummary
         summary.run_started_at = record.run_started_at;
     }
     return summary;
+}
+
+const TAG_ORIGIN_KINDS: readonly string[] = ['workflow', 'person', 'file_sync'];
+
+/** Who added each tag, leaving out entries that aren't well formed and any unsafe link. */
+export function readDocumentTagOrigins(value: unknown): DocumentTagOrigin[] {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item: unknown) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        const text = (name: string) => (typeof record[name] === 'string' && record[name].length <= MAX_LABEL_LENGTH ? record[name].trim() : '');
+        if (!text('tag') || !text('label') || !TAG_ORIGIN_KINDS.includes(text('kind'))) return [];
+        const origin: DocumentTagOrigin = { tag: text('tag'), kind: text('kind') as DocumentTagOrigin['kind'], label: text('label') };
+        if (origin.kind === 'workflow' && isSafeOriginHref(record.href)) origin.href = record.href;
+        if (text('at')) origin.at = text('at');
+        if (text('why')) origin.why = text('why');
+        return [origin];
+    });
+}
+
+/** What a detail read says about where a document and its tags came from. */
+export interface DocumentOrigins {
+    summary: DocumentOriginSummary | null;
+    tags: DocumentTagOrigin[];
+}
+
+export function readDocumentOrigins(document: WorkspaceDocument): DocumentOrigins {
+    return { summary: readDocumentOriginSummary(document.origin_summary), tags: readDocumentTagOrigins(document.tag_origins) };
+}
+
+/** The tags of a listed document that a workflow added. */
+export function workflowTags(document: WorkspaceDocument): string[] {
+    return Array.isArray(document.workflow_tags) ? document.workflow_tags.filter((tag) => typeof tag === 'string') : [];
+}
+
+/** The day a tag was added, in the reader's locale, or ''. */
+export function formatTagAddedDate(value: string | undefined): string {
+    const parsed = value ? new Date(value) : null;
+    return parsed && !Number.isNaN(parsed.valueOf()) ? parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
 }
 
 /** The plain text shown before the summary arrives, or when it cannot be read. */

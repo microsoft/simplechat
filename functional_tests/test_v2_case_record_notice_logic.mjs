@@ -1,5 +1,5 @@
 // test_v2_case_record_notice_logic.mjs
-// Version: 1.0.492
+// Version: 1.0.494
 // Implemented in: 1.0.425
 // The line in chat that says a legal workspace keeps the conversation: which workspaces it names, for
 // the sources of the next message and for what the conversation has used already.
@@ -61,7 +61,7 @@ assert.match(refused, /its Owner and Admins need approval to read the conversati
 assert.match(caseRecordNotice(read, true), /^Case 12 and Case 9 keep copies .* their Owners and Admins need approval .* The copies stay/);
 assert.equal(caseRecordNotice([], true), null);
 
-// A search of everything can be told apart later only for a direct question in a conversation locked to groups.
+// A search of everything can be told apart later only in the person's own conversation, locked to groups alone.
 const everything = (metadata, more = {}) => searchesWithoutProof({ ...nothing, searchAll: true, metadata, ...more });
 const lockedTo = (contexts, scopeLocked = true) => ({ scope_locked: scopeLocked, locked_contexts: contexts });
 assert.equal(everything(lockedTo(locked('case'))), false);
@@ -73,6 +73,20 @@ assert.equal(everything(lockedTo([...locked('case'), { scope: 'personal', id: 'd
 assert.equal(everything(lockedTo([...locked('case'), { scope: 'public', id: 'library' }])), true);
 assert.equal(everything(lockedTo([])), true);
 assert.equal(everything(null), true);
+
+// A planned one names the workspaces it is locked to, whatever kind they are, so nothing is left unproven.
+const { lockedSources } = await import('../application/v2_ui/src/lib/scopeLock.ts');
+const { documentSourceSelection } = await import('../application/v2_ui/src/lib/documentSourceSelection.ts');
+const mixedLock = lockedTo([...locked('case'), { scope: 'personal', id: 'dana' }, { scope: 'public', id: 'library' }]);
+const planned = lockedSources(mixedLock, { groups, publicWorkspaces: [{ id: 'library', name: 'Library' }] });
+assert.deepEqual(planned.map(({ label }) => label).slice(0, 1).concat(planned.at(-1).label), ['Case 12', 'Library']);
+assert.deepEqual(documentSourceSelection(false, planned), { version: 1, mode: 'selected', sources: [
+    { kind: 'workspace', scope: { kind: 'group', id: 'case' } }, { kind: 'workspace', scope: { kind: 'personal' } },
+    { kind: 'workspace', scope: { kind: 'public', id: 'library' } },
+] });
+assert.equal(searchesWithoutProof({ ...nothing, contextItems: planned, metadata: mixedLock }), false);
+// Not locked, unlocked, or locked to nothing it knows: there is nothing to name.
+for (const metadata of [null, {}, lockedTo(locked('case'), false), lockedTo([])]) assert.deepEqual(lockedSources(metadata), []);
 
 // Then the line doesn't say that the Owner and Admins can read it, and names only those who still can.
 const searched = caseRecordNotice([read[0]], false, ['case']);

@@ -114,6 +114,10 @@ PRIVATE_DOCUMENT_FIELDS = frozenset({
     # recomputed from the stored origin, plus an access-checked origin_summary that only
     # a single-document detail read attaches after projection.
     "origin", "origin_kind", "origin_summary",
+    # Who added or removed each tag, for File Sync. It names people and sync sources.
+    "tag_sources",
+    # Recomputed from it: which tags a workflow added, and on a detail read, who added each one.
+    "workflow_tags", "tag_origins",
 })
 # A pending generated artifact stays held, but the group review surface still
 # needs to say who requested it. Both allow-lists must name the same fields.
@@ -1087,6 +1091,9 @@ def _with_origin_kind(payload, document):
     origin_kind = import_module("functions_document_origin").document_origin_kind(document)
     if origin_kind is not None:
         payload["origin_kind"] = origin_kind
+    workflow_tags = import_module("functions_document_tag_sources").workflow_added_tags(document)
+    if workflow_tags:
+        payload["workflow_tags"] = workflow_tags
     return payload
 
 

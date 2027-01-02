@@ -105,9 +105,10 @@ active group scope while core tools execute.
 Task runner configuration is validated when a workflow is saved and again
 immediately before each task attempt executes:
 
-- Personal workflows resolve agents from the owning user's personal agents and
-   currently permitted merged global agents. Group workflows resolve agents from
-   the selected group and currently permitted merged global agents.
+- Personal workflows resolve agents from the owning user's personal agents and the
+   global agents currently available to workflows. Group workflows resolve agents
+   from the selected group and those same global agents. Governance policies apply
+   to every agent (from 1.0.426).
 - Group execution revalidates the current actor's group membership and role at
    the task boundary.
 - Model overrides resolve only enabled endpoint and model IDs from current
