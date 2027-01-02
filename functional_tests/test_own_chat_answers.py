@@ -198,6 +198,15 @@ def test_a_later_answer_stays_marked_after_what_it_repeats_is_deleted(own):
     assert policy.carry_shared_chats({"role": "assistant"}, [noted(False)]) == {"role": "assistant"}
 
 
+def test_an_answer_written_without_the_history_has_the_chat_read_for_it(own):
+    """One that waited for a form, for example."""
+    own.exchange("p1", "summary", 2)
+    answer = {"role": "assistant", "conversation_id": "p1"}
+    assert not policy.used_shared_chats(own.answers.note_own_chats(dict(answer)))
+    own.exchange("p1", "more", 3, answer={"metadata": noted(True)["metadata"]})
+    assert policy.used_shared_chats(own.answers.note_own_chats(dict(answer)))
+
+
 def test_an_answer_that_finds_only_own_words_keeps_an_earlier_mark(own):
     evidence = ask(own, "budget")
     answer = own.answers.note_own_chats({"role": "assistant", "conversation_id": "mine", "content": "x"}, [noted(True)], evidence)
