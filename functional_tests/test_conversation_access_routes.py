@@ -2,7 +2,7 @@
 # test_conversation_access_routes.py
 """
 Functional test for the routes that read a conversation through approved access.
-Version: 1.0.479
+Version: 1.0.504
 Implemented in: 1.0.375
 
 This test ensures that the routes only read, that each read is recorded before it is returned and
@@ -41,8 +41,9 @@ ALLOWED_IMPORTERS = {
     },
     "functions_conversation_access_view": {
         "route_backend_conversation_access.py", "functions_case_reading.py",
-        # Only the marker that stands for masked text.
-        "functions_case_search_entries.py",
+        # Only the marker for masked text, and how messages are cleaned and split (see the test below).
+        "functions_conversation_search_text.py", "functions_own_chat_index.py",
+        "functions_own_chats.py",
     },
 }
 
@@ -202,6 +203,19 @@ def test_nothing_else_uses_a_grant(sources):
                 if name in found:
                     found[name].add(file_name)
     assert found == ALLOWED_IMPORTERS
+
+
+def test_the_searches_take_only_how_text_is_shown(sources):
+    """They search what a person can open themselves, so nothing that reads with a grant may reach them."""
+    taken = {
+        alias.name for file_name in (
+            "functions_conversation_search_text.py", "functions_own_chat_index.py", "functions_own_chats.py",
+        )
+        for node in ast.walk(ast.parse(sources[file_name]))
+        if isinstance(node, ast.ImportFrom) and node.module == "functions_conversation_access_view"
+        for alias in node.names
+    }
+    assert taken == {"MASKED_MARKER", "checked_messages", "public_message", "split_into_turns"}
 
 
 def test_only_the_check_reads_the_grants(sources):

@@ -27,7 +27,7 @@ from functions_orchestration_context import (
     ELICITATION_REFERENCE_LIMIT,
     ScopeReferenceError,
     build_capability_request_context,
-    case_search_option,
+    conversation_search_options,
     build_conversation_signals,
     build_elicitation_user_request,
     build_planner_context,
@@ -402,7 +402,7 @@ def _revision_catalogs(
         **workflow_planning_option(
             context.get('workflow_planning') if workflow_planning_configured(settings) else None,
         ),
-        **case_search_option(seeds),
+        **conversation_search_options(seeds),
         **runtime_options,
     )
     caller['image_reference_documents'] = list(seeds.get('image_reference_documents') or [])

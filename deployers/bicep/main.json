@@ -2205,6 +2205,14 @@
                 ]
               },
               {
+                "name": "own_conversation_search",
+                "partitionKeyPath": "/id",
+                "defaultTtl": null,
+                "excludedPaths": [
+                  "/entries/*"
+                ]
+              },
+              {
                 "name": "content_screening",
                 "partitionKeyPath": "/partition_key",
                 "defaultTtl": null

@@ -2,7 +2,7 @@
 # test_request_coverage_absence_rule.py
 """
 Functional test for what was checked: the coverage record, the absence rule and the reply's lines.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 1.0.414
 
 This test ensures that each search, page read and call states what it came to in one record
@@ -546,7 +546,7 @@ def test_every_gather_capability_states_a_record_or_the_reason_it_has_none():
     }
     records = {
         "web_search", "url_fetch", "deep_research", "document_search", "conversation_search",
-        "case_conversation_search",
+        "case_conversation_search", "own_conversation_search",
         "action_invoke", "agent_invoke",  # one record of each call they make
     }
     assert records.isdisjoint(executor.GATHERS_WITHOUT_RECORD)

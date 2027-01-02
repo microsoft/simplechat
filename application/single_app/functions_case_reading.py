@@ -45,7 +45,8 @@ def _is_removed(message, originals):
     return source is None or bool(_mapping(_mapping(source.get('metadata')).get('content_moderation')).get('removed'))
 
 
-def _shown_messages(messages):
+def shown_messages(messages):
+    """What of a stored conversation is shown at all, in order: no deleted, replaced or helper messages."""
     current = [
         message for message in exclude_soft_deleted_messages(messages)
         if is_current_message(message) and message.get('role') in SHOWN_ROLES
@@ -106,7 +107,7 @@ def open_case_conversation(group, usage):
 
     place = {message['id']: index for index, (turn, _open) in enumerate(decided) for message in turn.messages}
     by_turn = {}
-    for message in _shown_messages(messages):
+    for message in shown_messages(messages):
         by_turn.setdefault(place[message['id']], []).append(message)
 
     originals = {

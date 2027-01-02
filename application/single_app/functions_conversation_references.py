@@ -12,6 +12,7 @@ from cosmos_document_utils import normalize_cosmos_document
 from functions_case_answer_policy import CANT_REUSE, CASE_SEARCH_USE
 from functions_message_deletion import is_soft_deleted_message
 from functions_message_masking import remove_masked_content
+from functions_own_chat_answer_policy import FROM_SHARED, OWN_CHAT_CITATIONS, OWN_CHAT_SEARCH, used_shared_chats
 
 
 MAX_CONVERSATION_REFERENCES = 5
@@ -203,6 +204,19 @@ class ConversationReferenceService:
             parameters=[{"name": "@id", "value": conversation_id}], partition_key=conversation_id, max_item_count=1,
         )))
 
+    def _used_shared_chats(self, conversation_id):
+        """Whether this chat can repeat what other people wrote in a chat shared with its owner."""
+        noted = list(self.messages.query_items(
+            query=(
+                f"SELECT TOP {MAX_REFERENCE_MESSAGES + 1} c.role, c.metadata, c.{OWN_CHAT_CITATIONS} FROM c "
+                f"WHERE c.conversation_id = @id AND (IS_DEFINED(c.metadata.{OWN_CHAT_SEARCH}) "
+                "OR IS_DEFINED(c.metadata.conversation_references))"
+            ),
+            parameters=[{"name": "@id", "value": conversation_id}], partition_key=conversation_id,
+        ))
+        # With more than are read here it can't be told, which counts as yes.
+        return len(noted) > MAX_REFERENCE_MESSAGES or any(used_shared_chats(row) for row in noted)
+
     @staticmethod
     def _descriptor(conversation):
         return {
@@ -251,6 +265,8 @@ class ConversationReferenceService:
                         continue
                     if matches:
                         descriptor["snippet"] = matches[0]["content"][:240]
+                        if self._used_shared_chats(conversation["id"]):
+                            descriptor[FROM_SHARED] = True
                 self.authorize(user_id, conversation["id"])
                 results.append(descriptor)
             except ConversationReferenceError as error:
@@ -284,6 +300,9 @@ class ConversationReferenceService:
                 raise ConversationReferenceError("conversation_evidence_unavailable", "No visible text is available in this conversation.", 409)
             revision = _digest({"etag": conversation.get("_etag"), "messages": messages})
             descriptor = {**self._descriptor(conversation), "revision": revision}
+            if self._used_shared_chats(reference["id"]):
+                # Goes along with the message, for when its chat is shared later.
+                descriptor[FROM_SHARED] = True
             if reference.get("message_ids"):
                 descriptor["message_ids"] = reference["message_ids"]
             descriptors.append(descriptor)

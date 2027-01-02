@@ -15,7 +15,6 @@ from azure.search.documents.indexes.models import SearchField
 from datetime import datetime, timezone
 from flask import current_app, jsonify, request, session
 from openai import AzureOpenAI
-from werkzeug.utils import secure_filename
 from blob_container_readiness import BlobContainerUnavailableError, create_missing_blob_container
 from functions_documents import *
 from functions_authentication import *
@@ -55,6 +54,14 @@ from functions_activity_logging import (
     log_user_support_feedback_email_submission,
 )
 from functions_appinsights import log_event
+from functions_conversation_index_management import (
+    create_managed_conversation_index,
+    is_conversation_index,
+    is_index_in_use,
+    read_index_progress,
+    refill_index,
+)
+from functions_search_indexes import MANAGED_SEARCH_INDEXES, managed_search_index
 from app_settings_cache import COSMOS_REPLAY_INDEX_SETTING
 from app_settings_store import SettingsConflictError, SettingsUnavailableError
 from functions_cosmos_indexing import get_cosmos_replay_index_status
@@ -401,108 +408,110 @@ def _index_configuration_error_response(error):
     }), 409
 
 
+def _read_index_definition(managed):
+    """The stored definition of an index from the managed list."""
+    with open(managed.schema_path, 'r', encoding='utf-8') as f:
+        return json.load(f)
+
+
+def _unknown_index_type_response():
+    names = ', '.join(f'"{index.type}"' for index in MANAGED_SEARCH_INDEXES)
+    return jsonify({'error': f'Invalid indexType. Must be one of {names}'}), 400
+
+
+def _index_not_in_use_response(managed, status_code):
+    return jsonify({
+        'inUse': False,
+        'indexName': managed.name,
+        'message': 'This index is not in use, because the search that needs it is turned off.',
+    }), status_code
+
+
+def _index_progress(managed):
+    return {'progress': read_index_progress(managed)} if is_conversation_index(managed) else {}
+
+
+def _search_field(definition):
+    """A field to add to an index, as its definition describes it.
+
+    The SDK ignores ``retrievable`` with a warning. ``hidden`` is its name for the opposite.
+    """
+    if definition['type'].lower() == "collection(edm.single)":
+        return SearchField(
+            name=definition['name'],
+            type=definition['type'],
+            searchable=True,
+            filterable=False,
+            hidden=not definition.get('retrievable', True),
+            sortable=False,
+            facetable=False,
+            vector_search_dimensions=definition.get('dimensions', 1536),
+            vector_search_profile_name=definition.get('vectorSearchProfile'),
+        )
+    return SearchField(
+        name=definition['name'],
+        type=definition['type'],
+        searchable=definition.get('searchable', False),
+        filterable=definition.get('filterable', False),
+        hidden=not definition.get('retrievable', True),
+        sortable=definition.get('sortable', False),
+        facetable=definition.get('facetable', False),
+        key=definition.get('key', False),
+        analyzer_name=definition.get('analyzer'),
+        index_analyzer_name=definition.get('indexAnalyzer'),
+        search_analyzer_name=definition.get('searchAnalyzer'),
+        normalizer_name=definition.get('normalizer'),
+        synonym_map_names=definition.get('synonymMaps', []),
+    )
+
+
+def _add_missing_index_fields(managed, settings, expected_etag=None):
+    """Add the fields an index doesn't have. Returns their names and the settings revision after it.
+
+    What a conversation index already holds has nothing in a new field, so that index is filled again.
+    """
+    full_def = build_embedding_index_schema(_read_index_definition(managed), settings)
+    client = get_index_client()
+    index_obj = client.get_index(full_def['name'])
+    validate_embedding_index_schema(index_obj, full_def)
+
+    existing_names = {fld.name for fld in index_obj.fields}
+    new_fields = [_search_field(fld) for fld in full_def['fields'] if fld['name'] not in existing_names]
+    with embedding_index_maintenance(settings):
+        if new_fields:
+            index_obj.fields.extend(new_fields)
+            index_obj.etag = "*"
+            index_obj = client.create_or_update_index(index_obj)
+        revision = record_embedding_index_schema(index_obj, settings, expected_etag=expected_etag)
+    if new_fields and is_conversation_index(managed):
+        refill_index(managed)
+    return [fld.name for fld in new_fields], revision
+
+
 def auto_fix_index_fields(
-    idx_type: str, user_id: str = 'system', admin_email: str = None, *, expected_etag=None,
+    managed, user_id: str = 'system', admin_email: str = None, *, expected_etag=None,
 ) -> dict:
     """
     Automatically fix missing fields in an Azure AI Search index.
         Args:
-        idx_type (str): Type of index ('user', 'group', or 'public')
+        managed (ManagedSearchIndex): The index, from the managed list
         user_id (str): User ID triggering the fix
         admin_email (str): Admin email if available
-        
+
     Returns:
         dict: Result with 'status', 'added' fields, or 'error'
     """
     try:
-        # Load the golden JSON schema
-        json_name = secure_filename(f'ai_search-index-{idx_type}.json')
-        base_path = os.path.join(current_app.root_path, 'static', 'json')
-        json_path = os.path.normpath(os.path.join(base_path, json_name))
-        
-        if not json_path.startswith(base_path):
-            return {'error': 'Invalid file path'}
-            
-        with open(json_path, 'r') as f:
-            full_def = json.load(f)
         settings = _index_settings_for_revision(expected_etag)
-        full_def = build_embedding_index_schema(full_def, settings)
-
-        client = get_index_client()
-        index_obj = client.get_index(full_def['name'])
-        validate_embedding_index_schema(index_obj, full_def)
-
-        existing_names = {fld.name for fld in index_obj.fields}
-        missing_defs = [fld for fld in full_def['fields'] if fld['name'] not in existing_names]
-
-        if not missing_defs:
-            with embedding_index_maintenance(settings):
-                revision = record_embedding_index_schema(
-                    index_obj, settings, expected_etag=expected_etag,
-                )
+        added, revision = _add_missing_index_fields(managed, settings, expected_etag)
+        if not added:
             return {'status': 'nothingToAdd', 'settings_etag': revision}
-
-        new_fields = []
-        for fld in missing_defs:
-            name = fld['name']
-            ftype = fld['type']
-
-            if ftype.lower() == "collection(edm.single)":
-                # Vector field
-                dims = fld.get('dimensions', 1536)
-                vp = fld.get('vectorSearchProfile')
-                new_fields.append(
-                    SearchField(
-                        name=name,
-                        type=ftype,
-                        searchable=True,
-                        filterable=False,
-                        retrievable=True,
-                        sortable=False,
-                        facetable=False,
-                        vector_search_dimensions=dims,
-                        vector_search_profile_name=vp
-                    )
-                )
-            else:
-                # Regular field
-                new_fields.append(
-                    SearchField(
-                        name=name,
-                        type=ftype,
-                        searchable=fld.get('searchable', False),
-                        filterable=fld.get('filterable', False),
-                        retrievable=fld.get('retrievable', True),
-                        sortable=fld.get('sortable', False),
-                        facetable=fld.get('facetable', False),
-                        key=fld.get('key', False),
-                        analyzer_name=fld.get('analyzer'),
-                        index_analyzer_name=fld.get('indexAnalyzer'),
-                        search_analyzer_name=fld.get('searchAnalyzer'),
-                        normalizer_name=fld.get('normalizer'),
-                        synonym_map_names=fld.get('synonymMaps', [])
-                    )
-                )
-
-        # Update the index
-        index_obj.fields.extend(new_fields)
-        index_obj.etag = "*"
-        with embedding_index_maintenance(settings):
-            updated_index = client.create_or_update_index(index_obj)
-            revision = record_embedding_index_schema(
-                updated_index, settings, expected_etag=expected_etag,
-            )
-
-        added = [f.name for f in new_fields]
-        
-        # Log the automatic fix
         log_index_auto_fix(
-            index_type=idx_type,
+            index_type=managed.type,
             missing_fields=added,
             user_id=user_id,
             admin_email=admin_email
         )
-        
         return {'status': 'success', 'added': added, 'settings_etag': revision}
 
     except AIConnectionError as exc:
@@ -696,7 +705,7 @@ def register_route_backend_settings(bp):
             if not isinstance(data, dict):
                 log_event("[EMBEDDING] Invalid index check request.", level=logging.WARNING)
                 return jsonify({'error': 'Index check payload must be an object.'}), 400
-            idx_type = data.get('indexType')  # 'user', 'group', or 'public'
+            managed = managed_search_index(data.get('indexType'))
             auto_fix = data.get('autoFix', True)  # Default to auto-fix enabled
             expected_etag = data.get('settings_etag')
             if expected_etag is not None and (
@@ -705,24 +714,15 @@ def register_route_backend_settings(bp):
                 log_event("[EMBEDDING] Invalid index check revision.", level=logging.WARNING)
                 return jsonify({'error': 'The settings revision is invalid.'}), 400
 
-            if not idx_type or idx_type not in ['user', 'group', 'public']:
-                return jsonify({'error': 'Invalid indexType. Must be "user", "group", or "public"'}), 400
+            if managed is None:
+                return _unknown_index_type_response()
 
-            # load your golden JSON
-            fname = secure_filename(f'ai_search-index-{idx_type}.json')
-            base_path = os.path.join(current_app.root_path, 'static', 'json')
-            fpath = os.path.normpath(os.path.join(base_path, fname))
-            if os.path.commonpath([base_path, fpath]) != base_path:
-                return jsonify({'error': 'Invalid file path'}), 400
-            
-            if not os.path.exists(fpath):
-                return jsonify({'error': f'Index schema file not found: {fname}'}), 404
-                
-            with open(fpath, 'r') as f:
-                expected = json.load(f)
+            expected = _read_index_definition(managed)
 
             # Check if Azure AI Search is configured
             settings = _index_settings_for_revision(expected_etag)
+            if not is_index_in_use(managed, settings):
+                return _index_not_in_use_response(managed, 200)
             expected = build_embedding_index_schema(expected, settings)
             if not settings.get(
                 "azure_apim_ai_search_endpoint" if settings.get("enable_ai_search_apim")
@@ -750,7 +750,7 @@ def register_route_backend_settings(bp):
                         user_id = get_current_user_id() or 'system'
                         
                         fix_result = auto_fix_index_fields(
-                            idx_type=idx_type,
+                            managed,
                             user_id=user_id,
                             admin_email=admin_email,
                             expected_etag=expected_etag,
@@ -764,6 +764,7 @@ def register_route_backend_settings(bp):
                                 'fieldsAdded': fix_result.get('added', []),
                                 'indexName': expected['name'],
                                 'settings_etag': fix_result.get('settings_etag'),
+                                **_index_progress(managed),
                             }), 200
                         elif fix_result.get('code') == 'settings_conflict':
                             return jsonify({
@@ -797,6 +798,7 @@ def register_route_backend_settings(bp):
                         'indexExists': True,
                         'indexName': expected['name'],
                         'settings_etag': revision,
+                        **_index_progress(managed),
                     }), 200
                 
             except AIConnectionError as exc:
@@ -829,83 +831,15 @@ def register_route_backend_settings(bp):
     @admin_required
     def fix_index_fields():
         try:
-            data     = request.get_json(force=True)
-            idx_type = data.get('indexType')  # 'user' or 'group'
-
-            # load your “golden” JSON schema
-            json_name = secure_filename(f'ai_search-index-{idx_type}.json')
-            base_path = os.path.join(current_app.root_path, 'static', 'json')
-            json_path = os.path.normpath(os.path.join(base_path, json_name))
-            if not json_path.startswith(base_path):
-                raise Exception("Invalid file path")
-            with open(json_path, 'r') as f:
-                full_def = json.load(f)
+            data = request.get_json(silent=True)
+            managed = managed_search_index(data.get('indexType')) if isinstance(data, dict) else None
+            if managed is None:
+                return _unknown_index_type_response()
             settings = get_settings()
-            full_def = build_embedding_index_schema(full_def, settings)
-
-            client    = get_index_client()
-            index_obj = client.get_index(full_def['name'])
-            validate_embedding_index_schema(index_obj, full_def)
-
-            existing_names = {fld.name for fld in index_obj.fields}
-            missing_defs   = [fld for fld in full_def['fields'] if fld['name'] not in existing_names]
-
-            if not missing_defs:
-                with embedding_index_maintenance(settings):
-                    record_embedding_index_schema(index_obj, settings)
-                return jsonify({'status': 'nothingToAdd'}), 200
-
-            new_fields = []
-            for fld in missing_defs:
-                name = fld['name']
-                ftype = fld['type']  # e.g. "Edm.String" or "Collection(Edm.Single)"
-
-                if ftype.lower() == "collection(edm.single)":
-                    # Vector field: hardcode dimensions if missing, pass profile name
-                    dims = fld.get('dimensions', 1536)
-                    vp   = fld.get('vectorSearchProfile')
-                    new_fields.append(
-                        SearchField(
-                            name=name,
-                            type=ftype,
-                            searchable=True,
-                            filterable=False,
-                            retrievable=True,
-                            sortable=False,
-                            facetable=False,
-                            vector_search_dimensions=dims,
-                            vector_search_profile_name=vp
-                        )
-                    )
-                else:
-                    # Regular field: mirror the JSON props
-                    new_fields.append(
-                        SearchField(
-                            name=name,
-                            type=ftype,
-                            searchable=fld.get('searchable', False),
-                            filterable=fld.get('filterable', False),
-                            retrievable=fld.get('retrievable', True),
-                            sortable=fld.get('sortable', False),
-                            facetable=fld.get('facetable', False),
-                            key=fld.get('key', False),
-                            analyzer_name=fld.get('analyzer'),
-                            index_analyzer_name=fld.get('indexAnalyzer'),
-                            search_analyzer_name=fld.get('searchAnalyzer'),
-                            normalizer_name=fld.get('normalizer'),
-                            synonym_map_names=fld.get('synonymMaps', [])
-                        )
-                    )
-
-            # append the new fields, bypass ETag checks, and update
-            index_obj.fields.extend(new_fields)
-            index_obj.etag = "*"
-            with embedding_index_maintenance(settings):
-                updated_index = client.create_or_update_index(index_obj)
-                record_embedding_index_schema(updated_index, settings)
-
-            added = [f.name for f in new_fields]
-            return jsonify({ 'status': 'success', 'added': added }), 200
+            if not is_index_in_use(managed, settings):
+                return _index_not_in_use_response(managed, 409)
+            added, _revision = _add_missing_index_fields(managed, settings)
+            return jsonify({'status': 'success', 'added': added} if added else {'status': 'nothingToAdd'}), 200
 
         except AIConnectionError as exc:
             return jsonify({'error': exc.public_message, 'code': exc.code, 'needsRecreation': True}), 409
@@ -920,29 +854,22 @@ def register_route_backend_settings(bp):
     def create_index():
         """Create an AI Search index from scratch using the JSON schema."""
         try:
-            data = request.get_json(force=True)
-            idx_type = data.get('indexType')  # 'user', 'group', or 'public'
+            data = request.get_json(silent=True)
+            managed = managed_search_index(data.get('indexType')) if isinstance(data, dict) else None
+            if managed is None:
+                return _unknown_index_type_response()
 
-            if not idx_type or idx_type not in ['user', 'group', 'public']:
-                return jsonify({'error': 'Invalid indexType. Must be "user", "group", or "public"'}), 400
-
-            # Load the JSON schema
-            json_name = secure_filename(f'ai_search-index-{idx_type}.json')
-            base_path = os.path.join(current_app.root_path, 'static', 'json')
-            json_path = os.path.normpath(os.path.join(base_path, json_name))
-            if os.path.commonpath([base_path, json_path]) != base_path:
-                return jsonify({'error': 'Invalid file path'}), 400
-            
-            if not os.path.exists(json_path):
-                return jsonify({'error': f'Index schema file not found: {json_name}'}), 404
-
-            with open(json_path, 'r') as f:
-                index_definition = json.load(f)
+            index_definition = _read_index_definition(managed)
 
             # Check if Azure AI Search is configured
             settings = get_settings()
+            if not is_index_in_use(managed, settings):
+                return _index_not_in_use_response(managed, 409)
             index_definition = build_embedding_index_schema(index_definition, settings)
-            if not settings.get("azure_ai_search_endpoint"):
+            if not settings.get(
+                "azure_apim_ai_search_endpoint" if settings.get("enable_ai_search_apim")
+                else "azure_ai_search_endpoint"
+            ):
                 return jsonify({
                     'error': 'Azure AI Search not configured. Please configure Azure AI Search endpoint and key in settings.',
                     'needsConfiguration': True
@@ -960,6 +887,16 @@ def register_route_backend_settings(bp):
             except ResourceNotFoundError:
                 # Index doesn't exist, which is what we want for creation
                 pass
+
+            if is_conversation_index(managed):
+                result, is_filling = create_managed_conversation_index(managed, settings)
+                return jsonify({
+                    'status': 'success',
+                    'message': f'Successfully created index "{result.name}"',
+                    'indexName': result.name,
+                    'fieldsCount': len(result.fields),
+                    'refillStarted': is_filling,
+                }), 200
 
             # Create the index using the JSON definition
             from azure.search.documents.indexes.models import SearchIndex

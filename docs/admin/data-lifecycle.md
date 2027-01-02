@@ -174,10 +174,25 @@ mechanism. Plan it separately from [Backup & Recovery]({{ '/admin/backup-recover
 Retention follows this setting too: conversations past their period are archived before they
 are removed. Documents are always deleted permanently, whether archiving is on or off.
 
+**People can search their own conversations** lets a question in chat be answered from the other
+conversations the person is in, including the ones shared with them. A person finds only what they can
+open at that moment, and nobody can search someone else's conversations with it. The chat page has no
+control for it yet, so people won't see a change when you turn it on.
+
+Turning it on creates a search index in Azure AI Search. If that fails, the setting stays off. SimpleChat
+then adds everyone's conversations in the background, newest first. In a large deployment that takes a
+while, and until it is done an answer says that not every conversation could be searched yet. Each
+conversation goes through your embedding model, so expect extra use of that model at first.
+
+When you turn it off, searching and adding stop. The index keeps what it has until you turn the setting on
+again or delete the index in Azure. The index isn't in backups, because SimpleChat fills it again. Before
+you change the embedding model, turn this off and delete `simplechat-own-conversations-index`.
+
 #### Settings
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
+| People can search their own conversations | Lets a question in chat be answered from the person's other conversations. | Off | `enable_own_conversation_search`; needs Azure AI Search and an embedding model; capability toggle |
 | Archive deleted conversations | Copies deleted conversations and messages to the archive instead of deleting them outright. | Off | `enable_conversation_archiving`; "Enable Conversation Archiving" on the classic page; capability toggle |
 
 #### Workspace conversations

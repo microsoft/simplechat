@@ -273,9 +273,9 @@ DNS overrides accept `monitor`, `monitorOms`, `monitorOds`, `monitorAgent`, `mon
 - Endpoint-only reuse is suitable for cases where the endpoint is externally managed, but managed identity permissions and Azure OpenAI private endpoint automation must then be handled outside this Terraform deployment.
 
 STEP 1) Configure Azure Search indexes:
-Deploy index as json files to Azure Search: ai_search-index-group.json, ai_search-index-user.json via the portal.
+Deploy index as json files to Azure Search: ai_search-index-group.json, ai_search-index-user.json, ai_search-index-public.json via the portal.
 
-`ai_search-index-case-conversations.json` is optional. SimpleChat creates that index when an admin turns on searching case conversations.
+`ai_search-index-case-conversations.json` and `ai_search-index-own-conversations.json` are optional. SimpleChat creates these indexes when an admin turns on searching case conversations or people's own conversations.
 
 STEP 2) Navigate to Web UI url in a browser.
 

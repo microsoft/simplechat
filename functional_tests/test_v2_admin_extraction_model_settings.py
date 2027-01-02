@@ -2,7 +2,7 @@
 # test_v2_admin_extraction_model_settings.py
 """
 Functional test for V2 Admin Settings metadata extraction and vision model saves.
-Version: 0.261.517
+Version: 1.0.504
 Implemented in: 0.261.393
 
 This test ensures that selecting a deployed model (such as gpt-5.6-terra) for
@@ -189,6 +189,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "case_reading_setting_errors": lambda *_args: {},
             "case_search_setting_errors": lambda *_args: {},
             "case_search_index_errors": lambda *_args: {},
+            "own_chat_index_errors": lambda *_args: {},
             "legal_workspace_setting_errors": lambda *_args: {},
             "normalize_admin_settings_updates": self.fields_module.normalize_admin_settings_updates,
             "get_admin_settings_fields": self.fields_module.get_admin_settings_fields,

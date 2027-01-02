@@ -61,7 +61,7 @@ from functions_orchestration_adapters import (
 from functions_orchestration_context import (
     ElicitationContextError,
     build_elicitation_user_request,
-    case_search_option,
+    conversation_search_options,
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
@@ -614,9 +614,9 @@ class RunContext:
             0 if conversation_send_plan_revision is None else conversation_send_plan_revision
         )
         self.conversation_reference_snapshots = dict(conversation_reference_snapshots or {})
-        # What a search of case conversations found, by step, for the answer. Every step's copy of this
+        # What a search of conversations found, by step, for the answer. Every step's copy of this
         # context shares it, and it is never saved.
-        self.case_conversations = {}
+        self.conversation_evidence = {}
         if type(plan_contract_version) is not int or plan_contract_version != DEPENDENCY_PLAN_CONTRACT_VERSION:
             raise ResultContractError('result_version_unsupported')
         self.plan_contract_version = plan_contract_version
@@ -1314,7 +1314,7 @@ def _dependency_request_context(context):
     workflow_planning = getattr(context, 'workflow_planning', None)
     if workflow_planning is not None:
         request_context['workflow_planning'] = workflow_planning
-    request_context.update(case_search_option(getattr(context, 'seeds', None)))
+    request_context.update(conversation_search_options(getattr(context, 'seeds', None)))
     return request_context
 
 

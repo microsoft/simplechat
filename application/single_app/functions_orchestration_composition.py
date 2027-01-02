@@ -61,7 +61,7 @@ from functions_gap_loop import (
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_approval_items import held_outputs
-from functions_orchestration_case_conversations import is_case_search, passage_markers, with_passages
+from functions_orchestration_conversation_searches import is_conversation_search, passage_markers, with_passages
 from functions_orchestration_checkpoints import bound_to_everything_around
 from functions_orchestration_context import (
     ConversationContextError, conversation_context_log_fields, execution_conversation_messages,
@@ -2018,9 +2018,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     getattr(context, 'time_zone', None),
                 ),
             )
-        case_conversation_policy = None
-        if any(map(is_case_search, readers.values())):
-            inputs, case_conversation_policy = with_passages(readers, inputs, context, user_id)
+        conversation_passages_policy = None
+        if any(map(is_conversation_search, readers.values())):
+            inputs, conversation_passages_policy = with_passages(readers, inputs, context, user_id)
         # The outputs the model writes. A declared native_evidence output is the server's: it
         # holds the inspection's evidence records, so a plan can export them (from 1.0.180).
         outputs = [output for output in step['outputs'] if output['name'] != NATIVE_EVIDENCE_OUTPUT]
@@ -2119,8 +2119,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             messages.append({'role': 'system', 'content': list_line})
         if workflow_results_policy:
             messages.append({'role': 'system', 'content': workflow_results_policy})
-        if case_conversation_policy:
-            messages.append({'role': 'system', 'content': case_conversation_policy})
+        if conversation_passages_policy:
+            messages.append({'role': 'system', 'content': conversation_passages_policy})
         if 'request_reading' in _request_texts(context):
             messages.append({'role': 'system', 'content': REQUEST_READING_POLICY})
         user_payload = {

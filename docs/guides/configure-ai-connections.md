@@ -373,7 +373,8 @@ not an effect of saving a default.
    intended dimensions. Preserve fact text while removing incompatible fact vectors.
    If `simplechat-case-conversations-index` exists, turn off searching case
    conversations and delete it. SimpleChat creates and fills it again when you turn that
-   back on.
+   back on. Do the same for `simplechat-own-conversations-index` and **People can search
+   their own conversations**.
 4. With workers stopped and writer/fence leases expired, reset only
    `embedding_vectors_written` to `false` on the
    `data_management_search_write_gate_global` document in the Cosmos

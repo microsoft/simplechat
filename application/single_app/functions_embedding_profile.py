@@ -26,15 +26,13 @@ from functions_model_endpoint_types import (
 from functions_model_endpoint_urls import (
     resolve_custom_azure_openai_base_url, resolve_custom_openai_base_url, resolve_model_endpoint_route,
 )
+from functions_search_indexes import MANAGED_SEARCH_INDEXES
 
 
 EMBEDDING_VECTOR_PROFILE_KEY = "embedding_vector_profile"
 EMBEDDING_PROFILE_FIELD = "embedding_profile_id"
 EMBEDDING_VECTOR_FIELDS = ("embedding", "video_ocr_embedding")
-EMBEDDING_SEARCH_INDEXES = (
-    "simplechat-user-index", "simplechat-group-index", "simplechat-public-index",
-    "simplechat-case-conversations-index",
-)
+EMBEDDING_SEARCH_INDEXES = tuple(index.name for index in MANAGED_SEARCH_INDEXES)
 EMBEDDING_OPERATION_FIELDS = {"api", "endpoint", "api_version", "is_apim", "auth_header"}
 
 

@@ -2506,6 +2506,9 @@ def get_settings(use_cosmos=False, include_source=False):
         # They can also search what they can read. Turning it on creates the search index.
         'enable_case_conversation_search': False,
 
+        # A person can search the chats they are in. Turning it on creates a search index of its own.
+        'enable_own_conversation_search': False,
+
         # Review center AI assist: suggested reviews for feedback and safety records, which a
         # reviewer applies or dismisses. The guidance is admin-authored and never sent to browsers.
         'enable_admin_review_ai_assistant': False,

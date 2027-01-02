@@ -113,7 +113,8 @@ from functions_appinsights import (
 )
 from functions_orchestration_source_manifest import resolve_context_source_manifest
 from functions_case_answer_policy import CASE_CITATIONS
-from functions_orchestration_case_conversations import mark_answer, repeats_cases
+from functions_orchestration_conversation_searches import mark_answer, repeats_what_others_said
+from functions_own_chat_answer_policy import OWN_CHAT_CITATIONS
 from functions_orchestration_checkpoints import (
     orchestration_answer_message_id, publication_documents_match,
 )
@@ -128,7 +129,7 @@ from functions_orchestration_context import (
     ElicitationContextError,
     authorize_conversation_source_access,
     build_capability_request_context,
-    case_search_option,
+    conversation_search_options,
     build_elicitation_user_request,
     conversation_context_log_fields,
     conversation_user_urls,
@@ -1083,7 +1084,7 @@ class HarnessExecution:
         request_context = build_capability_request_context(
             user_id, identity, user_message, agents, actions, allowed_user_urls=allowed_urls,
             **workflow_planning_option(workflow_planning),
-            **case_search_option(self.record.get("seeds")),
+            **conversation_search_options(self.record.get("seeds")),
             **self.services.capability_request_bindings(),
         )
         export_catalog = resolve_admitted_export_catalog(self.services.export_catalog())
@@ -1707,14 +1708,14 @@ class HarnessExecution:
         reader.recheck()
         return value
 
-    def _read_case_search(self, reference):
-        """Where a search of case conversations found something, or nothing when that can't be read."""
+    def _read_conversation_search(self, reference):
+        """Where a search of conversations found something, or nothing when that can't be read."""
         try:
             with self.services.results.read_operation():
                 return self._read_gathered_value(reference)
         except Exception as exc:
             self._raise_delivery_infrastructure_failure(exc)
-            _log_failure("Case conversation citations could not be read for the answer.", self.record, exc)
+            _log_failure("Conversation citations could not be read for the answer.", self.record, exc)
             return {"use": {}, "citations": []}
 
     def _cards_of_an_ended_run(self):
@@ -2195,9 +2196,12 @@ class HarnessExecution:
         options = resolve_follow_through_options(
             self.settings, user_settings,
             private_conversation=(memory.get("audience") or {}).get("kind") == "personal",
-            # A memory would carry what was found in a case into other chats.
+            # A memory would carry what other people said into other chats.
             memory_scope_available=(
-                isinstance(scope, dict) and bool(scope.get("id")) and not repeats_cases(self.record["conversation_id"])
+                isinstance(scope, dict) and bool(scope.get("id")) and not repeats_what_others_said(
+                    self.record["conversation_id"], self.record["plan"], self.record.get("seeds"), self.context,
+                    self._read_conversation_search,
+                )
             ),
         )
         if not options.any:
@@ -2776,7 +2780,7 @@ class HarnessExecution:
         }
         if prepared:
             document = mark_answer(
-                document, self.record["plan"], self.record.get("seeds"), self.context, self._read_case_search,
+                document, self.record["plan"], self.record.get("seeds"), self.context, self._read_conversation_search,
             )
         if output_check.status != "not_required":
             document = (
@@ -2904,7 +2908,7 @@ class HarnessExecution:
         payload.update({
             "metadata": document.get("metadata") or {}, "role": document["role"],
             "replace_content": True, "blocked": blocked,
-            **({CASE_CITATIONS: document[CASE_CITATIONS]} if document.get(CASE_CITATIONS) else {}),
+            **{name: document[name] for name in (CASE_CITATIONS, OWN_CHAT_CITATIONS) if document.get(name)},
             # The saved record holds the run's outgoing actions as the close keeps them.
             **self._pending_action_payload(saved_record),
             # For the page's token allowance display (from 1.0.291). When it resets is not kept

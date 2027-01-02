@@ -1,7 +1,7 @@
 # test_analyze_backend_saved_integration.py
 """
 Behavioral integration tests for Analyze presentation and saved-data chat reuse.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 0.261.109
 Container-only saved-result access covered in: 0.261.232
 Message family constants added to the chat harness in: 0.261.234
@@ -65,6 +65,7 @@ tabular = import_app_module("functions_tabular_orchestration")
 deletion = import_app_module("functions_message_deletion")
 attempts = import_app_module("functions_orchestration_attempts")
 answers = import_app_module("functions_case_answer_policy")
+own_answers = import_app_module("functions_own_chat_answer_policy")
 m365_citations = import_app_module("functions_m365_citations")
 
 
@@ -423,6 +424,9 @@ def chat(saved_chat, monkeypatch):
         "case_search_use": answers.case_search_use, "first_case_answer": answers.first_case_answer,
         "requested_cases": answers.requested_cases, "PublicError": PublicError,
         "note_case_conversations": lambda message, *_noted: message,
+        "OWN_CHAT_CITATIONS": own_answers.OWN_CHAT_CITATIONS, "OWN_CHAT_SEARCH": own_answers.OWN_CHAT_SEARCH,
+        "requested_own_chats": own_answers.requested_own_chats, "repeats_shared_chats": own_answers.repeats_shared_chats,
+        "note_own_chats": lambda message, *_noted: message,
         "request": request, "session": session, "jsonify": jsonify,
         "initialize_m365_chat_context": m365_runtime.initialize_m365_chat_context,
         "get_m365_execution_context": m365_runtime.get_m365_execution_context,

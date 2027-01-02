@@ -1,7 +1,7 @@
 # test_deployment_configuration.py
 """Postconfig environment, cache publication and create-only Search regressions.
 
-Version: 0.261.504
+Version: 1.0.504
 Implemented in: 0.261.028
 Video Indexer settings preservation and region coverage added in: 0.261.264
 Speech endpoint and managed-identity configuration coverage added in: 0.261.504
@@ -268,7 +268,10 @@ def test_search_uses_app_schemas_and_leaves_existing_indexes_untouched():
     existing = client.indexes["simplechat-user-index"]
     created = MODULE.ensure_search_indexes(client)
     repeated = MODULE.ensure_search_indexes(client)
-    assert created == ["simplechat-group-index", "simplechat-public-index", "simplechat-case-conversations-index"]
+    assert created == [
+        "simplechat-group-index", "simplechat-public-index", "simplechat-case-conversations-index",
+        "simplechat-own-conversations-index",
+    ]
     assert repeated == []
     assert client.indexes["simplechat-user-index"] is existing
     for index in client.created:
@@ -283,6 +286,7 @@ def test_search_create_race_is_idempotent():
     MODULE.ensure_search_indexes(client)
     assert set(client.indexes) == {
         "simplechat-user-index", "simplechat-group-index", "simplechat-public-index", "simplechat-case-conversations-index",
+        "simplechat-own-conversations-index",
     }
 
 
@@ -397,6 +401,7 @@ def test_real_postconfig_entrypoint_writes_once_and_initializes_search(monkeypat
     assert json.loads(world.redis.raw)["document"] == world.cosmos.document
     assert set(search.indexes) == {
         "simplechat-user-index", "simplechat-group-index", "simplechat-public-index", "simplechat-case-conversations-index",
+        "simplechat-own-conversations-index",
     }
     cosmos.close.assert_called_once()
 

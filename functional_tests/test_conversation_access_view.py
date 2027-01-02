@@ -2,7 +2,7 @@
 # test_conversation_access_view.py
 """
 Functional test for what a person with approved access sees of a conversation.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 1.0.375
 
 This test ensures that a reader sees message text and citations and nothing else: files and images
@@ -157,6 +157,21 @@ def test_what_was_said_in_another_workspace_is_withheld_from_the_first_search_of
     shown = world.read()["messages"]
     assert [entry.get("unavailable", False) for entry in shown] == [False, False, False, True, False, True]
     assert "Dana" not in json.dumps(shown)
+
+
+@pytest.mark.parametrize("metadata", [
+    {"own_conversation_search": {"all": True}}, {"own_conversation_search": {"all": True, "from_shared_chats": False}},
+    {"conversation_references": [{"id": "c9", "from_shared_chats": True}]},
+])
+def test_what_was_said_in_the_persons_other_chats_is_withheld_from_then_on(world, metadata):
+    """The approval is for this conversation. Nobody approved the others, and other people wrote in some."""
+    world.add_conversation(
+        "c1", USER, answer(), {**USER, "metadata": metadata}, answer("Ben said so.", own_conversation_citations=[{"cited": True}]),
+        {**USER, "content": "And again?"}, answer("As I said, Ben."),
+    )
+    shown = world.read()["messages"]
+    assert [entry.get("unavailable", False) for entry in shown] == [False, False, False, True, False, True]
+    assert "Ben" not in json.dumps(shown)
 
 
 def test_masked_text_stays_masked(world):

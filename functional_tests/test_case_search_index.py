@@ -2,7 +2,7 @@
 # test_case_search_index.py
 """
 Functional test for the search index of legal workspaces' conversations.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 1.0.492
 
 This test ensures that the index is created when an admin turns searching on and the setting stays off when
@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "application" / "single_app"))
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
 import functions_case_reading_policy as policy  # noqa: E402
+import functions_conversation_search_text as texts  # noqa: E402
 from functions_case_record_policy import parse_time  # noqa: E402
 from functions_embedding_profile import (  # noqa: E402
     EMBEDDING_SEARCH_INDEXES, EMBEDDING_VECTOR_PROFILE_KEY, resolve_embedding_profile,
@@ -40,6 +41,9 @@ from test_case_reading import CASE_ONLY, GROUP, read  # noqa: E402
 from test_data_management_search_write_fence import FakeGateContainer  # noqa: E402
 
 NAME = "simplechat-case-conversations-index"
+SHARED_MODULES = (
+    "functions_embedding_compatibility", "functions_conversation_search_index", "functions_case_search_index",
+)
 SETTING = "enable_case_conversation_search"
 SCHEMA = ROOT / "application" / "single_app" / "static" / "json" / "ai_search-index-case-conversations.json"
 CONDITION = re.compile(r"(\w+) (eq|ge|lt) ('(?:[^']|'')*'|null|[\w:.+-]+)")
@@ -191,16 +195,17 @@ def azure(searching, monkeypatch):  # noqa: F811
     searching.config.CLIENTS = {"search_client_case_conversations": service}
     searching.config.cosmos_data_management_jobs_container = FakeGateContainer()
     searching.config.cosmos_agent_facts_container = None
-    for name in ("functions_embedding_compatibility", "functions_case_search_index"):
+    for name in SHARED_MODULES:
         monkeypatch.delitem(sys.modules, name, raising=False)
     guard = importlib.import_module("functions_embedding_compatibility")
     monkeypatch.setattr(guard, "_get_embedding_settings_store", lambda: Store(searching.settings))
     module = importlib.import_module("functions_case_search_index")
-    monkeypatch.setattr(module, "get_embedding_search_index_client", lambda _settings: service)
+    shared = importlib.import_module("functions_conversation_search_index")
+    monkeypatch.setattr(shared, "get_embedding_search_index_client", lambda _settings: service)
     searching.service, searching.module, searching.embedded, searching.profile = service, module, embedded, profile
     searching.index = module.AzureCaseSearchIndex()
     yield searching
-    for name in ("functions_embedding_compatibility", "functions_case_search_index"):
+    for name in SHARED_MODULES:
         sys.modules.pop(name, None)
 
 
@@ -436,7 +441,7 @@ def test_a_pass_that_runs_out_of_time_says_that_more_is_waiting(azure, monkeypat
     times = iter([0, 0, 500])
     monkeypatch.setattr(azure.module, "time", types.SimpleNamespace(monotonic=lambda: next(times)))
     monkeypatch.setattr(azure.module, "random", types.SimpleNamespace(shuffle=lambda _values: None))
-    monkeypatch.setattr(azure.module, "_ready_index", lambda _settings: (azure.index, "g"))
+    monkeypatch.setattr(azure.module, "ready_index", lambda _index, _settings: "g")
     monkeypatch.setattr(azure.module, "index_case_conversation", lambda *_args: (0, 0))
     assert azure.module.run_case_search_pass_once() is True
 
@@ -468,12 +473,12 @@ def test_nothing_is_written_while_a_migration_holds_the_search_service(filled):
 
 def test_a_long_turn_in_any_script_fits_the_embedding_model(azure):
     text = "\u8acb\u6c42\u66f8" * 3000
-    pieces = azure.entries._pieces(text)
-    assert "".join(pieces) == text and all(len(piece.encode("utf-8")) <= azure.entries.ENTRY_LENGTH for piece in pieces)
+    pieces = texts._pieces(text)
+    assert "".join(pieces) == text and all(len(piece.encode("utf-8")) <= texts.ENTRY_LENGTH for piece in pieces)
     small = types.SimpleNamespace(policy={"max_input_tokens": 100, "document_prefix": "passage: "})
-    kept = azure.module._for_embedding(text, small, "document")
+    kept = importlib.import_module("functions_conversation_search_index")._for_embedding(text, small, "document")
     assert text.startswith(kept) and 80 < len(("passage: " + kept).encode("utf-8")) <= 100
-    assert azure.entries._pieces("a\ud800b") == ["ab"]
+    assert texts._pieces("a\ud800b") == ["ab"]
 
 
 # --- where it is defined ----------------------------------------------------
@@ -493,9 +498,13 @@ def test_the_index_is_opened_in_one_place_and_left_out_of_backups():
     app = ROOT / "application" / "single_app"
     users = {
         path.name for path in app.glob("*.py")
-        if "search_client_case_conversations" in path.read_text(encoding="utf-8")
+        if "CASE_CONVERSATIONS_INDEX" in path.read_text(encoding="utf-8")
+        or "search_client_case_conversations" in path.read_text(encoding="utf-8")
     }
-    assert users == {"config.py", "functions_case_search_index.py"}
+    # The list that names it, the search itself, and what an admin can do with it.
+    assert users == {
+        "functions_search_indexes.py", "functions_case_search_index.py", "functions_conversation_index_management.py",
+    }
     assert NAME not in (app / "functions_data_management.py").read_text(encoding="utf-8")
     assert "run_case_search_loop)" in (app / "background_tasks.py").read_text(encoding="utf-8")
 

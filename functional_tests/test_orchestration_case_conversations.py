@@ -2,7 +2,7 @@
 # test_orchestration_case_conversations.py
 """
 Functional test for searching a legal workspace's conversations as a step of a plan.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 1.0.502
 
 This test ensures that a plan is offered the search only when the person chose workspaces for the request;
@@ -183,7 +183,7 @@ def test_no_memory_is_made_in_a_chat_that_searched(case, monkeypatch):
 # --- after a restart --------------------------------------------------------
 
 def test_passages_are_searched_for_again_when_they_are_no_longer_held(case):
-    step_module = importlib.import_module("functions_orchestration_case_conversations")
+    step_module = importlib.import_module("functions_orchestration_conversation_searches")
 
     class Reader:
         class reference:  # noqa: N801
@@ -205,7 +205,9 @@ def test_passages_are_searched_for_again_when_they_are_no_longer_held(case):
 def test_a_new_attempt_searches_again(case):
     recovery = importlib.import_module("functions_orchestration_recovery")
     record = case.create(steps(), replies=["x"], final_response=input_binding("draft"), seeds=deepcopy(SEEDS))
-    assert recovery.ANSWER_ONLY_CAPABILITIES == ("workflow_results", "case_conversation_search")
+    assert recovery.ANSWER_ONLY_CAPABILITIES == (
+        "workflow_results", "case_conversation_search", "own_conversation_search",
+    )
     names = [name for name in dir(recovery) if "invalidated" in name or "rerun" in name]
     assert names, "The recovery rule moved: point this test at it."
     assert {"look", "draft"} <= set(getattr(recovery, names[0])(record, {"look", "draft"}, new_attempt=True))
@@ -259,9 +261,9 @@ def test_it_is_offered_only_when_workspaces_were_chosen_and_says_nothing_otherwi
 def test_the_choice_is_read_from_the_request_and_absent_from_every_other_one(case):
     context = importlib.import_module("functions_orchestration_context")
     seeds = context.resolve_seeds({"case_conversation_search": {"group_ids": ["case"]}})
-    assert seeds["case_group_ids"] == ["case"] and context.case_search_option(seeds) == {"case_group_ids": ["case"]}
+    assert seeds["case_group_ids"] == ["case"] and context.conversation_search_options(seeds) == {"case_group_ids": ["case"]}
     plain = context.resolve_seeds({})
-    assert "case_group_ids" not in plain and context.case_search_option(plain) == {}
+    assert "case_group_ids" not in plain and context.conversation_search_options(plain) == {}
     registry = importlib.import_module("functions_orchestration_registry")
     assert registry.required_capability_ids(seeds) == ["case_conversation_search"]
     assert registry.required_capability_ids(plain) == []

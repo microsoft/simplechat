@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_defaults_api.py
 """
 Functional tests for embedding defaults and administrator save boundaries.
-Version: 0.261.550
+Version: 1.0.504
 Implemented in: 0.261.106
 
 Mount the actual Flask handlers and pure profile/preflight collaborators with
@@ -273,6 +273,7 @@ class AdminApiHarness:
             "case_reading_setting_errors": lambda *_args: {},
             "case_search_setting_errors": lambda *_args: {},
             "case_search_index_errors": lambda *_args: {},
+            "own_chat_index_errors": lambda *_args: {},
             "legal_workspace_setting_errors": lambda *_args: {},
             "normalize_admin_settings_updates": lambda updates, _current: (copy.deepcopy(updates), {}, []),
             "get_admin_settings_api_secret_fields": lambda: [],

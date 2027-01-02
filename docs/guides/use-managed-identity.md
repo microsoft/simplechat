@@ -114,6 +114,7 @@ For each Azure service SimpleChat uses, assign the appropriate role to your Mana
 |---------------|---------------|---------|
 | **Azure OpenAI** | `Cognitive Services OpenAI User` | Generate completions, embeddings, images |
 | **Azure AI Search** | `Search Index Data Contributor` | Read/write search indexes |
+| **Azure AI Search** | `Search Service Contributor` | Create and repair search indexes, for example when you turn on searching conversations |
 | **Azure Cosmos DB** | `Cosmos DB Built-in Data Contributor` | Read/write database operations |
 | **Document Intelligence** | `Cognitive Services User` | Document analysis and OCR |
 | **Content Safety** | `Cognitive Services User` | Content moderation |

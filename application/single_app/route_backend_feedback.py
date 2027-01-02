@@ -18,6 +18,7 @@ from functions_appinsights import log_event
 from functions_authentication import *
 from functions_case_answer_policy import NOT_KEPT, first_case_answer
 from functions_notifications import create_notification
+from functions_own_chat_answer_policy import NOT_KEPT as SHARED_CHATS_NOT_KEPT, repeats_shared_chats
 from functions_review_assist import FEEDBACK_THEMES, ReviewAssistError, present_suggestion, review_record_fingerprint
 from functions_review_assist_runtime import (
     ReviewRecordStore,
@@ -846,6 +847,8 @@ def register_route_backend_feedback(bp):
         first_answer = first_case_answer(all_messages)
         if first_answer is not None and first_answer <= ai_msg_index:
             ai_message_text = user_prompt_text = NOT_KEPT
+        elif repeats_shared_chats(all_messages[:ai_msg_index + 1]):
+            ai_message_text = user_prompt_text = SHARED_CHATS_NOT_KEPT
 
         # Set default text if messages weren't found
         if ai_message_text is None:

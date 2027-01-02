@@ -71,7 +71,7 @@ from public_chat_scope_state import PublicChatScopeError, current_public_chat_sc
 from public_error_types import PublicError
 from public_source_policy import current_public_source_policy, public_source_policy_context
 from functions_public_workspaces import resolve_public_chat_workspace_ids
-from functions_case_answer_policy import case_search_use
+from functions_own_chat_answer_policy import requested_own_chats
 from functions_chat_content_checks import (
     CHECK_METADATA, check_chat_content, check_display_text, orchestration_input_text,
     should_withhold_chat_event, strip_private_chat_checks,
@@ -102,7 +102,8 @@ from functions_orchestration_context import (
     CatalogResolutionError,
     ConversationContextError,
     build_capability_request_context as _capability_request_context,
-    case_search_option,
+    conversation_search_options,
+    conversation_search_uses,
     build_conversation_snapshot,
     build_conversation_signals,
     build_elicitation_user_request,
@@ -1066,7 +1067,7 @@ def _regeneration_request(record, *, require_selection=True):
         'elicitation_references': deepcopy(seeds.get('elicitation_references') or []),
         'conversation_references': deepcopy(seeds.get('conversation_references') or []),
     }
-    body.update(case_search_use(seeds.get('case_group_ids')))
+    body.update(conversation_search_uses(seeds))
     if seeds.get('agent'):
         body['agent_info'] = agent_request_from_metadata(seeds['agent'])
     if seeds.get('model_routing') == 'auto':
@@ -1120,6 +1121,12 @@ def _case_chat_search():
     """Loaded only for a request that searches case conversations: it brings in the group and case modules."""
     import functions_case_chat_search
     return functions_case_chat_search
+
+
+def _own_chat_answers():
+    """Loaded only for a request that searches the person's own chats, for the same reason."""
+    import functions_own_chat_answers
+    return functions_own_chat_answers
 
 
 def _authorize_regeneration_request(source, body, user_id, settings, *, overrides=None):
@@ -1192,6 +1199,11 @@ def _authorize_regeneration_request(source, body, user_id, settings, *, override
     if seeds.get('case_group_ids'):
         _case_chat_search().assert_may_search(
             user_id, _authorize_context_conversation(source['conversation_id'], user_id), seeds['case_group_ids'],
+        )
+    if seeds.get('own_chats'):
+        _own_chat_answers().assert_may_ask(
+            user_id, _authorize_context_conversation(source['conversation_id'], user_id),
+            requested_own_chats(seeds['own_chats']),
         )
     return result
 
@@ -2785,6 +2797,13 @@ def register_route_backend_orchestration(bp):
                     user_id, _authorize_context_conversation(conversation_id, user_id) if conversation_id
                     else {'user_id': user_id}, seeds['case_group_ids'],
                 )
+            if seeds.get('own_chats'):
+                own_chats = _own_chat_answers()
+                own_chats.assert_plain_question(data)
+                own_chats.assert_may_ask(
+                    user_id, _authorize_context_conversation(conversation_id, user_id) if conversation_id
+                    else {'user_id': user_id}, requested_own_chats(seeds['own_chats']),
+                )
         except WorkspaceAgreementError as exc:
             return jsonify(exc.payload()), exc.status_code
         except ModelCatalogError as exc:
@@ -2795,7 +2814,7 @@ def register_route_backend_orchestration(bp):
             return jsonify({'error': exc.public_message, 'code': exc.code}), exc.status_code
         except PublicError as exc:
             return jsonify({
-                'error': exc.public_message, 'code': getattr(exc, 'code', 'case_search_invalid'),
+                'error': exc.public_message, 'code': getattr(exc, 'code', 'conversation_search_invalid'),
             }), getattr(exc, 'status_code', 400)
         replan_hint = _text(data.get('replan_hint'), 600)
         answered_record = []
@@ -3635,7 +3654,7 @@ def register_route_backend_orchestration(bp):
                         workflow_planning, answered_record, settings=settings, retained_runs=all_runs,
                         user_id=user_id, conversation_id=resolved_conversation_id, turn_id=turn_id,
                     )),
-                    **case_search_option(seeds),
+                    **conversation_search_options(seeds),
                     **services.capability_request_bindings(),
                 )
                 capability_request_context['image_reference_documents'] = (

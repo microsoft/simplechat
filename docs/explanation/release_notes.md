@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.504)**
+
+#### New Features
+
+*   **Answer A Question From Your Other Conversations (Server)**
+    *   A question in chat can be answered from the other conversations a person is in, including the ones shared with them. This version has the server part, for regular chat and for Orchestrate. The chat page gets its control in a later version, so people see nothing new yet.
+    *   An administrator turns it on with **People can search their own conversations**, which is off by default. That creates a search index in Azure AI Search, and everyone's conversations are added to it in the background, newest first. Each one goes through the embedding model.
+    *   A person finds only what they can open at that moment. Leaving a conversation, a new mask and a deletion all count in the next search. Nobody can search someone else's conversations with it.
+    *   A request can name all of a person's conversations, the ones that used certain groups, or single conversations.
+    *   The answer keeps where each passage came from and doesn't keep the passage as a source. When it used a shared conversation, no memory is made from it and feedback sent to administrators keeps none of its text.
+    *   Before you change the embedding model, turn the setting off and delete `simplechat-own-conversations-index`.
+    *   (Ref: `functions_own_chat_search.py`, `functions_own_chat_index.py`, `functions_own_chats.py`, `functions_own_chat_answers.py`, `functions_orchestration_conversation_searches.py`, `route_backend_chats.py`, `route_backend_orchestration.py`, `background_tasks.py`, `OWN_CONVERSATION_SEARCH.md`)
+
+*   **One List Of Search Indexes**
+    *   Startup, the embedding checks and the admin routes that check, repair and create an index now share one list of the five indexes. The routes cover both conversation indexes and refuse an index type they don't know.
+    *   The deployers include the index for people's own conversations. The Azure CLI deployer now also has the index for public workspaces.
+    *   (Ref: `functions_search_indexes.py`, `functions_conversation_index_management.py`, `route_backend_settings.py`, `deployers/`, `OWN_CONVERSATION_SEARCH.md`)
+
 ### **(v1.0.502)**
 
 #### New Features

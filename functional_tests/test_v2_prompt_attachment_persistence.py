@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for prompt attachments at actual message persistence boundaries.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 0.261.096
 Turn-reuse integration coverage expanded in: 0.261.097
 Frozen turn-context persistence integration: 0.261.099
@@ -266,6 +266,7 @@ def _chat_namespace(info, content, storage, events):
         "attempt_store": None, "attempt_record": None,
         # The message names no workspace whose conversations are searched.
         "case_group_ids": [], "case_search_use": __import__("functions_case_answer_policy").case_search_use,
+        "own_chat_choice": __import__("functions_own_chat_answer_policy").OwnChatChoice(),
         "gpt_response_length": 1000, "reasoning_effort": None, "search_results": [],
         "prepared_chat_image_references": deepcopy(ROUTE_IMAGE_REFERENCES_INITIAL),
         "input_check": check_chat_content_with_checks_off(
@@ -375,7 +376,7 @@ def _orchestration_boundary(info, content):
         "ConversationContextError": context.ConversationContextError,
         "CosmosResourceNotFoundError": cosmos_exceptions.CosmosResourceNotFoundError,
         "build_prompt_selection_metadata": build_prompt_selection_metadata,
-        "case_search_use": __import__("functions_case_answer_policy").case_search_use,
+        "conversation_search_uses": context.conversation_search_uses,
         # The route has the container by name; the attempt module reads it from ``config``.
         "config": SimpleNamespace(cosmos_messages_container=storage),
         "cosmos_messages_container": storage, "datetime": datetime,

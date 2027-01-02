@@ -1,7 +1,7 @@
 # test_workflow_configuration.py
 """
 Functional tests for workflow execution selection and scoped results configuration.
-Version: 1.0.502
+Version: 1.0.504
 Implemented in: 0.261.343
 
 Real configuration, definition, compiler, editor mirror and storage modules are
@@ -94,10 +94,11 @@ def test_contract_vocabulary_matches_real_registry():
     registered = all_capability_ids()
     # Workflow-control tools are not task tools, and workflows reach conversations through
     # conversation_reference_inputs (CONVERSATION_REFERENCES_AND_HANDOFFS.md), not as
-    # required capabilities. Case conversations are searched for the person asking in their own chat.
+    # required capabilities. Case conversations and a person's own are searched for
+    # the person asking, in their own chat.
     task_tools = {
         identity for identity in registered
-        if not identity.startswith(("workflow_", "conversation_", "case_conversation_"))
+        if not identity.startswith(("workflow_", "conversation_", "case_conversation_", "own_conversation_"))
     }
     assert set(WORKFLOW_CAPABILITY_IDS) == task_tools
     assert WORKFLOW_VISUAL_REQUIREMENTS == VISUAL_KINDS

@@ -46,6 +46,7 @@ from functions_orchestration_capability_allowlist import (
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
     CAPABILITY_CASE_CONVERSATION_SEARCH,
+    CAPABILITY_OWN_CONVERSATION_SEARCH,
     CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
     CapabilityResolutionError,
@@ -251,6 +252,8 @@ def required_capability_ids(seeds):
         required.append(CAPABILITY_WEB_SEARCH)
     if seeds.get('case_group_ids'):
         required.append(CAPABILITY_CASE_CONVERSATION_SEARCH)
+    if seeds.get('own_chats'):
+        required.append(CAPABILITY_OWN_CONVERSATION_SEARCH)
     if isinstance(seeds.get('agent'), dict) and seeds['agent'].get('name'):
         required.append(CAPABILITY_AGENT_INVOKE)
     return list(dict.fromkeys(required))
@@ -476,6 +479,17 @@ def _case_conversation_gate(settings):
 def _case_conversation_request_gate(settings, context):
     """Whether the person chose workspaces whose conversations to search. The search checks each one."""
     return bool(context.get('case_group_ids'))
+
+
+def _own_conversation_gate(settings):
+    from functions_own_chat_search_state import own_chat_search_enabled
+
+    return own_chat_search_enabled(settings)
+
+
+def _own_conversation_request_gate(settings, context):
+    """Whether the person chose which of their conversations to search. The search checks each one."""
+    return bool(context.get('own_chats'))
 
 
 def resolve_admitted_export_catalog(export_catalog=None):
@@ -2090,6 +2104,42 @@ CAPABILITY_REGISTRY = (
         # Bounded by the plan's step budget and run time, like the other searches.
         'max_per_plan': None,
         'adapter': CAPABILITY_CASE_CONVERSATION_SEARCH,
+        'retry_on_transient': True,
+    },
+    {
+        'id': CAPABILITY_OWN_CONVERSATION_SEARCH,
+        'label': 'Search your own conversations',
+        'role': ROLE_GATHER,
+        'result_contract_version': 'own-conversation-search-v1',
+        'summary': "Search the user's other conversations, including those shared with them, as far as the user chose them.",
+        'when_to_use': (
+            'Plan at least one step: the user chose these conversations for this request. The server knows which '
+            'ones they are, so give only a query, in the words the conversations would use. Plan another step '
+            'for each separate thing to find. Only a compose step may bind its output or depend on it: no '
+            'file, agent, action or other step may read it, and neither may a step that reads the compose step.'
+        ),
+        'settings_gates': (),
+        'settings_gates_any': (),
+        'gate': _own_conversation_gate,
+        'request_gate': _own_conversation_request_gate,
+        'requires_scope': (),
+        # Without a choice in the request there is nothing to offer and nothing to explain.
+        'dormant_unless_setting': 'enable_own_conversation_search',
+        'silent_when_unavailable': True,
+        'inputs': {
+            'type': 'object',
+            'additionalProperties': False,
+            'properties': {'query': {'type': 'string', 'minLength': 1, 'maxLength': 1000}},
+            'required': ['query'],
+        },
+        'result_input_kinds': {},
+        'partial_inputs_supported': False,
+        'result_outputs': {'result': 'structured-v1'},
+        'produces': (PRODUCES_RETAINED_RESULTS,),
+        'cost_class': COST_CLASS_LOW,
+        # Bounded by the plan's step budget and run time, like the other searches.
+        'max_per_plan': None,
+        'adapter': CAPABILITY_OWN_CONVERSATION_SEARCH,
         'retry_on_transient': True,
     },
     {

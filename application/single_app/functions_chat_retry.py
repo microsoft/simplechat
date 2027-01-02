@@ -19,6 +19,7 @@ from cosmos_document_utils import normalize_cosmos_document
 from functions_assist_submissions import normalize_submission_id
 from functions_message_deletion import is_soft_deleted_message
 from functions_orchestration_planning import PLANNING_METADATA
+from functions_own_chat_answer_policy import OWN_CHAT_SEARCH, noted_choice
 from functions_person_wait import interaction_person_wait, is_person_wait
 
 
@@ -231,6 +232,9 @@ def build_replay_request(source, overrides, *, document_context, models, agents,
     case_search = _mapping(metadata.get('case_conversation_search'))
     if case_search:
         request_body['case_conversation_search'] = {'group_ids': deepcopy(case_search.get('group_ids'))}
+    own_chats = noted_choice(metadata)
+    if own_chats:
+        request_body[OWN_CHAT_SEARCH] = deepcopy(own_chats)
     return request_body
 
 
@@ -242,6 +246,7 @@ def build_replay_metadata(source_metadata, request_body):
         for key in (
             'user_info', 'prompt_selection', 'image_references', 'image_generation',
             'time_zone', 'conversation_references', 'conversation_reference_revision', 'case_conversation_search',
+            OWN_CHAT_SEARCH,
         )
         if key in source_metadata
     }

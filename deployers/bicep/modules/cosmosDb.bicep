@@ -411,6 +411,13 @@ var cosmosContainers = [
     excludedPaths: ['/conversation/*', '/message/*', '/thought/*']
   }
   {
+    name: 'own_conversation_search'
+    partitionKeyPath: '/id'
+    defaultTtl: null
+    // The list of a chat's entries is only read with its item. Mirrors config.py.
+    excludedPaths: ['/entries/*']
+  }
+  {
     name: 'content_screening'
     partitionKeyPath: '/partition_key'
     defaultTtl: null

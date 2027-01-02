@@ -1,7 +1,7 @@
 # test_admin_settings_diagnostics_routes.py
 """
 Real-module regression coverage for administrator diagnostics and save revisions.
-Version: 0.261.401
+Version: 1.0.504
 Implemented in: 0.261.125
 Image result contracts and Key Vault cleanup reporting added in: 0.261.400
 Cold-process timeout evidence preserved in: 0.261.401
@@ -189,6 +189,75 @@ with offline_app_imports(), ExitStack() as stack:
         response = client.post("/api/admin/settings/create_index", json={"indexType": "user"})
         check(response.status_code == 500, "An unknown index-read failure triggered index creation")
         check(search.create_index.call_count == 0, "Creation continued after an uncertain read")
+
+    phase("conversation indexes")
+    import functions_conversation_index_management as management
+    import functions_conversation_search_index as conversation_index
+    import functions_search_indexes as listed
+
+    base = "/api/admin/settings/"
+    for route in ("check_index_fields", "fix_index_fields", "create_index"):
+        for unknown in ("other", "", None, 3, ["user"], "../user", "case_conversations"):
+            response = client.post(base + route, json={"indexType": unknown})
+            check(response.status_code == 400, f"{route} accepted {unknown!r}")
+        check(client.post(base + route, json=["user"]).status_code == 400, f"{route} accepted a list")
+    for managed, switches in (
+        (listed.CASE_CONVERSATIONS_INDEX, (
+            "enable_legal_hold", "enable_workspace_conversation_usage_index", "enable_group_workspaces",
+            "enable_legal_workspaces", "enable_legal_case_records", "enable_legal_case_conversation_reading",
+            "enable_case_conversation_search",
+        )),
+        (listed.OWN_CONVERSATIONS_INDEX, ("enable_own_conversation_search",)),
+    ):
+        writes = search.create_index.call_count + search.create_or_update_index.call_count
+        body = client.post(base + "check_index_fields", json={"indexType": managed.type}).get_json()
+        check(body["inUse"] is False and "needsCreation" not in body and "error" not in body, str(body))
+        for route in ("fix_index_fields", "create_index"):
+            response = client.post(base + route, json={"indexType": managed.type})
+            check(response.status_code == 409 and response.get_json()["inUse"] is False, route)
+        check(writes == search.create_index.call_count + search.create_or_update_index.call_count, "An unused index changed")
+
+        store.write(lambda current: {**current, **dict.fromkeys(switches, True)})
+        marked = []
+        is_on, index_class, _progress = management._SEARCHES[managed.type]
+        check(is_on(store.read(use_cosmos=True)), f"{managed.type} is not on")
+        missing = lambda name: (_ for _ in ()).throw(ResourceNotFoundError("missing")) if name not in indexes else copy.deepcopy(indexes[name])
+        search.get_index.side_effect = missing
+        search.create_index.side_effect = save_index
+        searched = MagicMock()
+        searched.__enter__.return_value = searched
+        searched.get_index.side_effect = missing
+        searched.create_index.side_effect = save_index
+        with (
+            patch.object(index_class, "start_generation", lambda self: marked.append(self.place.type)),
+            patch.object(index_class, "generation", lambda self: "g1"),
+            patch.dict(management._SEARCHES, {managed.type: (is_on, index_class, lambda generation: {"conversations": 3})}),
+            patch.object(conversation_index, "get_embedding_search_index_client", return_value=searched),
+        ):
+            response = client.post(base + "check_index_fields", json={"indexType": managed.type})
+            check(response.status_code == 404 and response.get_json()["needsCreation"], str(response.get_json()))
+            response = client.post(base + "create_index", json={"indexType": managed.type})
+            check(response.status_code == 200 and response.get_json()["refillStarted"], str(response.get_json()))
+            check(marked == [managed.type] and managed.name in indexes, "The new index is not filled")
+            known = store.read(use_cosmos=True)[EMBEDDING_VECTOR_PROFILE_KEY]["indexes"]
+            check(known[managed.name]["exists"], "The new index was not noted for the embedding checks")
+            body = client.post(base + "check_index_fields", json={"indexType": managed.type}).get_json()
+            check(body["missingFields"] == [] and body["progress"] == {"conversations": 3}, str(body))
+
+            stored = indexes[managed.name]
+            stored.fields = [field for field in stored.fields if field.name not in ("embedding_profile_id", "embedding")]
+            check("embedding_profile_id" in {field["name"] for field in json.loads(
+                (app_root / "static" / "json" / managed.schema_file).read_text(encoding="utf-8"))["fields"]}, "No field to lose")
+            stored.fields = [field for field in SearchIndex.deserialize(compatibility.build_embedding_index_schema(
+                json.loads(Path(managed.schema_path).read_text(encoding="utf-8")), settings)).fields
+                if field.name != "embedding_profile_id"]
+            response = client.post(base + "fix_index_fields", json={"indexType": managed.type})
+            check(response.get_json() == {"status": "success", "added": ["embedding_profile_id"]}, str(response.get_json()))
+            check(marked == [managed.type] * 2, "A repaired index is not filled again")
+            hidden = {field.name: field.hidden for field in indexes[managed.name].fields}
+            check(hidden["content"] and hidden["embedding"], "What people wrote can be read back from the index")
+    definition = {"name": "embedding", "type": "Collection(Edm.Single)", "retrievable": False, "dimensions": 8}
+    check(classic._search_field(definition).hidden is True, "A repaired vector could be read back")
 
     phase("image diagnostics")
     endpoints = ("/api/admin/settings/test_connection", "/api/v2/admin/settings/test-connection")

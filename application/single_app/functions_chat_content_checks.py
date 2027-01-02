@@ -51,7 +51,7 @@ SAFE_METADATA_FIELDS = (
 ANSWER_FIELDS = (
     "hybrid_citations", "web_search_citations", "agent_citations",
     "cited_hybrid_citations", "cited_web_search_citations", "m365_citations",
-    "case_conversation_citations", "generated_artifacts", "generated_analysis_artifacts", "generated_tabular_outputs",
+    "case_conversation_citations", "own_conversation_citations", "generated_artifacts", "generated_analysis_artifacts", "generated_tabular_outputs",
 )
 
 CHAT_CONTENT_FORM_DEFAULTS = {

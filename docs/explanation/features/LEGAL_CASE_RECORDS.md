@@ -247,7 +247,8 @@ Turning off `enable_legal_case_records` stops copying and keeps the records. Con
 - `functions_case_conversation_search.py`: the only way to search
 - `functions_case_answer_policy.py`: what a chat that searched says about itself, and where it can't be used
 - `functions_case_chat_search.py`: a search for one question in chat, and what is saved with its answer
-- `functions_orchestration_case_conversations.py`: the same search as a step of a plan
+- `functions_orchestration_conversation_searches.py`: the same search as a step of a plan, shared with [searching your own conversations](OWN_CONVERSATION_SEARCH.md)
+- `functions_conversation_search_text.py`, `functions_conversation_search_index.py`: the parts both searches share
 - `functions_case_search_index.py`, `static/json/ai_search-index-case-conversations.json`: the index and the background pass that fills it
 - `functions_conversation_access.py`: who gets in, by grant or by running the legal workspace
 - `functions_legal_hold.py`: `assert_conversation_removable`
